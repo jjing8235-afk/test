@@ -48,6 +48,21 @@ function test(children, text = '') {
     content.closest = selector => selector === '.mes' ? message : null;
     api.applyCardMarkers([content]);
 }
+// Pure prose can never be a mixed status panel, even with the lab switch off.
+// Fixed overlays and colors still need inspection on this path.
+S.labCardLayout = false;
+const book = node('div', {text:'A story'});
+const plain = node('p', {text:'More prose', prose:true});
+book.children.push(plain);
+book.getClientRects = plain.getClientRects = () => { throw Error('Unnecessary prose layout'); };
+api.applyCardMarkers([book]);
+const fixed = node('span', {position:'fixed'});
+let measuredFixed = false;
+fixed.getClientRects = () => { measuredFixed = true; return [{}]; };
+book.children.push(fixed);
+api.applyCardMarkers([book]);
+assert(measuredFixed, 'Fixed elements are not skipped just because the row lacks a panel');
+S.labCardLayout = true;
 const frame = node('iframe');
 const oldFrame = node('iframe', { previous: 'var(--ilg-card-fallback)' });
 const image = node('div', { image: 'url("opaque-resource")' });

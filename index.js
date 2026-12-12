@@ -39,7 +39,7 @@ window.__ilgLoaded = new URL('.', import.meta.url).pathname;
 let studioUI = null;
 let flickerCapture = null, flickerReport = null;
 const MODULE = 'iosLiquidGlass';
-const BUILD_VERSION = '2.0.10-test.43';
+const BUILD_VERSION = '2.0.10-test.43-topinfo.4';
 const MAX_INNER_GLASS_BLUR = 16;
 const ENGINE_NAMES = Object.freeze({performance:'御风性能引擎',refraction:'棱光折射引擎'});
 const NS = 'http://www.w3.org/2000/svg';
@@ -774,6 +774,7 @@ for (const type of ['loading', 'loadingdone', 'loadingerror']) document.fonts?.a
     else fontActivity.failedFaces += event.fontfaces?.length || 0;
 });
 const androidWebView = androidHost && /\bwv\b/.test(ua) && /Chrome\//.test(ua) && !/Firefox\//.test(ua);
+const stableEdit = isIOS || androidWebView || window.__TAURITAVERN_HOST__?.platform === 'android';
 const androidWebViewEligible = androidWebView && supportsFilter('blur(1px)') && supportsFilter('url(#ilg-capability-probe)');
 const supportsPrefixedFilter = value => { try { return CSS.supports('-webkit-backdrop-filter', value); } catch { return false; } };
 const iosBlurEligible = isIOS && (supportsFilter('blur(1px)') || supportsPrefixedFilter('blur(1px)'));
@@ -902,9 +903,8 @@ function disposeMessageRim(rim) {
     messageRimFilters.get(rim)?.filter.remove();
     messageRimFilters.delete(rim);
 }
-function layoutMessageCrop(plane, surface, rect, bleed, rim, geometry) {
+function layoutMessageCrop(plane, surface, rect, bleed, rim, geometry, clip) {
     // The texture is viewport-sized, but the reading sheet's corners belong to the row, not the viewport.
-    const clip=surface.parentElement.getBoundingClientRect();
     const top=bleed+clip.top-rect.top, bottom=bleed+rect.bottom-clip.bottom;
     // The largest avatar seam plus corner radius fits in this offscreen allowance.
     // Beyond it, scrolling through the body should not invalidate the wallpaper clip.
@@ -923,6 +923,15 @@ function layoutMessageCrop(plane, surface, rect, bleed, rim, geometry) {
         disposeMessageRim(rim);
         return '';
     }
+    // A sticky mid-row crop has identical samples until a cap comes into view.
+    // Only reuse the exact painted geometry, including DPR and the current optical settings.
+    const previous = messageRimFilters.get(rim);
+    if (previous?.geometry === geometry && previous.dpr === devicePixelRatio
+        && previous.width === width && previous.height === height && previous.rowWidth === rowWidth
+        && previous.fullHeight === fullHeight && previous.cropTop === Math.max(-previous.map.C, Math.round(top))
+        && previous.cropTop + previous.rowHeight === Math.min(height + previous.map.C, Math.round(top + clip.height))) {
+        return `url(#${id})`;
+    }
     const map = getMaps(rowWidth, fullHeight, radius, options);
     // Red and blue each need one more viewport-sized displacement pass. Keep their
     // combined area inside the existing surface budget; larger crops still refract.
@@ -938,7 +947,6 @@ function layoutMessageCrop(plane, surface, rect, bleed, rim, geometry) {
     const cropBottom = Math.min(height + map.C, Math.round(top + clip.height));
     const rowHeight = cropBottom - cropTop;
     const crop = { left: bleed, top: cropTop, height };
-    const previous = messageRimFilters.get(rim);
     if (previous?.map !== map || previous.key !== filterKey) {
         const filter = filterOf(previous || { id }, width, height);
         filter.innerHTML = physicalFilter(map, { ...options, aberration, strength }, rowWidth, rowHeight, S.pLight, crop);
@@ -949,6 +957,7 @@ function layoutMessageCrop(plane, surface, rect, bleed, rim, geometry) {
         resizePhysicalFilter(previous.filter, map, rowWidth, rowHeight, crop);
         Object.assign(previous, { width, height, rowWidth, rowHeight, cropTop });
     }
+    Object.assign(messageRimFilters.get(rim), { geometry, dpr: devicePixelRatio, fullHeight });
     const topStop = `${cropTop}px`, bottomStop = `${height - cropBottom}px`;
     if (rim.style.getPropertyValue('--ilg-rim-top') !== topStop) rim.style.setProperty('--ilg-rim-top', topStop);
     if (rim.style.getPropertyValue('--ilg-rim-bottom') !== bottomStop) rim.style.setProperty('--ilg-rim-bottom', bottomStop);
@@ -1138,13 +1147,20 @@ function refractAllowed(it) {
 
 // Cards keep their fixed-position descendants outside the filter's containing block.
 // The independent layer uses the same filter builder as ordinary message and input glass.
-function messageSurface(el, it, doubleGlass) {
-    // Prepare the owned wrapper before folding. CSS switches at the width breakpoint,
-    // so an expanded frame does not wait for a resize callback to bound its backdrop.
-    const viewportReady = androidHost && it.largeWebView && CSS.supports('overflow', 'clip');
+function messageSurface(el, it, geo) {
+    // iOS classic glass keeps the exact filter chain and full-height rim. Only the
+    // empty sampling plane is bounded, never the text or an authored card.
+    const iosClassic = isIOS && S.bubbleStyle === 'classic' && S.glassStyle === 'original'
+        && iosMaterialActive() && document.body.matches('body.bubblechat:not(.waifuMode)')
+        && !matchMedia('(forced-colors: active)').matches
+        && !el.matches('.smallSysMes, [is_system="true"], [data-nvwa-style="author"], .ilg-card-renderer, .ilg-content-overlay')
+        && largeWebViewMessage({ webView: true, kind: 'mes', width: geo.w, height: geo.h, dpr: devicePixelRatio, previous: it.iosClassic });
+    it.iosClassic = iosClassic && CSS.supports('overflow', 'clip');
+    el.classList.toggle('ilg-ios-classic-clip', it.iosClassic);
+    const viewportReady = it.iosClassic || (androidHost && it.largeWebView && CSS.supports('overflow', 'clip'));
     // The wide Android split needs the preset marker on its very first paint,
     // not after the debounced color pass changes the message's stacking context.
-    if (viewportReady && !it.widePresetPrepared && innerWidth >= 600) {
+    if (androidHost && viewportReady && !it.widePresetPrepared && innerWidth >= 600) {
         it.widePresetPrepared = true;
         const text = el.querySelector('.mes_text');
         if (!el.classList.contains('ilg-card-renderer') && text?.querySelector(CARD_RENDERER_CANDIDATES)) applyCardMarkers([text]);
@@ -1156,7 +1172,7 @@ function messageSurface(el, it, doubleGlass) {
         && !matchMedia('(forced-colors: active)').matches
         && !el.matches('.smallSysMes, [is_system="true"], [data-nvwa-style="author"], .ilg-content-overlay');
     el.classList.toggle('ilg-message-bounded-glass', boundedGlass);
-    const separate = doubleGlass || viewportReady || el.classList.contains('ilg-content-overlay') || el.classList.contains('ilg-card-renderer');
+    const separate = geo?.bubbleReading || viewportReady || el.classList.contains('ilg-content-overlay') || el.classList.contains('ilg-card-renderer');
     el.classList.toggle('ilg-message-backdrop', separate);
     el.classList.toggle('ilg-message-viewport', viewportReady);
     if (!separate) {
@@ -1240,7 +1256,7 @@ function paint(el, geo) {
         }
     }
     it.largeWebView = largeWebViewMessage({webView:androidHost,kind:it.kind,width:geo.w,height:geo.h,dpr:devicePixelRatio,previous:it.largeWebView});
-    const surface = it.kind === 'mes' ? messageSurface(el, it, geo.bubbleReading) : el;
+    const surface = it.kind === 'mes' ? messageSurface(el, it, geo) : el;
     const boundedGlass = it.kind === 'mes' && el.classList.contains('ilg-message-bounded-glass');
     if (it.kind === 'mes') {
         it.bubbleReading = geo.bubbleReading && !el.classList.contains('ilg-message-viewport');
@@ -1492,7 +1508,6 @@ const io = new IntersectionObserver(entries => {
     const prioritizeCards = useNvwaMountExperiment() && hasBulkCardWork();
     for (const e of entries) {
         const it = items.get(e.target);
-        messageRendering.visibility(e.target, e.isIntersecting);
         if (prioritizeCards && e.isIntersecting) {
             const text = e.target.querySelector(':scope > .mes_block > .mes_text');
             if (text && cardDirty.delete(text)) enteringCards.push(text);
@@ -1505,6 +1520,10 @@ const io = new IntersectionObserver(entries => {
     }
     if (enteringCards.length) classifyQueuedCards(enteringCards, 'intersection', changed);
     else if (changed.length) paintMany(changed, 'intersection');
+    // Measure the batch before toggling content-visibility. Changing containment
+    // first forces another layout on each viewport crossing. ResizeObserver still
+    // handles any corrected intrinsic size before the next paint.
+    for (const e of entries) messageRendering.visibility(e.target, e.isIntersecting);
     flickerCapture?.intersections(entries);
 }, { root: document.getElementById('chat'), rootMargin: '200px 0px' });
 
@@ -1518,12 +1537,8 @@ function registerSurface(el, kind, visible) {
     const it = { id: `ilg-f${++uid}`, kind, visible };
     items.set(el, it);
     if (visible) visibleItems.add(el);
-    if (kind === 'mes' && useChatLayoutOptimization()) {
-        el.classList.add('ilg-glass', 'ilg-sheen');
-    } else {
-        el.classList.add('ilg-glass');
-        if (kind === 'bar' || kind === 'mes' || kind === 'toast') el.classList.add('ilg-sheen');
-    }
+    if (kind === 'bar' || kind === 'mes' || kind === 'toast') el.classList.add('ilg-glass', 'ilg-sheen');
+    else el.classList.add('ilg-glass');
     return it;
 }
 function positionSurface(el, it) {
@@ -1621,7 +1636,7 @@ function untrack(el) {
     it.backdropClip?.remove();
     ro.unobserve(el);
     io.unobserve(el);
-    el.classList.remove('ilg-glass', 'ilg-sheen', 'ilg-clear', 'ilg-phys', 'ilg-adapted', 'ilg-message-backdrop', 'ilg-message-viewport', 'ilg-message-bounded-glass', 'ilg-bounded-hit', 'ilg-control-surface', 'ilg-control-readable', 'ilg-css-surface', 'ilg-composer-liquid', 'ilg-stable-composer');
+    el.classList.remove('ilg-glass', 'ilg-sheen', 'ilg-clear', 'ilg-phys', 'ilg-adapted', 'ilg-message-backdrop', 'ilg-message-viewport', 'ilg-ios-classic-clip', 'ilg-message-bounded-glass', 'ilg-bounded-hit', 'ilg-control-surface', 'ilg-control-readable', 'ilg-css-surface', 'ilg-composer-liquid', 'ilg-stable-composer');
     el.classList.remove('ilg-preset-glass', 'ilg-follow-material', 'ilg-lens-refracts-labels');
     if (el.id === 'nonQRFormItems') el.querySelectorAll('[data-ilg-input-tone]').forEach(action => delete action.dataset.ilgInputTone);
     el.style.backdropFilter = '';
@@ -2186,7 +2201,7 @@ let ballPos = { x: 0, y: 0 };
 // 能停的范围。edge：贴边模式，躲开顶栏和输入区；否则只躲顶栏（要能停到输入框旁边去融合）
 function ballBounds(edge) {
     const size = ballSize(), inset = edge ? BALL_GAP : 2;
-    const top = Math.max(document.getElementById('top-bar')?.getBoundingClientRect().bottom || 0, 0) + inset;
+    const top = Math.max(document.getElementById('top-bar')?.getBoundingClientRect().bottom || 0, infoBarBottom()) + inset;
     let bottom = innerHeight - BALL_GAP - size;
     if (edge) {
         const formTop = document.getElementById('form_sheld')?.getBoundingClientRect().top;
@@ -2468,7 +2483,7 @@ function applyBall() {
     else { ballGlass.remove(); if (!items.has(ball)) track(ball, 'bar'); }
     bridgeTint = ''; ballMat = null;
     if (ballDrag) ballDrag.material = null;
-    ['form_sheld', 'top-bar'].forEach(id => { const el = document.getElementById(id); if (el) ballRO.observe(el); });
+    ['form_sheld', 'top-bar', 'extensionTopBar', 'extensionConnectionProfiles'].forEach(id => { const el = document.getElementById(id); if (el) ballRO.observe(el); });
     restoreBall();
 }
 function openAppearancePanel() { closeFoldMenu(); syncAppearancePanel(); studioUI?.open('glass'); }
@@ -2657,7 +2672,10 @@ function decorateQrEntries(bar) {
         if (!found.has(button)) clearQrEntry(button, state);
     }
 }
-const qrMenuUiObserver = new MutationObserver(() => syncQrPresentation(true));
+const qrMenuUiObserver = new MutationObserver(records => {
+    // A filter count update shouldn't rebuild the reply index on every keystroke.
+    if (records.some(record => !record.target.closest?.('.ilg-quick-search, .ilg-quick-empty'))) syncQrPresentation(true);
+});
 function syncQrPresentation(open) {
     qrMenuUiObserver.disconnect();
     const bar = qrBar();
@@ -2665,7 +2683,7 @@ function syncQrPresentation(open) {
     if (!open || !bar || !document.getElementById('form_sheld').contains(bar)) return;
     mountTrayHeading(bar);
     decorateQrEntries(bar);
-    qrMenuUiObserver.observe(bar, { childList: true, subtree: true, characterData: true });
+    qrMenuUiObserver.observe(bar, { childList: true, subtree: true, characterData: true, attributeFilter: ['hidden', 'data-nvwa-style'] });
 }
 
 const qrToggle = document.createElement('div');
@@ -3091,6 +3109,8 @@ function applyBubbleStyle() {
 }
 function applyRoot() {
     syncChatHostPerformance();
+    if (!S.enabled || !S.float) keyboard.clear();
+    else keyboard.refresh();
     applyBubbleStyle();
     if (!S.enabled) hideRangeValue();
     if (!S.enabled) {
@@ -3104,6 +3124,7 @@ function applyRoot() {
     if (!S.enabled) { cardTone = null; clearTopTones(); }
     applyChatFontSize();
     root.classList.toggle('ilg', S.enabled);
+    root.classList.toggle('ilg-webview-edit', S.enabled && stableEdit);
     S.composerLayout = normalizeComposerLayout(S.composerLayout);
     composerTools.setEnabled(S.enabled && S.composerLayout !== 'classic');
     syncComposerLayout({root, enabled:S.enabled, layout:S.composerLayout, release:untrack});
@@ -3179,8 +3200,12 @@ function updateFormSpace() {
 new ResizeObserver(() => {
     if (!formResizeRaf) formResizeRaf = requestAnimationFrame(updateFormSpace);
 }).observe(form);
-const keyboard = createKeyboard({ root, enabled: () => S.enabled && S.float, input: () => document.getElementById('send_textarea') });
-const readingAnchor = createReadingAnchor({ chat: chatEl, enabled: () => S.enabled });
+const keyboard = createKeyboard({
+    root, enabled: () => S.enabled && S.float,
+    input: () => document.activeElement?.matches('#qr--bar .ilg-quick-search input')
+        ? document.activeElement : document.getElementById('send_textarea'),
+});
+const readingAnchor = createReadingAnchor({ chat: chatEl, enabled: () => S.enabled, stableEdit, iosViewport: isIOS });
 const typographyStudio = createTypographyStudio({root, chat:chatEl, settings:S, save:()=>ctx.saveSettingsDebounced(),
     setBase:()=>{ applyReadingStyle(); syncAppearancePanel(); typographyStudio.ui.dispatchEvent(new Event('ilg-type-applied',{bubbles:true})); }});
 
@@ -3205,6 +3230,12 @@ new MutationObserver(muts => {
 }).observe(chatEl, { childList: true });
 
 // 弹窗是动态插入 body 的；只在气泡模式变化时重扫消息，其他状态只重画屏幕附近的表面。
+// A plugin's modal/scroll-lock class isn't a new glass material. Repainting every
+// visible surface mid-transition also rebinds the live Android backdrop filters.
+const materialClasses = ['bubblechat', 'no-blur', 'waifuMode', 'movingUI', 'noShadows', 'reduced-motion',
+    'documentstyle', 'big-avatars', 'square-avatars', 'rounded-avatars', 'hideChatAvatars'];
+const androidMaterialState = () => materialClasses.filter(name => document.body.classList.contains(name)).join(' ');
+let bodyMaterial = androidHost && androidMaterialState();
 let bodyBubbleMode = document.body.classList.contains('bubblechat');
 new MutationObserver(muts => {
     const bubble = document.body.classList.contains('bubblechat');
@@ -3224,6 +3255,11 @@ new MutationObserver(muts => {
             untrack(n);
             n.querySelectorAll?.('.ilg-glass').forEach(untrack);
         });
+    }
+    if (rescan && androidHost) {
+        const next = androidMaterialState();
+        if (next === bodyMaterial && !bubbleChanged) return;
+        bodyMaterial = next;
     }
     if (rescan) {
         if (isIOS) { const status = document.getElementById('ilg-status'); if (status) status.textContent = statusText(); }
@@ -3298,7 +3334,7 @@ function viewportDiagnostic() {
     const rect=id=>{const el=document.getElementById(id);if(!el)return null;const r=el.getBoundingClientRect();return{x:Math.round(r.x),y:Math.round(r.y),width:Math.round(r.width),height:Math.round(r.height)};};
     const paths={},surfaces=[];let large=0,bounded=0;
     for(const [el,it] of items){const path=it.renderPath||'pending';paths[path]=(paths[path]||0)+1;if(it.fallbackReason==='large-android-message'||it.fallbackReason==='large-webview-message')large++;
-        if (it.backdropClip && (innerWidth >= 600 || el.classList.contains('ilg-message-bounded-glass'))) bounded++;
+        if (it.backdropClip && (it.iosClassic || innerWidth >= 600 || el.classList.contains('ilg-message-bounded-glass'))) bounded++;
         if (surfaces.length < 3 && it.visible && el.matches('.mes')) {
             const r = el.getBoundingClientRect(), b = (it.backdrop || el).getBoundingClientRect();
             const boundedBackdrop = !!it.backdropClip && getComputedStyle(it.backdropClip).display !== 'contents';
@@ -3472,7 +3508,11 @@ function iosTrialReport() {
         '状态: ' + statusText(),
         '消息玻璃: ' + (document.body.classList.contains('bubblechat') ? '按气泡消息及背景设置绘制' : '未使用气泡样式；不影响顶栏和输入框'),
     ];
-    for (const id of ['nonQRFormItems', 'ilg-floor']) {
+    // The split composer's shared parent is intentionally clear, including the gap.
+    const split = root.classList.contains('ilg-composer-split');
+    rows.push('输入区布局: ' + S.composerLayout + (split ? '（分体，父层透明，分别检查按钮和输入框）' : ''));
+    const planes = split ? ['ilg-composer-plus-glass', 'ilg-composer-input-glass'] : ['nonQRFormItems'];
+    for (const id of [...planes, 'ilg-floor']) {
         const el = document.getElementById(id);
         rows.push(id + ': ' + (el ? el.offsetWidth + ' × ' + el.offsetHeight
             + '; 标准=' + getComputedStyle(el).getPropertyValue('backdrop-filter')
@@ -4150,10 +4190,17 @@ floorChip.addEventListener('click', () => {
     if (c) c.scrollTo({ top: c.scrollHeight, behavior: 'smooth' });
 });
 let floorRaf = 0;
+function infoBarBottom() {
+    const bar = document.getElementById('extensionTopBar');
+    if (bar?.parentElement?.id !== 'sheld') return 0;
+    const profiles = document.getElementById('extensionConnectionProfiles');
+    const last = profiles?.classList.contains('visible') ? profiles : bar;
+    return last.getBoundingClientRect().bottom;
+}
 let floorHide = 0;
 let floorMessages = [], floorDirty = true;
 function flashFloor() {
-    floorChip.classList.add('is-on');
+    if (!floorChip.classList.contains('is-on')) floorChip.classList.add('is-on');
     clearTimeout(floorHide);
     floorHide = setTimeout(() => floorChip.classList.remove('is-on'), 1600);
 }
@@ -4171,7 +4218,7 @@ function visibleFloor() {
     // 已经滚到底：直接显示最后一楼。
     if (chat && chat.scrollTop + chat.clientHeight >= chat.scrollHeight - 8) return last;
     // 全部铺开时，楼层占据栏下独立一行，按这行下方计算当前阅读位置。
-    const barBottom = bar ? bar.getBoundingClientRect().bottom : 43;
+    const barBottom = Math.max(bar ? bar.getBoundingClientRect().bottom : 43, infoBarBottom());
     const top = (dockOn() && !floorChip.hidden ? Math.max(barBottom, floorChip.getBoundingClientRect().bottom) : barBottom) + 6;
     // 消息按楼层顺序纵向排列；二分定位第一条仍露在顶栏下方的消息。
     let low = 0, high = mes.length;
@@ -4558,7 +4605,6 @@ const CARD_RENDERER_CANDIDATES = 'iframe, ' + CARD_PANELS + ', ' + CARD_CHOICES;
 function applyCardMarkers(texts) {
     // A temporary editor should keep the message layout chosen for its rendered content.
     texts = texts.filter(text => !text.firstElementChild?.classList.contains('edit_textarea'));
-    const optimizeLayout = useChatLayoutOptimization();
     // Read one whole level, then write its markers. Children still see their
     // parent's resolved colors, without forcing style/layout once per card.
     const light = root.classList.contains('ilg-light');
@@ -4567,7 +4613,7 @@ function applyCardMarkers(texts) {
         inlineFrame: false, messageProse: false, inlineStatus: false, unboundedRenderer: false,
         // messageProse only contributes to inlineCard when inlineStatus is true.
         // Layout/style reads for fixed overlays and authored colors still run below.
-        canHaveInlineStatus: !optimizeLayout || !!text.querySelector(CARD_RENDERER_CANDIDATES),
+        canHaveInlineStatus: !!text.querySelector(CARD_RENDERER_CANDIDATES),
     }));
     // Hosts can emit prose as text + <br> siblings of a status panel, with no <p>.
     // Read direct text only: labels inside authored/interactive children are not story text.
@@ -4576,7 +4622,7 @@ function applyCardMarkers(texts) {
         const state = messages[i];
         if (!state.canHaveInlineStatus) return;
         if (!text.closest('[data-nvwa-style="author"]')
-            && (optimizeLayout ? directProse(text) && text.getClientRects().length : text.getClientRects().length && directProse(text))) state.messageProse = true;
+            && directProse(text) && text.getClientRects().length) state.messageProse = true;
     });
     let level = texts.map((parent, i) => ({ parent, base: light ? 0.95 : 0.08, state: messages[i], inFlow: true, anchor: null, insideCard: false }));
     while (level.length) {
@@ -4728,14 +4774,26 @@ const PROSE_MARKS = ['ilg-prose', 'ilg-indentable', 'ilg-type-prose'];
 const PROSE_SEL = ':scope > :is(p, ul, ol, blockquote)';
 const RICH_PROSE = 'img, iframe, video, audio, svg, canvas, button, input, select, textarea, table, details, div, [class], [style], [role]';
 const RICH_INDENT = 'img, iframe, video, audio, svg, canvas, button, input, select, textarea, table, details, div, [role="button"]';
+const hasElements = nodes => {
+    for (const node of nodes) if (node.nodeType === 1) return true;
+    return false;
+};
+const freshProseClasses = new Set(['ilg-prose', 'ilg-prose ilg-type-prose',
+    'ilg-prose ilg-indentable', 'ilg-prose ilg-type-prose ilg-indentable']);
 const ownClassesOnly = el => [...el.classList].every(c => PROSE_MARKS.includes(c));
 function markProse(text) {
     for (const el of text.querySelectorAll(PROSE_SEL)) {
-        const bare = ownClassesOnly(el) && !el.hasAttribute('style');
-        const prose = bare && !el.querySelector(RICH_PROSE);
-        const indent = bare && el.localName === 'p' && !el.querySelector(RICH_INDENT);
+        const bare = (!el.classList.length || ownClassesOnly(el)) && !el.hasAttribute('style');
+        const prose = bare && (!el.firstElementChild || !el.querySelector(RICH_PROSE));
+        const indent = bare && el.localName === 'p' && (prose || !el.querySelector(RICH_INDENT));
+        const typeset = prose && !el.hasAttribute('id') && !el.hasAttribute('role')
+            && (!el.firstElementChild || !el.querySelector('code, pre, kbd, samp, [id]'));
+        // One mutation for a fresh paragraph, not three separate host observer passes.
+        if (!el.classList.length && prose) {
+            el.setAttribute('class', 'ilg-prose' + (typeset ? ' ilg-type-prose' : '') + (indent ? ' ilg-indentable' : ''));
+            continue;
+        }
         if (el.classList.contains('ilg-prose') !== prose) el.classList.toggle('ilg-prose', prose);
-        const typeset = prose && !el.hasAttribute('id') && !el.hasAttribute('role') && !el.querySelector('code, pre, kbd, samp, [id]');
         if (el.classList.contains('ilg-type-prose') !== typeset) el.classList.toggle('ilg-type-prose', typeset);
         if (el.classList.contains('ilg-indentable') !== indent) el.classList.toggle('ilg-indentable', indent);
         // 我们的标记都去掉后，把空的 class 属性也拿掉，和原来一样
@@ -4743,18 +4801,27 @@ function markProse(text) {
     }
 }
 new MutationObserver(muts => {
-    const dirty = new Set();
+    const dirty = new Set(), resized = new Set();
     for (const m of muts) {
         if (m.type === 'attributes' && m.attributeName === 'class') {
+            if (m.oldValue === null && freshProseClasses.has(m.target.getAttribute('class'))) continue;
             const clean = value => (value || '').split(/\s+/).filter(c => c && !PROSE_MARKS.includes(c)).sort().join(' ');
             if (clean(m.oldValue) === clean(m.target.getAttribute('class'))) continue;
         }
         const el = m.target.nodeType === 1 ? m.target : m.target.parentElement;
         const text = el?.closest?.('.mes_text');
-        if (text) { dirty.add(text); continue; }
+        if (text) {
+            // Markers only depend on element structure/attributes. Text can still
+            // change a culled message's height, so invalidate its measurement.
+            if (m.type === 'characterData' || (m.type === 'childList'
+                && !hasElements(m.addedNodes) && !hasElements(m.removedNodes))) resized.add(text);
+            else dirty.add(text);
+            continue;
+        }
         m.addedNodes.forEach(n => { if (n.nodeType === 1) (n.matches('.mes_text') ? [n] : n.querySelectorAll('.mes_text')).forEach(t => dirty.add(t)); });
     }
-    dirty.forEach(text => { markProse(text); messageRendering.invalidate(text.closest('.mes')); });
+    dirty.forEach(text => { markProse(text); resized.add(text); });
+    resized.forEach(text => messageRendering.invalidate(text.closest('.mes')));
 }).observe(chatEl, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ['class', 'style', 'role', 'id'], attributeOldValue: true });
 chatEl.querySelectorAll('.mes_text').forEach(markProse);
 const CARD_MARK_CLASSES = new Set(['ilg-lit', 'ilg-dim', 'ilg-card-surface', ...PROSE_MARKS]);
@@ -4765,6 +4832,7 @@ function queueCardsNative(all) {
         chatEl.querySelectorAll('.ilg-bounded-hit').forEach(row => row.classList.remove('ilg-bounded-hit'));
         chatEl.querySelectorAll('.mes_text').forEach(t => cardDirty.add(t));
     }
+    if (cardDirty.size >= BULK_CARD_THRESHOLD) messageRendering.holdInitialCull();
     clearTimeout(cardTimer);
     cardTimer = setTimeout(() => {
         cardTimer = 0;
@@ -4781,6 +4849,7 @@ function queueCardsNative(all) {
             const bounded = rows.map((row, i) => row && boundedCardHit(row, texts[i]));
             rows.forEach((row, i) => row?.classList.toggle('ilg-bounded-hit', !!bounded[i]));
         }
+        messageRendering.resumeInitialCull();
     }, 200);
 }
 
@@ -4845,6 +4914,7 @@ new MutationObserver(muts => {
         // Scrolling only toggles our material classes. A real author or host
         // change on the row itself must retire the old geometry boundary too.
         if (m.type === 'attributes' && m.attributeName === 'class') {
+            if (m.oldValue === null && freshProseClasses.has(m.target.getAttribute('class'))) continue;
             const rowTarget = el.matches('.mes');
             const clean = value => (value || '').split(/\s+/).filter(c => c && !CARD_MARK_CLASSES.has(c)
                 && !(rowTarget && ROW_HIT_CLASSES.has(c))).sort().join(' ');
