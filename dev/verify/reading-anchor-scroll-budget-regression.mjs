@@ -47,6 +47,11 @@ assert.equal(chat.scrollTop,1200,'Opening a long editor restores the row before 
 assert.equal(editor.selectionStart,0);
 assert.equal(editor.scrollTop,0);
 frame();
+// Android TT may mark the existing word as composing before the IME resizes.
+listeners.get('compositionstart')?.({type:'compositionstart',target:editor});
+chat.scrollTop=1362;
+listeners.get('scroll')();
+assert.equal(chat.scrollTop,1200,'Passive keyboard suggestions do not release the anchor');
 chat.scrollTop=1510;
 listeners.get('scroll')();
 assert.equal(chat.scrollTop,1200,'TT delayed caret scroll is corrected in the same frame');
@@ -58,7 +63,39 @@ chat.scrollTop=1550;
 viewportChanged();frame();
 assert.equal(chat.scrollTop,1550,'A user scroll immediately releases the opening anchor');
 listeners.get('focusout')({target:editor});
+context.vv.height=600;
+for (const type of ['beforeinput','input']) {
+    chat.scrollTop=1200;
+    listeners.get('click')({target:{closest:()=>({closest:()=>row})}});
+    listeners.get('focusin')({target:editor});microtasks.shift()();frame();
+    listeners.get(type)({type,target:editor});
+    chat.scrollTop=1362;listeners.get('scroll')();viewportChanged();frame();
+    assert.equal(chat.scrollTop,1362,type+' lets the user take control without keydown');
+    listeners.get('focusout')({target:editor});
+}
 context.controller.destroy();
+// A compact TT window before and after the Android keyboard opens.
+Object.assign(context,{innerWidth:360,innerHeight:592});
+const styles = new Map();
+editor.style = {setProperty:(k,v)=>styles.set(k,v),removeProperty:k=>styles.delete(k)};
+vm.runInNewContext('globalThis.controller=createReadingAnchor({chat,enabled:()=>true,stableEdit:true,androidTT:true});',context);
+function openTT(){
+    listeners.get('click')({target:{closest:()=>({closest:()=>row})}});
+    listeners.get('focusin')({target:editor});
+    microtasks.shift()();frame();
+}
+openTT();
+assert.equal(styles.get('--ilg-edit-fit'),'168px');
+context.innerHeight=317;
+frame(800);
+assert.equal(styles.size,0,'CSS controls the settled editor');
+context.innerHeight=592;
+openTT();
+assert.equal(styles.get('--ilg-edit-fit'),'171px','Use the measured keyboard on subsequent edits');
+listeners.get('focusout')({target:editor});
+assert.equal(styles.size,0);
+openTT();context.controller.destroy();
+assert.equal(styles.size+timers.size,0,'No stale editor sizing on shutdown');
 // iPhone TT: 402 x 778 layout remains fixed while the visual viewport pans.
 let pan;
 context.vv={height:778,offsetTop:0,scale:1,

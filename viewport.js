@@ -81,10 +81,32 @@ export function createKeyboard({ root, enabled, input }) {
  * 聊天区尺寸变了（转屏、键盘、输入框长高、上方图片加载完）就把那条消息放回原位。
  * 在底部时什么都不做，交给酒馆的自动滚动。
  */
-export function createReadingAnchor({ chat, enabled, stableEdit = false, iosViewport = false }) {
+export function createReadingAnchor({ chat, enabled, stableEdit = false, iosViewport = false, androidTT = false }) {
     const active = () => enabled() && !externalScrollControl(chat);
     let anchor = null, restoring = false, destroyed = false;
     let editing = null;
+    let fitTimer = 0, fittedEditor = null, keyboardHeight = 0;
+    function clearFit() {
+        if (fitTimer) clearTimeout(fitTimer);
+        fittedEditor?.style.removeProperty('--ilg-edit-fit');
+        fittedEditor = null;
+        fitTimer = 0;
+    }
+    // Start close to the final IME height so a long editor and its filters do
+    // not resize with the WebView. The normal CSS limit takes over after opening.
+    function fitEditor(editor) {
+        clearFit();
+        if (!androidTT || innerHeight < 480 || innerWidth >= innerHeight) return;
+        const initial = innerHeight, width = innerWidth;
+        const available = Math.max(300, initial - (keyboardHeight || 280));
+        fittedEditor = editor;
+        editor.style.setProperty('--ilg-edit-fit', Math.round(available * .54) + 'px');
+        fitTimer = setTimeout(() => {
+            const delta = initial - innerHeight;
+            if (width === innerWidth && delta > 80 && document.activeElement === editor) keyboardHeight = delta;
+            clearFit();
+        }, 750);
+    }
     let lastH = chat.clientHeight, lastSH = chat.scrollHeight;
     let captureFrame = 0, captureTimer = 0, restoreFrame = 0, releaseFrame = 0, settleUntil = 0, inputUntil = 0;
     let restores = 0, yielded = 0, lastRestoreDelta = 0;
@@ -155,6 +177,7 @@ export function createReadingAnchor({ chat, enabled, stableEdit = false, iosView
         const editor = event.target;
         const state = editing;
         if (!state || performance.now() > state.until || !editor.matches('#curEditTextarea.edit_textarea') || editor.closest('.mes') !== state.row) return;
+        if (androidTT) fitEditor(editor);
         // SillyTavern selects the end immediately after focus; let short edits keep that behavior.
         queueMicrotask(() => {
             if (editing !== state || !active() || document.activeElement !== editor) return;
@@ -176,6 +199,7 @@ export function createReadingAnchor({ chat, enabled, stableEdit = false, iosView
         });
     }
     function onEditorBlur(event) {
+        if (fittedEditor === event.target) clearFit();
         if (editing?.editor === event.target) editing = null;
     }
     const queueRestore = () => {
@@ -225,7 +249,9 @@ export function createReadingAnchor({ chat, enabled, stableEdit = false, iosView
     };
     const onLoad = event => { if (event.target?.tagName === 'IMG') queueRestore(); };
     const intentEvents = ['touchstart','touchmove','pointerdown','wheel','keydown'];
-    if (stableEdit) intentEvents.push('beforeinput', 'compositionstart');
+    // Android can start composing an existing word just by showing suggestions
+    // on focus. Only actual input or a gesture should release the opening anchor.
+    if (stableEdit) intentEvents.push('beforeinput', iosViewport ? 'compositionstart' : 'input');
     for (const type of intentEvents) chat.addEventListener(type, onIntent, { passive: true, capture: true });
     chat.addEventListener('click', onEditClick, true);
     chat.addEventListener('focusin', onEditorFocus);
@@ -261,6 +287,7 @@ export function createReadingAnchor({ chat, enabled, stableEdit = false, iosView
         capture, restore, get anchor() { return anchor; },
         status: () => ({ owner: externalScrollControl(chat) ? 'baibai' : 'nvwa', pendingRestore: !!restoreFrame, pendingCapture: !!(captureFrame || captureTimer), userScrolling: performance.now() < inputUntil, restores, yielded, lastRestoreDelta }),
         destroy() {
+            clearFit();
             destroyed = true; anchor = null; editing = null; cancelRestore();
             if (captureFrame) cancelAnimationFrame(captureFrame);
             if (releaseFrame) cancelAnimationFrame(releaseFrame);

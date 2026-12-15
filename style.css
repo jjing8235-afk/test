@@ -5528,9 +5528,9 @@ html.ilg.ilg-kb-open body #ilg-ball { visibility: hidden; }
     }
 }
 
-/* TT: keep just the edited avatar on a stable layer during keyboard reflow.
-   Never transform the message, which may contain fixed card controls. */
-html.ilg.ilg-webview-edit.ilg-avline body.bubblechat:not(.waifuMode) #chat > .mes.ilg-glass:not(.smallSysMes, [is_system="true"], [data-nvwa-style="author"], .ilg-card-renderer, .ilg-content-overlay):has(> .mes_block > .mes_text > #curEditTextarea.edit_textarea) > .mesAvatarWrapper > .avatar {
+/* Prewarm only nearby avatars. Entering and leaving edit mode must not
+   create or discard a layer while the WebView resizes for the keyboard. */
+html.ilg.ilg-webview-edit.ilg-avline body.bubblechat:not(.waifuMode) #chat > .mes.ilg-glass:not(.smallSysMes, [is_system="true"], [data-nvwa-style="author"], .ilg-card-renderer, .ilg-content-overlay).ilg-avatar-near > .mesAvatarWrapper > .avatar {
     will-change: transform;
 }
 
@@ -5583,7 +5583,7 @@ html.ilg.ilg-webview-edit.ilg-avline body.bubblechat:not(.waifuMode) #chat > .me
         inline-size: 100%;
         max-inline-size: 100%;
         max-block-size: min(54vh, 30rem);
-        max-block-size: min(54dvh, 30rem);
+        max-block-size: min(54dvh, 30rem, var(--ilg-edit-fit, 30rem));
         padding: clamp(10px, 2.8vw, 16px);
         border: 1px solid var(--ilg-editor-edge);
         border-radius: 14px;
@@ -6452,4 +6452,19 @@ html.ilg body #extensionSideBar #extensionSideBarContainer :is(.chatStats, .chat
         bottom: auto;
         height: calc(100dvh - var(--topBarBlockSize) - 3 * var(--ilg-gap));
     }
+}
+
+/* The floating composer does not participate in a message edit. Hide it
+   without a reflow and give the native keyboard time to close before showing it. */
+html.ilg.ilg-tt-mobile.ilg-float body #form_sheld {
+    transition: visibility 0s .25s;
+}
+html.ilg.ilg-tt-mobile.ilg-float body:has(#chat #curEditTextarea.edit_textarea) #form_sheld {
+    visibility: hidden;
+    transition-delay: 0s;
+}
+/* A hidden composer needs no scroll gutter. Otherwise focus can move the
+   row before a tap on Save or Cancel reaches the host on short screens. */
+html.ilg.ilg-tt-mobile.ilg-float body #chat:has(#curEditTextarea.edit_textarea) {
+    scroll-padding-bottom: 0;
 }

@@ -39,7 +39,7 @@ window.__ilgLoaded = new URL('.', import.meta.url).pathname;
 let studioUI = null;
 let flickerCapture = null, flickerReport = null;
 const MODULE = 'iosLiquidGlass';
-const BUILD_VERSION = '2.0.10-test.43-topinfo.4';
+const BUILD_VERSION = '2.0.10-test.43-topinfo.5';
 const MAX_INNER_GLASS_BLUR = 16;
 const ENGINE_NAMES = Object.freeze({performance:'御风性能引擎',refraction:'棱光折射引擎'});
 const NS = 'http://www.w3.org/2000/svg';
@@ -1207,11 +1207,12 @@ function messageSurface(el, it, geo) {
 function messageGeometry(el, w, h) {
     const geo = { w, h, r: w && h ? radiusOf(el, w, h) : 0 };
     if (S.bubbleStyle !== 'double' || w <= 0 || h <= 0) return geo;
-    // Guarded Android rows use the bounded outer plane instead of the ordinary two-filter path.
+    // The viewport class still reflects the previous size. messageSurface chooses
+    // the bounded or compact plane using the new dimensions in this same paint.
     const it = items.get(el);
     if (it?.kind !== 'mes' || !document.body.matches('body.bubblechat:not(.waifuMode, .no-blur)')
         || matchMedia('(forced-colors: active)').matches
-        || el.matches('.smallSysMes, [is_system="true"], [data-nvwa-style="author"], .ilg-card-renderer:not(.ilg-inline-card), .ilg-content-overlay, .ilg-message-viewport')) return geo;
+        || el.matches('.smallSysMes, [is_system="true"], [data-nvwa-style="author"], .ilg-card-renderer:not(.ilg-inline-card), .ilg-content-overlay')) return geo;
     geo.bubbleReading = true;
     return geo;
 }
@@ -1514,6 +1515,7 @@ const io = new IntersectionObserver(entries => {
         }
         if (!it || it.visible === e.isIntersecting) continue;
         it.visible = e.isIntersecting;
+        if (stableEdit) e.target.classList.toggle('ilg-avatar-near', it.visible);
         if (it.visible) visibleItems.add(e.target);
         else visibleItems.delete(e.target);
         changed.push(e.target);
@@ -1560,6 +1562,7 @@ function observeSurface(el, it) {
     }
     ro.observe(el);
     if (it.kind === 'mes') {
+        if (stableEdit) el.classList.toggle('ilg-avatar-near', it.visible);
         messageRendering.track(el); io.observe(el);
         flickerCapture?.messagePaints('mount', 1);
     }
@@ -1637,7 +1640,7 @@ function untrack(el) {
     ro.unobserve(el);
     io.unobserve(el);
     el.classList.remove('ilg-glass', 'ilg-sheen', 'ilg-clear', 'ilg-phys', 'ilg-adapted', 'ilg-message-backdrop', 'ilg-message-viewport', 'ilg-ios-classic-clip', 'ilg-message-bounded-glass', 'ilg-bounded-hit', 'ilg-control-surface', 'ilg-control-readable', 'ilg-css-surface', 'ilg-composer-liquid', 'ilg-stable-composer');
-    el.classList.remove('ilg-preset-glass', 'ilg-follow-material', 'ilg-lens-refracts-labels');
+    el.classList.remove('ilg-avatar-near', 'ilg-preset-glass', 'ilg-follow-material', 'ilg-lens-refracts-labels');
     if (el.id === 'nonQRFormItems') el.querySelectorAll('[data-ilg-input-tone]').forEach(action => delete action.dataset.ilgInputTone);
     el.style.backdropFilter = '';
     el.style.webkitBackdropFilter = '';
@@ -3124,6 +3127,8 @@ function applyRoot() {
     if (!S.enabled) { cardTone = null; clearTopTones(); }
     applyChatFontSize();
     root.classList.toggle('ilg', S.enabled);
+    const ttPlatform = window.__TAURITAVERN_HOST__?.platform;
+    root.classList.toggle('ilg-tt-mobile', S.enabled && (ttPlatform === 'android' || ttPlatform === 'ios'));
     root.classList.toggle('ilg-webview-edit', S.enabled && stableEdit);
     S.composerLayout = normalizeComposerLayout(S.composerLayout);
     composerTools.setEnabled(S.enabled && S.composerLayout !== 'classic');
@@ -3205,7 +3210,7 @@ const keyboard = createKeyboard({
     input: () => document.activeElement?.matches('#qr--bar .ilg-quick-search input')
         ? document.activeElement : document.getElementById('send_textarea'),
 });
-const readingAnchor = createReadingAnchor({ chat: chatEl, enabled: () => S.enabled, stableEdit, iosViewport: isIOS });
+const readingAnchor = createReadingAnchor({ chat: chatEl, enabled: () => S.enabled, stableEdit, iosViewport: isIOS, androidTT: window.__TAURITAVERN_HOST__?.platform === 'android' });
 const typographyStudio = createTypographyStudio({root, chat:chatEl, settings:S, save:()=>ctx.saveSettingsDebounced(),
     setBase:()=>{ applyReadingStyle(); syncAppearancePanel(); typographyStudio.ui.dispatchEvent(new Event('ilg-type-applied',{bubbles:true})); }});
 

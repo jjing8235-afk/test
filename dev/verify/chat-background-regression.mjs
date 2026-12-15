@@ -116,6 +116,32 @@ function element(classes = []) {
     assert.equal(it.backdropClip,null);assert.equal(it.backdrop.parentElement,el);
 }
 
+// A long double bubble becomes a compact editor before the keyboard resizes.
+// The old row classes describe the previous paint, never the new geometry.
+{
+    const el = element(), it = {kind:'mes'}, S = {bubbleStyle:'double'};
+    el.matches = selector => selector.includes('.ilg-message-viewport') && el.classList.contains('ilg-message-viewport');
+    const api = vm.runInNewContext([bodyOf('messageGeometry'), bodyOf('messageSurface'),
+        '({messageGeometry, messageSurface})'].join('\n'), {
+        S, isIOS:false, androidHost:true, innerWidth:360, items:new Map([[el,it]]),
+        radiusOf:()=>36, CSS:{supports:()=>true}, matchMedia:()=>({matches:false}),
+        document:{body:{matches:()=>true},createElement:()=>element()},
+        webGlass:{release(){}}, messageWallpaper:{release(){}},
+    });
+    const resize = h => {
+        const geo = api.messageGeometry(el,358,h);
+        it.largeWebView = largeWebViewMessage({webView:true,kind:'mes',width:358,height:h,dpr:3,previous:it.largeWebView});
+        return api.messageSurface(el,it,geo);
+    };
+    const glass = resize(5579);
+    assert.equal(glass.parentElement,it.backdropClip);
+    for (const height of [686,523,5579,686,5579]) {
+        assert.equal(resize(height) === glass, true, 'edit must retain the same background at height ' + height);
+        assert.equal(glass.parentElement === (height > 1000 ? it.backdropClip : el), true);
+        assert.equal(el.style.backdropFilter,'none');
+    }
+}
+
 let cases = 0;
 for (const mode of ['glass', 'transparent']) {
     for (const kind of ['plain', 'card', 'overlay']) {
