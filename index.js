@@ -39,7 +39,7 @@ window.__ilgLoaded = new URL('.', import.meta.url).pathname;
 let studioUI = null;
 let flickerCapture = null, flickerReport = null;
 const MODULE = 'iosLiquidGlass';
-const BUILD_VERSION = '2.0.10-test.43-topinfo.5';
+const BUILD_VERSION = '2.0.10-test.43-topinfo.6';
 const MAX_INNER_GLASS_BLUR = 16;
 const ENGINE_NAMES = Object.freeze({performance:'御风性能引擎',refraction:'棱光折射引擎'});
 const NS = 'http://www.w3.org/2000/svg';
@@ -3129,6 +3129,7 @@ function applyRoot() {
     root.classList.toggle('ilg', S.enabled);
     const ttPlatform = window.__TAURITAVERN_HOST__?.platform;
     root.classList.toggle('ilg-tt-mobile', S.enabled && (ttPlatform === 'android' || ttPlatform === 'ios'));
+    root.classList.toggle('ilg-tt-android', S.enabled && ttPlatform === 'android');
     root.classList.toggle('ilg-webview-edit', S.enabled && stableEdit);
     S.composerLayout = normalizeComposerLayout(S.composerLayout);
     composerTools.setEnabled(S.enabled && S.composerLayout !== 'classic');

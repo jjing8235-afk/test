@@ -76,7 +76,9 @@ for (const type of ['beforeinput','input']) {
 context.controller.destroy();
 // A compact TT window before and after the Android keyboard opens.
 Object.assign(context,{innerWidth:360,innerHeight:592});
-const styles = new Map();
+const styles = new Map(), classes = new Set();
+context.CSS = {supports: (k,v) => k === 'overflow' && v === 'clip'};
+chat.classList = {add:k=>classes.add(k),remove:k=>classes.delete(k),contains:k=>classes.has(k)};
 editor.style = {setProperty:(k,v)=>styles.set(k,v),removeProperty:k=>styles.delete(k)};
 vm.runInNewContext('globalThis.controller=createReadingAnchor({chat,enabled:()=>true,stableEdit:true,androidTT:true});',context);
 function openTT(){
@@ -94,8 +96,55 @@ openTT();
 assert.equal(styles.get('--ilg-edit-fit'),'171px','Use the measured keyboard on subsequent edits');
 listeners.get('focusout')({target:editor});
 assert.equal(styles.size,0);
-openTT();context.controller.destroy();
+assert.equal(context.controller.status().guardedOpenings,0,'Never clip an existing reading offset');
+// Android TT at the chat origin, with a second row immediately below the editor.
+Object.assign(context,{innerHeight:758,innerWidth:350});
+chat.scrollTop=0;
+chat.clientHeight=context.vv.height=758;
+const topRow=chat.children[0];
+Object.assign(topRow,{parentElement:chat,matches:()=>false});
+const previousEditor={...editor};
+editor.closest=()=>topRow;
+editor.getBoundingClientRect=()=>({top:topRow.getBoundingClientRect().top+285});
+function openFirst() {
+    listeners.get('click')({target:{closest:()=>({closest:()=>topRow})}});
+    listeners.get('focusin')({target:editor});
+    microtasks.shift()();frame();
+    assert(classes.has('ilg-edit-start'));
+}
+openFirst();
+chat.clientHeight=context.innerHeight=context.vv.height=476;
+viewportChanged();
+listeners.get('compositionstart')?.({type:'compositionstart',target:editor});
+assert(classes.has('ilg-edit-start'),'The IME can suggest text before user input');
+frame(149);
+assert(classes.has('ilg-edit-start'),'Cover the editor entrance');
+frame(1);
+assert(!classes.size,'Resume native scrolling after the editor entrance');
+frame(760);
+chat.clientHeight=context.innerHeight=context.vv.height=758;
+openFirst();
+frame(760);
+assert(!classes.size,'Normal scrolling resumes even without an input event');
+for (const type of ['touchstart','wheel','pointerdown','beforeinput','input','keydown','focusout']) {
+    chat.clientHeight=context.innerHeight=context.vv.height=758;
+    openFirst();
+    listeners.get(type)({type,target:editor});
+    assert(!classes.size,type+' releases the opening guard synchronously');
+    listeners.get('focusout')({target:editor});
+}
+openFirst();
+chat.clientHeight=context.innerHeight=context.vv.height=300;
+viewportChanged();
+assert.equal(chat.scrollTop,29,'A taller keyboard still exposes the first editable line');
+assert.equal(context.controller.status().lastEditorDelta,29);
+assert(!classes.size);
+listeners.get('focusout')({target:editor});
+chat.clientHeight=context.innerHeight=context.vv.height=758;chat.scrollTop=0;
+openFirst();context.controller.destroy();
+assert(!classes.size,'Destroy removes the temporary chat style');
 assert.equal(styles.size+timers.size,0,'No stale editor sizing on shutdown');
+Object.assign(editor,previousEditor);
 // iPhone TT: 402 x 778 layout remains fixed while the visual viewport pans.
 let pan;
 context.vv={height:778,offsetTop:0,scale:1,

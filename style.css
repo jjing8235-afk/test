@@ -6463,6 +6463,19 @@ html.ilg.ilg-tt-mobile.ilg-float body:has(#chat #curEditTextarea.edit_textarea) 
     visibility: hidden;
     transition-delay: 0s;
 }
+/* While the Android IME opens at the chat origin, keep the editor scrollable
+   without offering the WebView a second scroll target behind it. */
+html.ilg.ilg-tt-mobile body #chat.ilg-edit-start {
+    min-height: 0;
+    overflow: clip;
+    overflow-anchor: none;
+}
+/* Keep the two animated controls on their layers until the editor closes.
+   Only the host's current editor and its buttons participate. */
+html.ilg.ilg-tt-android body #chat > .mes > .mes_block > .mes_text > #curEditTextarea.edit_textarea,
+html.ilg.ilg-tt-android body #chat > .mes > .mes_block:has(> .mes_text > #curEditTextarea.edit_textarea) > .ch_name > .mes_edit_buttons {
+    will-change: opacity, transform;
+}
 /* A hidden composer needs no scroll gutter. Otherwise focus can move the
    row before a tap on Save or Cancel reaches the host on short screens. */
 html.ilg.ilg-tt-mobile.ilg-float body #chat:has(#curEditTextarea.edit_textarea) {
