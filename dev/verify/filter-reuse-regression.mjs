@@ -34,6 +34,20 @@ for (const maps of [tiled, full]) {
 }
 passed.push('Full and nine-slice geometry matches fresh filters across resize and back; nodes and image sources retained');
 
+for (const spread of [0, .35, 3, 10, 40]) {
+    const opts = {...options, aberration:spread};
+    const before = api.physicalFilter(full,opts,271,54,135);
+    const after = api.physicalFilter(full,{...opts,opaqueInput:true},271,54,135);
+    const offsets = html => html.match(/<feDisplacementMap[^>]+>/g);
+    assert.deepEqual(offsets(after),offsets(before));
+    if (!spread) assert.equal(before,after);
+    else {
+        assert.equal((after.match(/mode="lighten"/g)||[]).length,2);
+        assert.equal(before.includes('mode="lighten"'),false);
+    }
+}
+passed.push('TT input keeps each colour displacement and leaves zero dispersion untouched');
+
 const cropped = filterFrom(api.physicalFilter(tiled, options, 350, 2573, 135, {left:24,top:24,height:806}));
 const rect = index => ['x','y','width','height'].map(name => Number(cropped.images[index].attrs[name]));
 const C = tiled.C;

@@ -35,7 +35,18 @@ let disconnected=0;const pending=[];win.PerformanceObserver=class{static support
 const observers=createInteractionDiagnostics({win,doc});observers.start();
 pending.find(x=>x.options.type==='longtask').rows.push({startTime:now+1,duration:99,attribution:'PRIVATE_ATTRIBUTION'});
 pending.find(x=>x.options.type==='event').rows.push({startTime:now+1,duration:80,processingStart:now+25,processingEnd:now+40,name:'PRIVATE_EVENT_NAME',target:{closest:()=>false},key:'PRIVATE_KEY'});
-advance(120);const observed=observers.stop();assert.equal(observed.longTasks.count,1);assert.equal(observed.longTasks.maxMs,99);assert.equal(observed.inputTiming.count,1);assert.equal(observed.inputTiming.maxDelayMs,24);assert.equal(disconnected,2);assert(!/PRIVATE/.test(JSON.stringify(observed)));delete win.PerformanceObserver;
+const composerEvent={target:{closest:s=>s==='#send_textarea'},key:'PRIVATE_KEY',data:'PRIVATE_INPUT'};
+const eventRows=pending.find(x=>x.options.type==='event').rows;
+for(let i=0;i<12;i++) {
+    eventRows.push({...composerEvent,name:'contextmenu',startTime:now+1,duration:520,processingStart:now+517,processingEnd:now+518});
+    eventRows.push({...composerEvent,name:'keydown',startTime:now+5,duration:48+i,processingStart:now+12,processingEnd:now+16});
+}
+advance(600);const observed=observers.stop();
+assert.equal(observed.inputTiming.composerMenus.length,8);
+assert.equal(observed.inputTiming.composerMenus[0].handlerMs,1);
+assert.equal(observed.inputTiming.composerEdits.length,8);
+assert.equal(observed.inputTiming.composerEdits[0].durationMs,59);
+assert.equal(observed.longTasks.count,1);assert.equal(observed.longTasks.maxMs,99);assert.equal(observed.inputTiming.count,25);assert.equal(observed.inputTiming.maxDelayMs,516);assert.equal(disconnected,2);assert(!/PRIVATE/.test(JSON.stringify(observed)));delete win.PerformanceObserver;
 assert.equal(doc.count()+win.count()+vv.count()+frames.size+timers.size,0);
 console.log('PASS capped records, error privacy, composition, cancellation, pagehide and observer draining');
 

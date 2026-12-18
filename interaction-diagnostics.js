@@ -76,6 +76,18 @@ export function createInteractionDiagnostics({snapshot=()=>({}),onInputPhase=()=
             active.inputTiming.count++;active.inputTiming.maxDelayMs=Math.max(active.inputTiming.maxDelayMs,delay);active.inputTiming.maxDurationMs=Math.max(active.inputTiming.maxDurationMs,e.duration);
             const event=['keydown','keyup','beforeinput','input','compositionstart','compositionend','pointerdown','pointerup','click','contextmenu','select','copy'].includes(e.name)?e.name:'other';
             const sample={atMs:Math.round(e.startTime-active.started),role:role(e.target),event,durationMs:Math.round(e.duration),inputDelayMs:Math.round(delay),handlerMs:Math.round(handler),afterHandlerMs:Math.round(Math.max(0,e.duration-delay-handler))};
+            // On Android a contextmenu can inherit the start time of the press.
+            // Keep those samples separately so they cannot hide slow key events.
+            if (event==='contextmenu' && sample.role==='composer') {
+                const menus=active.inputTiming.composerMenus;
+                if (menus.length<8) menus.push(sample);
+            }
+            if (sample.role==='composer' && ['keydown','keyup','beforeinput','input'].includes(event)) {
+                const keys=active.inputTiming.composerEdits;
+                keys.push(sample);
+                keys.sort((a,b)=>b.durationMs-a.durationMs);
+                if (keys.length>8) keys.pop();
+            }
             active.inputTiming.slowest.push(sample);active.inputTiming.slowest.sort((a,b)=>b.durationMs-a.durationMs);active.inputTiming.slowest.length=Math.min(8,active.inputTiming.slowest.length);
         }
     }
@@ -227,7 +239,7 @@ export function createInteractionDiagnostics({snapshot=()=>({}),onInputPhase=()=
         start({scenario='general'}={}) {
             if(active||doc.hidden)return false;
             last=null;active={scenario:SCENARIOS.includes(scenario)?scenario:'general',started:now(),previous:null,nextCheckpoint:1000,frames:0,sum:0,max:0,hist:new Uint32Array(256),over34:0,over50:0,over100:0,drag:null,drags:[],droppedDrags:0,focused:false,composing:false,
-                longTaskSupport:false,longCount:0,longMax:0,longAnimationFrames:{supported:false,count:0,maxMs:0,totalBlockingMs:0,totalScriptMs:0,attributedForcedLayoutMs:0,sources:[],slowest:[],droppedScriptSamples:0,droppedSourceSamples:0},inputTiming:{supported:false,thresholdMs:40,count:0,maxDelayMs:0,maxDurationMs:0,slowest:[]},viewportRange:{},events:{...EVENTS},windows:[],stalls:[],timeline:[],droppedMarkers:0,appearanceAttempts:0,wallpaperAttempts:0,checkpoints:[],snapshotCostMs:0};
+                longTaskSupport:false,longCount:0,longMax:0,longAnimationFrames:{supported:false,count:0,maxMs:0,totalBlockingMs:0,totalScriptMs:0,attributedForcedLayoutMs:0,sources:[],slowest:[],droppedScriptSamples:0,droppedSourceSamples:0},inputTiming:{supported:false,thresholdMs:40,count:0,maxDelayMs:0,maxDurationMs:0,slowest:[],composerMenus:[],composerEdits:[]},viewportRange:{},events:{...EVENTS},windows:[],stalls:[],timeline:[],droppedMarkers:0,appearanceAttempts:0,wallpaperAttempts:0,checkpoints:[],snapshotCostMs:0};
             if(active.scenario==='inputGlass') {
                 active.comparison=['original','light','original'].map(mode=>({mode,samples:0,totalMs:0,over34ms:0}));
                 active.phase=0;

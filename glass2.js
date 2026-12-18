@@ -185,12 +185,17 @@ const num = v => (+v).toFixed(3).replace(/\.?0+$/, '');
 const disp = (src, sc, res) => `<feDisplacementMap in="${src}" in2="dmap" scale="${num(sc)}" xChannelSelector="R" yChannelSelector="G" result="${res}"/>`;
 const ONLY = { r: '1 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 1 0', g: '0 0 0 0 0 0 1 0 0 0 0 0 0 0 0 0 0 0 1 0', b: '0 0 0 0 0 0 0 0 0 0 0 0 1 0 0 0 0 0 1 0' };
 // 色散：红/绿/蓝三个通道偏移量略有不同，弯折处出现细彩边
-const aberr = (src, sc, spread, res) => disp(src, sc * (1 + spread), 'ar') + disp(src, sc, 'ag') + disp(src, sc * (1 - spread), 'ab') +
+// Each matrix leaves exactly one colour channel. In an opaque backdrop
+// their per-channel maximum equals their sum. Keep the arithmetic path
+// for filters that can receive transparent source images.
+const mergeChannels = (a, b, result, opaque) => opaque
+    ? `<feBlend in="${a}" in2="${b}" mode="lighten" result="${result}"/>`
+    : `<feComposite in="${a}" in2="${b}" operator="arithmetic" k2="1" k3="1" result="${result}"/>`;
+const aberr = (src, sc, spread, res, opaque) => disp(src, sc * (1 + spread), 'ar') + disp(src, sc, 'ag') + disp(src, sc * (1 - spread), 'ab') +
     `<feColorMatrix in="ar" type="matrix" values="${ONLY.r}" result="cr"/>` +
     `<feColorMatrix in="ag" type="matrix" values="${ONLY.g}" result="cg"/>` +
     `<feColorMatrix in="ab" type="matrix" values="${ONLY.b}" result="cb"/>` +
-    '<feComposite in="cr" in2="cg" operator="arithmetic" k2="1" k3="1" result="crg"/>' +
-    `<feComposite in="crg" in2="cb" operator="arithmetic" k2="1" k3="1" result="${res}"/>`;
+    mergeChannels('cr', 'cg', 'crg', opaque) + mergeChannels('crg', 'cb', res, opaque);
 const gammaA = (res, src, amp, exp) => `<feComponentTransfer in="${src}" result="${res}"><feFuncA type="gamma" amplitude="${num(amp)}" exponent="${num(exp)}" offset="0"/></feComponentTransfer>`;
 // 内部聚光的位置曲线：横轴是表面倾斜度（最外沿≈1，往里变 0），峰值在弧边往里一点的地方
 const CAUSTIC_TABLE = '0 0.6 1 0.7 0.3 0';
@@ -258,7 +263,7 @@ export function physicalFilter(m, o, w, h, angle, crop) {
         html += `<feComponentTransfer in="${src}" result="bri"><feFuncR ${fn}/><feFuncG ${fn}/><feFuncB ${fn}/></feComponentTransfer>`;
         src = 'bri';
     }
-    html += o.aberration > 0 ? aberr(src, sc, o.aberration / 100, out) : disp(src, sc, out);
+    html += o.aberration > 0 ? aberr(src, sc, o.aberration / 100, out, o.opaqueInput) : disp(src, sc, out);
     if (o.edgeShade > 0) {
         // 厚度阴影：弧边越陡越暗，像厚玻璃边缘把四周的暗色折进来
         html += '<feComponentTransfer in="tb" result="shd"><feFuncR type="linear" slope="0"/><feFuncG type="linear" slope="0"/><feFuncB type="linear" slope="0"/>' +

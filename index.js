@@ -40,7 +40,7 @@ window.__ilgLoaded = new URL('.', import.meta.url).pathname;
 let studioUI = null;
 let flickerCapture = null, flickerReport = null;
 const MODULE = 'iosLiquidGlass';
-const BUILD_VERSION = '2.0.10-test.43-topinfo.23';
+const BUILD_VERSION = '2.0.10-test.43-topinfo.24';
 const MAX_INNER_GLASS_BLUR = 16;
 const ENGINE_NAMES = Object.freeze({performance:'御风性能引擎',refraction:'棱光折射引擎'});
 const NS = 'http://www.w3.org/2000/svg';
@@ -1181,6 +1181,10 @@ function buildPhysical(it, el, w, h, r, blur = surfaceBlur(it, el)) {
     // Give the blur and the sharp rim the already refracted image as their
     // common input. A single SVG graph can evaluate the lens for both branches.
     const splitCore = control && it.draft === true && separateInputCore;
+    // The Android TT composer samples the page backdrop. Preserve all three
+    // displacements, including the empty state shown when deleting the last word.
+    if (it.draft !== undefined && it.kind === 'bar' && ttAndroid && S.glassStyle === 'original'
+        && o.aberration > 0) o.opaqueInput = true;
     if (splitCore) {
         const core = it.inputCore ??= { id: it.id + '-core' };
         if (core.geometry !== o.controlGeometry) {
@@ -3988,6 +3992,7 @@ function iosTrialReport() {
         '视口与键盘: ' + JSON.stringify(viewportDiagnostic()),
         '短时交互采集: ' + JSON.stringify(interactionDiagnostics.report()),
         '控件材质: ' + S.glassStyle,
+        ...(S.glassStyle === 'original' && S.engine === 'physical' ? ['映卿参数: ' + JSON.stringify({profile:S.profile,bezel:S.pBezel,strength:S.pStrength,aberration:S.pAberration,barBlur:S.barBlur})] : []),
         'Web 预设: ' + WEB_PRESETS[S.webPreset].label,
         '状态: ' + statusText(),
         '消息玻璃: ' + (document.body.classList.contains('bubblechat') ? '按气泡消息及背景设置绘制' : '未使用气泡样式；不影响顶栏和输入框'),
