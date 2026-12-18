@@ -39,7 +39,7 @@ window.__ilgLoaded = new URL('.', import.meta.url).pathname;
 let studioUI = null;
 let flickerCapture = null, flickerReport = null;
 const MODULE = 'iosLiquidGlass';
-const BUILD_VERSION = '2.0.10-test.43-topinfo.9';
+const BUILD_VERSION = '2.0.10-test.43-topinfo.10';
 const MAX_INNER_GLASS_BLUR = 16;
 const ENGINE_NAMES = Object.freeze({performance:'御风性能引擎',refraction:'棱光折射引擎'});
 const NS = 'http://www.w3.org/2000/svg';
@@ -4629,6 +4629,8 @@ function applyCardMarkers(texts) {
         // messageProse only contributes to inlineCard when inlineStatus is true.
         // Layout/style reads for fixed overlays and authored colors still run below.
         canHaveInlineStatus: !!text.querySelector(CARD_RENDERER_CANDIDATES),
+        // Keep the row's contrast classification, but never write into TT's live blocks.
+        streaming: !!text.parentElement?.classList.contains('ilg-tt-stream'),
     }));
     // Hosts can emit prose as text + <br> siblings of a status panel, with no <p>.
     // Read direct text only: labels inside authored/interactive children are not story text.
@@ -4687,7 +4689,7 @@ function applyCardMarkers(texts) {
                 }
             }
             const lum = c ? lumOf(c) * c.a + base * (1 - c.a) : base;
-            updates.push({ element: k, surface, lit: !!c && lum > 0.62 && !light, dim: !!c && lum < 0.38 && light });
+            if (!state.streaming) updates.push({ element: k, surface, lit: !!c && lum > 0.62 && !light, dim: !!c && lum < 0.38 && light });
             if (k.children.length) next.push({
                 parent: k, base: lum, state, inFlow: staysInFlow,
                 anchor: staysInFlow && cs.position === 'relative' ? k : anchor,
@@ -4860,8 +4862,10 @@ if (window.__TAURITAVERN_HOST__) new MutationObserver(() => {
         if (parent.isConnected) parent.querySelectorAll(':scope > .mes_text').forEach(text => {
             markProse(text);
             messageRendering.invalidate(text.closest('.mes'));
+            cardDirty.add(text);
         });
     }
+    if (ttStreamParents.size && cardDirty.size) queueCards(false);
     ttStreamParents.clear();
 }).observe(document.body, {attributes:true, attributeFilter:['data-generating']});
 

@@ -74,6 +74,8 @@ try {
     await page.addScriptTag({content:`
         window.__TAURITAVERN_HOST__ = {platform:'android'};
         window.__ilgLoaded = '/';
+        const cardDirty = new Set();
+        const queueCards = () => {};
         const chatEl = document.querySelector('#chat');
         const SillyTavern = {getContext:()=>({})};
         const messageRendering = {invalidate(){}};
@@ -105,7 +107,7 @@ try {
         delete document.body.dataset.generating;
         await frame();
         return {initial,during,final:colors(),writes,marked:box.querySelectorAll('.ilg-type-prose').length,
-            cleared:!box.closest('.ilg-tt-stream')};
+            cleared:!box.closest('.ilg-tt-stream') && cardDirty.has(box)};
     });
     assert.deepEqual(stream.initial,['rgb(18, 52, 86)','rgb(101, 67, 33)','rgb(9, 8, 7)']);
     assert.deepEqual(stream.during,stream.initial);
