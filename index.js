@@ -39,7 +39,7 @@ window.__ilgLoaded = new URL('.', import.meta.url).pathname;
 let studioUI = null;
 let flickerCapture = null, flickerReport = null;
 const MODULE = 'iosLiquidGlass';
-const BUILD_VERSION = '2.0.10-test.43-topinfo.7';
+const BUILD_VERSION = '2.0.10-test.43-topinfo.8';
 const MAX_INNER_GLASS_BLUR = 16;
 const ENGINE_NAMES = Object.freeze({performance:'御风性能引擎',refraction:'棱光折射引擎'});
 const NS = 'http://www.w3.org/2000/svg';
@@ -4785,7 +4785,8 @@ function boundedCardHit(row, text) {
 // 改为在 MutationObserver 里打标记：它在本次脚本改完 DOM 后、页面重算样式前执行，标记和新文字同一帧生效，不会闪。
 const PROSE_MARKS = ['ilg-prose', 'ilg-indentable', 'ilg-type-prose'];
 const PROSE_SEL = ':scope > :is(p, ul, ol, blockquote)';
-const RICH_PROSE = 'img, iframe, video, audio, svg, canvas, button, input, select, textarea, table, details, div, [class], [style], [role]';
+// ST and TT wrap words in plain fade-in spans until streaming finishes.
+const RICH_PROSE = 'img, iframe, video, audio, svg, canvas, button, input, select, textarea, table, details, div, [class]:not(span[class="text_segment"]), [style], [role]';
 const RICH_INDENT = 'img, iframe, video, audio, svg, canvas, button, input, select, textarea, table, details, div, [role="button"]';
 const hasElements = nodes => {
     for (const node of nodes) if (node.nodeType === 1) return true;
@@ -4819,7 +4820,9 @@ new MutationObserver(muts => {
         if (m.type === 'attributes' && m.attributeName === 'class') {
             if (m.oldValue === null && freshProseClasses.has(m.target.getAttribute('class'))) continue;
             const clean = value => (value || '').split(/\s+/).filter(c => c && !PROSE_MARKS.includes(c)).sort().join(' ');
-            if (clean(m.oldValue) === clean(m.target.getAttribute('class'))) continue;
+            // A stream morph can strip our entire class attribute even on a text-only update.
+            const current = m.target.getAttribute('class');
+            if (!(current === null && freshProseClasses.has(m.oldValue)) && clean(m.oldValue) === clean(current)) continue;
         }
         const el = m.target.nodeType === 1 ? m.target : m.target.parentElement;
         const text = el?.closest?.('.mes_text');
