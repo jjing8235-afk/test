@@ -39,7 +39,7 @@ window.__ilgLoaded = new URL('.', import.meta.url).pathname;
 let studioUI = null;
 let flickerCapture = null, flickerReport = null;
 const MODULE = 'iosLiquidGlass';
-const BUILD_VERSION = '2.0.10-test.43-topinfo.10';
+const BUILD_VERSION = '2.0.10-test.43-topinfo.11';
 const MAX_INNER_GLASS_BLUR = 16;
 const ENGINE_NAMES = Object.freeze({performance:'御风性能引擎',refraction:'棱光折射引擎'});
 const NS = 'http://www.w3.org/2000/svg';
@@ -621,6 +621,7 @@ const DEFAULTS = {
     bubbleStyle: 'classic', bubbleBlur: 3.5, chatBackground: 'glass', chatVeil: 45, chatFontSize: 0, firstLineIndent: false, justifyText: false, compatibilityMode: 'auto', androidWebViewRefract: false, iosSvgTrial: false, iosMaterial: true,
     enabled: true, float: true, islands: true, fold: true, topShortcut1: '', topShortcut2: '', qrFold: true, composerLayout: 'split', home: true, toneBtn: true, homeName: 'NVWA 用户', icons: true, refract: true, refractMes: true, font: true, tone: 'time', dayStart: 7, dayEnd: 19, avatar: 'line', orb: true, panelRead: true, dock: false, floatBall: true, ballSnap: true, ballFuse: true, ballSide: 'right', ballY: 0.62, ballFx: 0.92, ballFy: 0.6, ballDock: false,
     webPreset: 'clear', mobileTilt: false, glassStyle: 'original', engine: 'physical', follow: true, pLight: 135, customTextTone: 'auto', customWallpaper: '', readingStyle: 'warm', proseLeading: 0, proseInset: 0, typography: null,
+    unifyToasts: false,
     labDepthScan: false, labPostMount: false, labCardLayout: false,
     // 自然弧度没写的参数（厚度、折射率等，只给物理折射截面用）沿用清透立体的
     ...PRESETS.depth[1], ...PRESETS.natural[1],
@@ -659,6 +660,7 @@ const SLIDERS = [
 ];
 const PERFORMANCE_TOGGLES = new Set(['labDepthScan', 'labPostMount', 'labCardLayout']);
 const TOGGLES = [
+    ['unifyToasts', '统一通知样式'],
     ['labDepthScan', '减少楼层与角色标签扫描'],
     ['labPostMount', '分批处理玻璃卡片'],
     ['labCardLayout', '合并键盘控件查询'],
@@ -3163,6 +3165,7 @@ function applyRoot() {
     root.classList.toggle('ilg-avline', S.enabled && S.avatar === 'line');
     messageActions.sync();
     root.classList.toggle('ilg-orb-on', S.enabled && S.orb);
+    root.classList.toggle('ilg-unify-toasts', S.enabled && S.unifyToasts === true);
     root.classList.toggle('ilg-panel-read', S.enabled && S.panelRead);
     installMessageIcons();
     applyTone();
@@ -3956,6 +3959,11 @@ function buildPanel() {
         if (k === 'mobileTilt') {
             if (S.mobileTilt) requestMobileTilt();
             else { syncMobileTilt(); ctx.saveSettingsDebounced(); }
+            return;
+        }
+        if (k === 'unifyToasts') {
+            root.classList.toggle('ilg-unify-toasts', S.enabled && S.unifyToasts);
+            ctx.saveSettingsDebounced();
             return;
         }
         if (k === 'firstLineIndent') {

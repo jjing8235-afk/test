@@ -663,6 +663,146 @@ html.ilg body #toast-container .toast-message {
     opacity: 0.78;
 }
 html.ilg body #toast-container .toast-message a { color: #64b5ff; }
+
+/* Opt-in Toastr protection. Leave display/opacity, progress width, timers and
+   pointer handling to the host. Dialogs keep their own container offsets. */
+html.ilg.ilg-unify-toasts body #toast-container {
+    --ilg-notice-bg: rgba(29,32,41,.91);
+    --ilg-notice-title: #fafbff;
+    --ilg-notice-text: #e2e6ef;
+    --ilg-notice-link: #91cbff;
+    --ilg-notice-edge: rgba(255,255,255,.21);
+    --ilg-notice-accent: #70baff;
+}
+html.ilg.ilg-unify-toasts.ilg-light body #toast-container {
+    --ilg-notice-bg: rgba(250,252,255,.91);
+    --ilg-notice-title: #141b28;
+    --ilg-notice-text: #303b4b;
+    --ilg-notice-link: #0656ac;
+    --ilg-notice-edge: rgba(255,255,255,.86);
+    --ilg-notice-accent: #0872d9;
+}
+html.ilg.ilg-unify-toasts body > #toast-container:is(.toast-top-center,.toast-bottom-center) {
+    position: fixed !important;
+    left: 0 !important;
+    right: 0 !important;
+    width: 100% !important;
+    max-width: none !important;
+    padding: 0 !important;
+    transform: none !important;
+    pointer-events: none !important;
+}
+html.ilg.ilg-unify-toasts body > #toast-container.toast-top-center {
+    top: 0 !important;
+    bottom: auto !important;
+    margin: calc(max(var(--topBarBlockSize, 0px), env(safe-area-inset-top, 0px)) + 14px) 0 0 !important;
+}
+html.ilg.ilg-unify-toasts body > #toast-container.toast-bottom-center {
+    top: auto !important;
+    bottom: 0 !important;
+    margin: 0 0 calc(12px + env(safe-area-inset-bottom, 0px)) !important;
+}
+html.ilg.ilg-unify-toasts body #toast-container > .toast {
+    position: relative !important;
+    inset: auto !important;
+    transform: none !important;
+    box-sizing: border-box !important;
+    width: min(360px, 100%, calc(100vw - 32px)) !important;
+    min-width: 0 !important;
+    max-width: 100% !important;
+    height: auto !important;
+    min-height: 54px !important;
+    margin: 0 auto 10px !important;
+    padding: 14px 17px 14px 52px !important;
+    border: 1px solid var(--ilg-notice-edge) !important;
+    border-radius: 21px !important;
+    background: var(--ilg-notice-bg) var(--ilg-notice-icon, none) no-repeat 15px 15px / 23px 23px !important;
+    box-shadow: 0 8px 26px rgba(8,18,36,.17), inset 0 1px 0 rgba(255,255,255,.15) !important;
+    -webkit-backdrop-filter: blur(17px) saturate(155%) !important;
+    backdrop-filter: blur(17px) saturate(155%) !important;
+    filter: none !important;
+    text-align: start !important;
+    text-shadow: none !important;
+    font: 400 clamp(14px, var(--mainFontSize, 16px), 19px)/1.5 var(--ilg-ui-font, system-ui, sans-serif) !important;
+    color: var(--ilg-notice-text) !important;
+    pointer-events: auto !important;
+    overflow: hidden !important;
+}
+html.ilg.ilg-unify-toasts body #toast-container > .toast.rtl {
+    padding: 14px 52px 14px 17px !important;
+    background-position: right 15px top 15px !important;
+}
+html.ilg.ilg-unify-toasts body #toast-container > .toast.toast-info {
+    --ilg-notice-accent: #1674d5;
+    --ilg-notice-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Ccircle cx='12' cy='12' r='11' fill='%231674d5'/%3E%3Cpath d='M12 11v5m0-9v.2' fill='none' stroke='white' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+}
+html.ilg.ilg-unify-toasts body #toast-container > .toast.toast-success {
+    --ilg-notice-accent: #078557;
+    --ilg-notice-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Ccircle cx='12' cy='12' r='11' fill='%23078557'/%3E%3Cpath d='M7.5 12l3 3 6-6' fill='none' stroke='white' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+}
+html.ilg.ilg-unify-toasts body #toast-container > .toast.toast-warning {
+    --ilg-notice-accent: #b96706;
+    --ilg-notice-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Ccircle cx='12' cy='12' r='11' fill='%23b96706'/%3E%3Cpath d='M12 7.5v5m0 3.5v.2' fill='none' stroke='white' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+}
+html.ilg.ilg-unify-toasts body #toast-container > .toast.toast-error {
+    --ilg-notice-accent: #d33c49;
+    --ilg-notice-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Ccircle cx='12' cy='12' r='11' fill='%23d33c49'/%3E%3Cpath d='M8.5 8.5l7 7m0-7-7 7' fill='none' stroke='white' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+}
+html.ilg.ilg-unify-toasts body #toast-container > .toast > :is(.toast-title,.toast-message) {
+    position: static !important;
+    display: block !important;
+    width: auto !important;
+    height: auto !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    border: 0 !important;
+    background: transparent !important;
+    color: var(--ilg-notice-text) !important;
+    -webkit-text-fill-color: currentColor !important;
+    text-shadow: none !important;
+    text-align: start !important;
+    opacity: 1 !important;
+    font: inherit !important;
+    white-space: normal !important;
+    overflow-wrap: anywhere !important;
+    word-break: normal !important;
+}
+html.ilg.ilg-unify-toasts body #toast-container > .toast > .toast-title {
+    font-weight: 700 !important;
+    color: var(--ilg-notice-title) !important;
+    margin-bottom: 2px !important;
+}
+html.ilg.ilg-unify-toasts body #toast-container > .toast > .toast-message a {
+    color: var(--ilg-notice-link) !important;
+    text-decoration: underline !important;
+}
+html.ilg.ilg-unify-toasts body #toast-container > .toast > .toast-close-button {
+    position: relative !important;
+    inset: auto !important;
+    float: right !important;
+    margin: -4px -5px 0 6px !important;
+    padding: 0 !important;
+    width: 32px !important;
+    height: 32px !important;
+    border: none !important;
+    border-radius: 50% !important;
+    background: transparent !important;
+    color: var(--ilg-notice-title) !important;
+    font: 500 22px/32px system-ui, sans-serif !important;
+    text-shadow: none !important;
+    cursor: pointer !important;
+}
+html.ilg.ilg-unify-toasts body #toast-container > .toast.rtl > .toast-close-button {
+    float: left !important;
+    margin: -4px 6px 0 -5px !important;
+}
+html.ilg.ilg-unify-toasts body #toast-container > .toast > .toast-progress {
+    background: var(--ilg-notice-accent) !important;
+    height: 3px !important;
+    opacity: .9 !important;
+    pointer-events: none !important;
+}
+
 @keyframes ilg-toast-in {
     from { opacity: 0; transform: translateY(-10px) scale(0.96); }
     to { opacity: 1; transform: none; }
