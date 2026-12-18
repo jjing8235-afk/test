@@ -39,7 +39,7 @@ window.__ilgLoaded = new URL('.', import.meta.url).pathname;
 let studioUI = null;
 let flickerCapture = null, flickerReport = null;
 const MODULE = 'iosLiquidGlass';
-const BUILD_VERSION = '2.0.10-test.43-topinfo.15';
+const BUILD_VERSION = '2.0.10-test.43-topinfo.16';
 const MAX_INNER_GLASS_BLUR = 16;
 const ENGINE_NAMES = Object.freeze({performance:'御风性能引擎',refraction:'棱光折射引擎'});
 const NS = 'http://www.w3.org/2000/svg';
@@ -1044,12 +1044,26 @@ const ARC_ONLY = Object.freeze({ specular: 0, sharp: 4, edgeShade: 0, fresnel: 0
 const inputGlass = el => el.matches('#nonQRFormItems, #ilg-composer-input-glass, .ilg-composer-lens-glass');
 const controlSurface = el => el.matches('.ilg-island, #nonQRFormItems, #ilg-floor, .ilg-composer-glass, .ilg-composer-lens-glass');
 let inputMaterialReadable = false, inputCompositionText = '';
+let inputMaterialFrame = 0;
+// Android IMEs can end composition, replace text and send input in the
+// same frame. Sample the final native value without touching the selection.
+function queueInputMaterial(input) {
+    if (!ttMobile) return syncInputMaterial();
+    if (inputMaterialFrame || !S.enabled) return;
+    // Same-state edits need neither a document lookup nor a frame callback.
+    if (inputMaterialReadable === (/\S/.test(input.value) || /\S/.test(inputCompositionText))) return;
+    inputMaterialFrame = requestAnimationFrame(() => {
+        inputMaterialFrame = 0;
+        if (S.enabled) syncInputMaterial();
+    });
+}
 const foldedMenuSurface = el => S.fold && el.classList.contains('ilg-island') && el.icons?.some(icon => icon.id === 'ilg-fold-button');
 const controlReadable = el => controlSurface(el) && !el.classList.contains('ilg-composer-lens-glass')
     && (inputGlass(el) ? inputMaterialReadable : el.id === 'ilg-composer-plus-glass' ? false : S.islands && S.dock);
 function syncInputMaterial(repaint = true) {
     const value = document.getElementById('send_textarea')?.value || '';
-    const next = value.trim().length > 0 || inputCompositionText.trim().length > 0;
+    const next = /\S/.test(value) || /\S/.test(inputCompositionText);
+    if (ttMobile && repaint && next === inputMaterialReadable) return;
     const shown = S.enabled && next;
     if (root.classList.contains('ilg-has-draft') !== shown) root.classList.toggle('ilg-has-draft', shown);
     if (next === inputMaterialReadable) return;
@@ -1062,7 +1076,7 @@ function syncInputMaterial(repaint = true) {
 document.addEventListener('input', e => {
     if (e.target.id !== 'send_textarea') return;
     if (!e.isComposing) inputCompositionText = '';
-    syncInputMaterial();
+    queueInputMaterial(e.target);
     // TT resamples on draft transitions and actual size changes. Moving the
     // caret or adding text on the same line leaves the backdrop unchanged.
     if (!ttMobile) scheduleAdapt();
@@ -1070,9 +1084,15 @@ document.addEventListener('input', e => {
 for (const type of ['compositionstart', 'compositionupdate', 'compositionend']) document.addEventListener(type, e => {
     if (e.target.id !== 'send_textarea') return;
     inputCompositionText = type === 'compositionupdate' ? e.data || '' : '';
-    syncInputMaterial();
+    queueInputMaterial(e.target);
 }, true);
-document.addEventListener('focusin', e => { if (e.target.id === 'send_textarea') syncInputMaterial(); });
+document.addEventListener('focusin', e => { if (e.target.id === 'send_textarea') queueInputMaterial(e.target); });
+document.addEventListener('focusout', e => {
+    if (ttMobile && e.target.id === 'send_textarea' && inputCompositionText) {
+        inputCompositionText = '';
+        queueInputMaterial(e.target);
+    }
+});
 function surfaceBlur(it, el) {
     if (it.followMaterial) return it.kind === 'panel' ? Math.max(8, S.barBlur) : S.barBlur;
     if (el.matches(HOST_MENU_SEL)) return 10;
@@ -1288,6 +1308,21 @@ function paint(el, geo) {
     el.classList.toggle('ilg-stable-composer', androidHost && el.classList.contains('ilg-composer-glass'));
     const control = it.kind === 'bar' && controlSurface(el);
     el.classList.toggle('ilg-control-surface', control);
+    // Retain one empty and one readable filter for the TT composer only.
+    // Each uses the normal engine keys to revalidate dimensions and settings.
+    if (control && ttMobile && (el.id === 'nonQRFormItems' || el.id === 'ilg-composer-input-glass')) {
+        const draft = controlReadable(el);
+        if (it.draft !== undefined && it.draft !== draft) {
+            const other = it.otherInput || {id: it.id + '-alt'};
+            it.otherInput = {id:it.id, filter:it.filter, physical:it.physical, web:it.web, webFilter:it.webFilter};
+            it.id = other.id;
+            it.filter = other.filter;
+            it.physical = other.physical;
+            it.web = other.web;
+            it.webFilter = other.webFilter;
+        }
+        it.draft = draft;
+    }
     el.classList.toggle('ilg-control-readable', control && controlReadable(el));
     it.renderPath = 'pending'; it.fallbackReason = '';
     const composer = it.kind === 'panel' && composerGlassSurface(el);
@@ -1679,6 +1714,8 @@ function untrack(el) {
     mesLate.delete(el);
     it.contentObserver?.disconnect();
     it.filter?.remove();
+    it.otherInput?.filter?.remove();
+    it.otherInput?.webFilter?.remove();
     if (it.backdrop) {
         webGlass.release(it.backdrop);
         messageWallpaper.release(it.backdrop);
