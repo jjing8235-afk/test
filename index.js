@@ -39,7 +39,7 @@ window.__ilgLoaded = new URL('.', import.meta.url).pathname;
 let studioUI = null;
 let flickerCapture = null, flickerReport = null;
 const MODULE = 'iosLiquidGlass';
-const BUILD_VERSION = '2.0.10-test.43-topinfo.12';
+const BUILD_VERSION = '2.0.10-test.43-topinfo.13';
 const MAX_INNER_GLASS_BLUR = 16;
 const ENGINE_NAMES = Object.freeze({performance:'御风性能引擎',refraction:'棱光折射引擎'});
 const NS = 'http://www.w3.org/2000/svg';
@@ -769,6 +769,7 @@ const supportsFilter = value => { try { return CSS.supports('backdrop-filter', v
 const canFull = !isIOS && !!window.chrome && !/Firefox\//.test(ua) && supportsFilter('blur(1px)');
 const androidHost = !isIOS && /Android/i.test(ua);
 const mobilePerformance = androidHost || isIOS;
+const ttMobile = !!window.__TAURITAVERN_HOST__ && mobilePerformance;
 const fontActivity = { loadingCycles: 0, loadedFaces: 0, failedFaces: 0 };
 for (const type of ['loading', 'loadingdone', 'loadingerror']) document.fonts?.addEventListener(type, event => {
     if (type === 'loading') fontActivity.loadingCycles++;
@@ -1236,7 +1237,14 @@ function paintMany(list, reason, measured = null) {
         jobs.push(el);
     }
     if (flickerCapture) flickerCapture.messagePaints(reason, jobs.filter(el => items.get(el).kind === 'mes').length);
-    const geo = jobs.map(el => measured?.get(el) || measure(el));
+    // Moving out of view only retires active materials. A size change is
+    // handled independently by ResizeObserver. Always remeasure on entry.
+    const geo = jobs.map(el => {
+        const it = items.get(el);
+        if (ttMobile && reason === 'intersection' && !it.visible && it.lastBox
+            && !el.classList.contains('ilg-bounded-editor')) return it.lastBox;
+        return measured?.get(el) || measure(el);
+    });
     jobs.forEach((el, i) => paint(el, geo[i]));
 }
 function paint(el, geo) {
@@ -1265,6 +1273,7 @@ function paint(el, geo) {
             return;
         }
     }
+    if (ttMobile && it.kind === 'mes') it.lastBox = geo;
     it.largeWebView = largeWebViewMessage({webView:androidHost,kind:it.kind,width:geo.w,height:geo.h,dpr:devicePixelRatio,previous:it.largeWebView});
     const surface = it.kind === 'mes' ? messageSurface(el, it, geo) : el;
     const boundedGlass = it.kind === 'mes' && el.classList.contains('ilg-message-bounded-glass');
@@ -1492,10 +1501,15 @@ const flushMesLate = () => { mesLateTimer = 0; const list = [...mesLate]; mesLat
 const ro = new ResizeObserver(entries => {
     const now = [], measured = new Map();
     const streaming = document.body.dataset.generating === 'true';
+    const deferred = streaming ? new Set() : null;
     // Read before messageRendering changes containment. ResizeObserver already
     // supplies border dimensions, so reading offsetWidth again would force layout.
     for (const e of entries) {
-        if (streaming && items.get(e.target)?.kind === 'mes') continue;
+        if (streaming && items.get(e.target)?.kind === 'mes'
+            && (!ttMobile || e.target.matches('.last_mes, :last-child') || e.target.querySelector(':scope > .ilg-tt-stream'))) {
+            deferred.add(e.target);
+            continue;
+        }
         const box = e.borderBoxSize?.length === 1 ? e.borderBoxSize[0] : null;
         if (box && getComputedStyle(e.target).writingMode === 'horizontal-tb') {
             const w = Math.round(box.inlineSize), h = Math.round(box.blockSize);
@@ -1504,7 +1518,15 @@ const ro = new ResizeObserver(entries => {
     }
     for (const e of entries) {
         messageRendering.resize(e.target, e.contentRect.height, e.contentRect.width);
-        if (streaming && items.get(e.target)?.kind === 'mes') { mesLate.add(e.target); continue; }
+        if (deferred?.has(e.target)) { mesLate.add(e.target); continue; }
+        const item = items.get(e.target);
+        // ResizeObserver reports each mount, keyboard resize and containment
+        // change. A fully painted, unchanged offscreen box needs no second pass.
+        if (ttMobile && item?.lastBox && !item.visible) {
+            const box = measured.get(e.target), prior = item.lastBox;
+            if (box.w === prior.w && box.h === prior.h && box.r === prior.r && box.bubbleReading === prior.bubbleReading
+                && !e.target.classList.contains('ilg-bounded-editor')) continue;
+        }
         now.push(e.target);
     }
     if (now.length) paintMany(now, 'resize', measured);
@@ -1607,8 +1629,8 @@ function trackMessages(elements) {
     const staticRows = list.map(el => getComputedStyle(el).position === 'static');
     list.forEach((el, i) => { if (staticRows[i]) positionSurface(el, states[i]); });
     const viewport = document.getElementById('chat').getBoundingClientRect();
-    // Keep the first glass paint on mobile's existing material path. Only the
-    // card classification after mount is split across frames on these hosts.
+    // Keep the first mobile glass paint in the original frame. Its geometry
+    // is reused if the initial resize reports exactly the same offscreen box.
     const coalesceMount = !mobilePerformance && useNvwaMountExperiment() && list.length >= 64;
     const geometries = list.map((el, i) => {
         const it = states[i];
@@ -1638,6 +1660,7 @@ function untrack(el) {
     iosWallpaper.release(el);
     const it = items.get(el);
     if (!it) return;
+    mesLate.delete(el);
     it.contentObserver?.disconnect();
     it.filter?.remove();
     if (it.backdrop) {
@@ -3124,7 +3147,12 @@ function sampleCustomWallpaper(url) {
     if (wallpaperToneCache.size > 8) wallpaperToneCache.delete(wallpaperToneCache.keys().next().value);
     return sample;
 }
-let toneRequest = 0;
+let toneRequest = 0, lastToneUrl = null;
+function refreshWallSurfaces() {
+    if (iosWallpaperRequested()) iosWallpaper.refresh();
+    lensWallpaper.refresh();
+    messageWallpaper.refresh();
+}
 
 function wallpaperUrl() {
     for (const id of ['bg_custom', 'bg1']) {
@@ -3178,9 +3206,8 @@ async function applyTone() {
         autoWallRequest = 'unlock';
         void selectAppearance(S.tone,true).finally(() => { if (autoWallRequest === 'unlock') autoWallRequest = ''; });
     }
-    if(iosWallpaperRequested())iosWallpaper.refresh();
-    lensWallpaper.refresh();
-    messageWallpaper.refresh();
+    lastToneUrl = url;
+    refreshWallSurfaces();
     if (currentWallpaperSample?.url !== url) currentWallpaperSample = null;
     let sampled = null;
     root.classList.toggle('ilg-custom-wallpaper', S.enabled && custom);
@@ -4400,6 +4427,13 @@ function flashFloor() {
 function visibleFloor() {
     const bar = document.getElementById('top-bar');
     const chat = document.getElementById('chat');
+    if (ttMobile && floorDirty && chat && chat.scrollTop + chat.clientHeight >= chat.scrollHeight - 8) {
+        const lastRow = chat.lastElementChild;
+        if (lastRow?.matches('.mes[mesid]') && lastRow.getClientRects().length) {
+            const id = Number(lastRow.getAttribute('mesid'));
+            if (Number.isFinite(id)) return id;
+        }
+    }
     if (floorDirty) {
         // 隐藏的楼层（首页、文档模式或插件隐藏）没有坐标，建表时一次筛掉，二分时就不必逐条回退
         floorMessages = chat ? [...chat.querySelectorAll('.mes[mesid]')].filter(m => m.getClientRects().length) : [];
@@ -4448,7 +4482,7 @@ function paintFloor() {
     if (floorChip.textContent !== label) {
         floorChip.setAttribute('aria-label', `当前读到第 ${id} 楼，点击回到最新一楼`);
         floorChip.textContent = label;
-        flashFloor();
+        if (!ttMobile || !floorChip.classList.contains('is-on')) flashFloor();
     }
 }
 function scheduleFloor() { if (!floorRaf) floorRaf = requestAnimationFrame(paintFloor); }
@@ -4694,6 +4728,9 @@ new MutationObserver(muts => {
 // 标上 .ilg-lit / .ilg-dim，CSS 把那一块的字色变量和酒馆的字影换成配它底色的一套。
 // 半透明的底按叠加亮度判断；可访问消息 iframe 的字影由 card-clarity.js 独立处理。
 const cardDirty = new Set();
+// Invalidated on structural or attribute changes. Never rescan the full
+// TT preview merely because its last text node gained another character.
+const plainStreamCards = new WeakSet();
 let cardTimer = 0;
 const parseRgba = s => { const m = s && s.match(/rgba?\(([^)]+)\)/); if (!m) return null; const p = m[1].split(/[\s,/]+/).filter(Boolean).map(Number); return { r: p[0], g: p[1], b: p[2], a: p.length > 3 ? p[3] : 1 }; };
 const lumOf = c => (0.2126 * c.r + 0.7152 * c.g + 0.0722 * c.b) / 255;
@@ -4795,6 +4832,14 @@ const cardColors = (el, cs) => {
 const CARD_PANELS = 'div, section, article, aside, details, summary, dialog, button, [role="dialog"], [role="button"], [role="menu"], [role="listbox"], [role="option"]';
 const CARD_CHOICES = 'button, select, option, input[type="button"], input[type="submit"], [role="button"], [role="option"]';
 const CARD_RENDERER_CANDIDATES = 'iframe, ' + CARD_PANELS + ', ' + CARD_CHOICES;
+function plainTTWord(node) {
+    return node.localName === 'span' && node.className === 'text_segment'
+        && node.attributes.length === 1 && !node.firstElementChild;
+}
+function onlyTTWords(nodes) {
+    for (const node of nodes) if (node.nodeType !== 3 && !plainTTWord(node)) return false;
+    return true;
+}
 function applyCardMarkers(texts) {
     // A temporary editor should keep the message layout chosen for its rendered content.
     texts = texts.filter(text => !text.firstElementChild?.classList.contains('edit_textarea'));
@@ -4815,6 +4860,8 @@ function applyCardMarkers(texts) {
     const directProse = el => [...el.childNodes].some(node => node.nodeType === 3 && /[\p{L}\p{N}]/u.test(node.nodeValue));
     texts.forEach((text,i) => {
         const state = messages[i];
+        if (state.streaming && !state.canHaveInlineStatus) plainStreamCards.add(text);
+        else if (state.streaming) plainStreamCards.delete(text);
         if (!state.canHaveInlineStatus) return;
         if (!text.closest('[data-nvwa-style="author"]')
             && directProse(text) && text.getClientRects().length) state.messageProse = true;
@@ -4823,6 +4870,9 @@ function applyCardMarkers(texts) {
     while (level.length) {
         const updates = [], next = [];
         for (const { parent, base, state, inFlow, anchor, insideCard } of level) for (const k of parent.children) {
+            // Authors can supply styled spans. Only omit TT's
+            // unadorned per-word wrappers, which never own a card surface.
+            if (state.streaming && plainTTWord(k)) continue;
             const cs = getComputedStyle(k);
             const visible = cs.display !== 'none' && cs.visibility !== 'hidden';
             const staysInFlow = inFlow && (cs.position === 'static' || cs.position === 'relative');
@@ -5040,6 +5090,7 @@ if (window.__TAURITAVERN_HOST__) new MutationObserver(() => {
         if (parent.isConnected) parent.querySelectorAll(':scope > .mes_text').forEach(text => {
             markProse(text);
             messageRendering.invalidate(text.closest('.mes'));
+            plainStreamCards.delete(text);
             cardDirty.add(text);
         });
     }
@@ -5152,9 +5203,23 @@ function flushCardWork() {
     if (!S.enabled) { cardDirty.clear(); bulkCards = false; return; }
     bulkCards = useNvwaMountExperiment() && hasBulkCardWork();
     const near = [], away = [];
+    // In TT the intersection observer also promotes each newly visible row.
+    // Pick those rows from the small visible set instead of walking the
+    // entire remaining history again on each frame.
+    if (ttMobile && bulkCards) {
+        for (const row of visibleItems) {
+            if (items.get(row)?.kind !== 'mes') continue;
+            const text = row.querySelector(':scope > .mes_block > .mes_text, :scope > .mes_text');
+            if (text && cardDirty.has(text) && chatEl.contains(text)) near.push(text);
+            if (near.length === CARD_BATCH) break;
+        }
+    }
     for (const text of cardDirty) {
+        if (ttMobile && bulkCards && near.length + away.length >= CARD_BATCH) break;
         if (!chatEl.contains(text)) { cardDirty.delete(text); continue; }
-        if (!bulkCards || items.get(text.closest('.mes'))?.visible) near.push(text);
+        if (ttMobile && bulkCards) {
+            if (!near.includes(text)) away.push(text);
+        } else if (!bulkCards || items.get(text.closest('.mes'))?.visible) near.push(text);
         else if (away.length < CARD_BATCH) away.push(text);
     }
     const batch = bulkCards ? near.slice(0, CARD_BATCH).concat(away.slice(0, Math.max(0, CARD_BATCH - near.length))) : near;
@@ -5199,6 +5264,13 @@ new MutationObserver(muts => {
         }
         const t = el?.closest('.mes_text');
         if (t) {
+            // Text-only updates do not change the set of surfaces in a plain
+            // TT stream. A final full check is already queued on stop.
+            if (ttMobile && plainStreamCards.has(t) && t.parentElement?.classList.contains('ilg-tt-stream')
+                && (m.type === 'characterData' || (m.type === 'childList'
+                    && onlyTTWords(m.addedNodes) && onlyTTWords(m.removedNodes)))
+                && !t.closest('.ilg-card-renderer, .ilg-content-overlay, .ilg-bounded-hit')) continue;
+            if (ttMobile) plainStreamCards.delete(t);
             t.closest('.ilg-bounded-hit')?.classList.remove('ilg-bounded-hit');
             cardDirty.add(t); hit = true; continue;
         }
@@ -5334,7 +5406,16 @@ onViewportChange(v => { if (v.widthChanged) repaintAll(); });
 ['bg1', 'bg_custom'].forEach(id => {
     const el = document.getElementById(id);
     if (!el) return;
-    new MutationObserver(() => S.enabled && applyTone()).observe(el, { attributes: true, attributeFilter: ['style'] });
+    new MutationObserver(() => {
+        if (!S.enabled) return;
+        // TT animates opacity and fitting on the same layer. Keep the glass
+        // sampling aligned without syncing typography, menus and tone again.
+        if (ttMobile && lastToneUrl === wallpaperUrl()) {
+            refreshWallSurfaces();
+            return;
+        }
+        void applyTone();
+    }).observe(el, { attributes: true, attributeFilter: ['style'] });
     if (androidHost) el.addEventListener('transitionend', event => {
         if (event.propertyName === 'opacity' || event.propertyName === 'background-image') { messageWallpaper.refresh(); lensWallpaper.refresh(); }
     });

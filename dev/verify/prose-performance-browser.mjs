@@ -74,12 +74,17 @@ try {
     await page.addScriptTag({content:`
         window.__TAURITAVERN_HOST__ = {platform:'android'};
         window.__ilgLoaded = '/';
-        const cardDirty = new Set();
+        const cardDirty = new Set(), plainStreamCards = new WeakSet();
         const queueCards = () => {};
+        const S = {enabled:true}, ttMobile = true, root = document.documentElement;
         const chatEl = document.querySelector('#chat');
         const SillyTavern = {getContext:()=>({})};
         const messageRendering = {invalidate(){}};
         ${source.slice(start, end)}
+        ${source.slice(source.indexOf('const parseRgba ='), source.indexOf('// Computed display metadata only:'))}
+        ${source.slice(source.indexOf('function blockBg('), source.indexOf('const BOUNDED_PANEL_TAGS ='))}
+        ${source.slice(end, source.indexOf('function queueCardsNative('))}
+        ${source.slice(source.indexOf('new MutationObserver(muts => {',source.indexOf('function queueCards(all)')),source.indexOf('// Discard geometry certificates'))}
     `});
     const stream = await page.evaluate(async () => {
         const box = document.querySelector('.mes_text');
@@ -100,19 +105,35 @@ try {
         const colors = () => [first.firstElementChild,first.lastElementChild,box.lastElementChild.firstElementChild]
             .map(el=>getComputedStyle(el).color);
         const initial = colors();
+        applyCardMarkers([box]);
+        cardDirty.clear();
         box.children[64].firstElementChild.firstChild.data = '雨';
+        box.children[64].append(first.firstElementChild.cloneNode(true));
         await frame();
         const during = colors();
+        const reused = !cardDirty.has(box);
+        const word = box.children[64].lastElementChild;
+        word.setAttribute('role','button');
+        await frame();
+        const changed = cardDirty.has(box) && !plainStreamCards.has(box);
+        applyCardMarkers([box]);
+        const interactive = !!box.closest('.ilg-card-renderer');
+        word.remove();
+        await frame();
+        applyCardMarkers([box]);
+        cardDirty.clear();
+        const clean = !box.closest('.ilg-card-renderer') && plainStreamCards.has(box);
         watcher.disconnect();
         delete document.body.dataset.generating;
         await frame();
-        return {initial,during,final:colors(),writes,marked:box.querySelectorAll('.ilg-type-prose').length,
-            cleared:!box.closest('.ilg-tt-stream') && cardDirty.has(box)};
+        return {initial,during,final:colors(),writes,reused,changed,interactive,clean,marked:box.querySelectorAll('.ilg-type-prose').length,
+            cleared:!box.closest('.ilg-tt-stream') && !plainStreamCards.has(box) && cardDirty.has(box)};
     });
     assert.deepEqual(stream.initial,['rgb(18, 52, 86)','rgb(101, 67, 33)','rgb(9, 8, 7)']);
     assert.deepEqual(stream.during,stream.initial);
     assert.deepEqual(stream.final,stream.initial);
-    assert.equal(stream.writes,0);
+    assert.equal(stream.writes,1, 'Only the host changes the role of the word');
+    assert(stream.reused && stream.changed && stream.interactive && stream.clean, JSON.stringify(stream));
     assert.equal(stream.marked,65);
     assert(stream.cleared);
     assert.deepEqual(errors, []);

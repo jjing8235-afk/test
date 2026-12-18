@@ -40,7 +40,7 @@ const layout = source.match(/^function useChatLayoutOptimization\(\).*$/m)[0];
 const S = { enabled: true, labCardLayout: true, cardSolid: true };
 const message = node('div');
 const api = vm.runInNewContext([parse, block, layout, card, '({applyCardMarkers})'].join('\n'), {
-    S, root: { classList: { contains: () => false } }, getComputedStyle: computed,
+    S, plainStreamCards:new WeakSet(), root: { classList: { contains: () => false } }, getComputedStyle: computed,
 });
 function test(children, text = '') {
     const content = node('div', { text });
