@@ -61,7 +61,14 @@ doc.emit('input',{target:composer,inputType:'insertCompositionText',data:'PRIVAT
 doc.emit('input',{target:composer,inputType:'deleteContentBackward'});
 doc.emit('input',{target:{id:'other'},inputType:'deleteContentBackward'});
 doc.emit('scroll',{target:{id:'chat'}});
+for(const type of ['select','copy','contextmenu']){
+    doc.emit(type,{type,target:composer,clipboardData:{text:'PRIVATE_COPY'}});
+    doc.emit(type,{type,target:{id:'other'}});
+}
 const typing = capture.stop();
+assert.equal(typing.events.composerSelections,1);
+assert.equal(typing.events.composerMenus,1);
+assert.equal(typing.events.composerCopies,1);
 assert.equal(typing.scenario,'typing');
 assert.equal(typing.checkpoints.length,2,'Do not sample full page layout while typing');
 assert.equal(typing.frameIntervals.samples,2);

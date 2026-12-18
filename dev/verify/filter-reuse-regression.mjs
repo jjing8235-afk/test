@@ -123,7 +123,54 @@ assert.equal(otherControl.filter.innerHTML, 'lens+core');
 assert.equal(otherControl.inputCore, undefined);
 passed.push('TT draft glass shares one refracted image, reuses its mask and follows height and radius changes; other controls keep one filter');
 
+currentMap=tiled;
+settings.pBezel=10;
+const tall={kind:'panel',draft:true,id:'tall'};
+build(tall,inputElement,270,174,28);
+const tallBuilds=builds, tallSizes=sizes;
+build(tall,inputElement,270,150,28);
+assert.equal(builds,tallBuilds);
+assert.equal(sizes,tallSizes+1);
+assert.equal(tall.inputCore.filter.innerHTML,'SourceGraphic:270:150:28:3');
+let selecting=false;
+const prepareBody=source.match(/function preparingSelection[\s\S]*?function prepareShorterDraft\([\s\S]*?\n\}/)[0];
+const pending=new Map(), warmed=[], masks=[], rims=[];
+let serial=0;
+const warm=vm.runInNewContext(prepareBody+';prepareShorterDraft',{
+    S:{enabled:true,pThickness:30}, KIND:{bar:{thickK:1}},
+    window:{requestIdleCallback:fn=>{pending.set(++serial,fn);return serial;},cancelIdleCallback:id=>pending.delete(id)},
+    document:{getElementById:()=>({matches:()=>false,selectionStart:0,selectionEnd:selecting?1:0})}, getComputedStyle:()=>({lineHeight:'24px'}),
+    getMaps:(w,h,r)=>warmed.push([w,h,r]),controlCoreFilter:(_,w,h)=>masks.push(h),
+    reflections:{prepare:(w,h)=>rims.push(h)},
+});
+const runIdle=ms=>{
+    const [id,fn]=pending.entries().next().value;
+    pending.delete(id);
+    fn({timeRemaining:()=>ms});
+};
+tall.renderPath='physical';
+const connected={isConnected:true};
+warm(tall,connected,270,174,28,{},40);
+runIdle(1);
+assert.equal(warmed.length,0);
+while(pending.size)runIdle(10);
+assert.deepEqual(warmed,[[270,150,28],[270,126,28],[270,102,28],[270,78,28],[270,54,27]]);
+assert.deepEqual(masks,rims);
+warm(tall,connected,270,174,28,{},40);
+tall.draft=false;
+runIdle(10);
+assert.equal(pending.size,0);
+assert.equal(warmed.length,5);
+tall.draft=true;
+selecting=true;
+warm(tall,connected,270,174,28,{},40);
+runIdle(10);
+assert.equal(warmed.length,5);
+assert.equal(pending.size,0);
+passed.push('Draft resize reuses shared tiles, refreshes the mask and stops idle work after a draft change');
+
 const paintBody = source.match(/function paint\(el, geo\) \{([\s\S]*?)\n\}/)?.[1];
+assert(paintBody);
 let painted = 0;
 const element = { isConnected: true, offsetWidth: 0, offsetHeight: 0, style: {}, classList: { toggle() {} } };
 const hiddenItem = { kind: 'bar' };

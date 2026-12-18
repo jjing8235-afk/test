@@ -40,7 +40,7 @@ window.__ilgLoaded = new URL('.', import.meta.url).pathname;
 let studioUI = null;
 let flickerCapture = null, flickerReport = null;
 const MODULE = 'iosLiquidGlass';
-const BUILD_VERSION = '2.0.10-test.43-topinfo.22';
+const BUILD_VERSION = '2.0.10-test.43-topinfo.23';
 const MAX_INNER_GLASS_BLUR = 16;
 const ENGINE_NAMES = Object.freeze({performance:'御风性能引擎',refraction:'棱光折射引擎'});
 const NS = 'http://www.w3.org/2000/svg';
@@ -1181,7 +1181,16 @@ function buildPhysical(it, el, w, h, r, blur = surfaceBlur(it, el)) {
     // Give the blur and the sharp rim the already refracted image as their
     // common input. A single SVG graph can evaluate the lens for both branches.
     const splitCore = control && it.draft === true && separateInputCore;
-    if (splitCore) o.controlCore = false;
+    if (splitCore) {
+        const core = it.inputCore ??= { id: it.id + '-core' };
+        if (core.geometry !== o.controlGeometry) {
+            filterOf(core, w, h).innerHTML = controlCoreFilter('SourceGraphic', w, h, r, o.controlBlur);
+            core.geometry = o.controlGeometry;
+        }
+        // The mask owns its geometry. The tiled lens can now resize in place.
+        o.controlCore = false;
+        o.controlGeometry = '';
+    }
     const maps = getMaps(w, h, r, o), key = JSON.stringify(o);
     const previous = it.physical;
     // Nine-slice maps already share their pixels. Keep the filter nodes too when only its bounds change.
@@ -1194,15 +1203,51 @@ function buildPhysical(it, el, w, h, r, blur = surfaceBlur(it, el)) {
     } else {
         const f = filterOf(it, w, h);
         f.innerHTML = physicalFilter(maps, o, w, h, S.pLight);
-        if (splitCore) {
-            const core = it.inputCore ??= { id: it.id + '-core' };
-            if (core.geometry !== o.controlGeometry) {
-                filterOf(core, w, h).innerHTML = controlCoreFilter('SourceGraphic', w, h, r, o.controlBlur);
-                core.geometry = o.controlGeometry;
-            }
-        }
         it.physical = { maps, key, w, h, splitCore };
+        if (splitCore && it.kind === 'bar' && (!previous || h > previous.h || w !== previous.w)) {
+            prepareShorterDraft(it, el, w, h, r, o, baseBezel);
+        }
     }
+}
+
+// A paste can skip several heights. Prepare one smaller size per idle slice,
+// using the same bounded map caches as a real resize. Never guess DOM sizes
+// for painting or delay the resize if a prediction misses.
+function preparingSelection(input) {
+    return input.matches(':active') || input.selectionStart !== input.selectionEnd;
+}
+function prepareShorterDraft(it, el, w, h, r, options, baseBezel) {
+    if (it.warmFrame) window.cancelIdleCallback(it.warmFrame);
+    it.warmFrame = 0;
+    if (h < 70 || !window.requestIdleCallback || !window.cancelIdleCallback) return;
+    const lens = it.physical;
+    let step, height = h, attempts = 0;
+    const warm = deadline => {
+        it.warmFrame = 0;
+        if (!S.enabled || it.physical !== lens || !it.draft || !el.isConnected
+            || it.renderPath !== 'physical' || ++attempts > 12) return;
+        if (deadline.timeRemaining() < 6) {
+            it.warmFrame = window.requestIdleCallback(warm);
+            return;
+        }
+        const input = document.getElementById('send_textarea');
+        if (!input || preparingSelection(input)) return;
+        if (!step) {
+            step = parseFloat(getComputedStyle(input).lineHeight);
+            if (!(step >= 12 && step <= 96)) return;
+        }
+        height -= step;
+        const next = Math.round(height);
+        if (next < 40) return;
+        const radius = Math.min(r, next / 2);
+        const bezel = Math.max(2, Math.min(baseBezel, Math.min(w, next) * .2));
+        const thickness = S.pThickness * KIND.bar.thickK * (bezel / baseBezel);
+        getMaps(w, next, radius, { ...options, bezel, thickness });
+        controlCoreFilter('SourceGraphic', w, next, radius, options.controlBlur);
+        if (deadline.timeRemaining() >= 3) reflections.prepare(w, next, radius);
+        if (height - step >= 40) it.warmFrame = window.requestIdleCallback(warm);
+    };
+    it.warmFrame = window.requestIdleCallback(warm);
 }
 
 function buildFilter(it, w, h, r, el) {
@@ -1644,7 +1689,9 @@ const ro = new ResizeObserver(entries => {
         now.push(e.target);
     }
     if (now.length) paintMany(now, 'resize', measured);
-    if (ttMobile && now.some(el => el.id === 'nonQRFormItems' || el.id === 'ilg-composer-input-glass')) scheduleAdapt();
+    if (ttMobile && now.some(el => el.id === 'nonQRFormItems' || el.id === 'ilg-composer-input-glass')) {
+        scheduleAdapt(undefined, ttAndroid && now.every(el => el.id === 'nonQRFormItems' || el.classList.contains('ilg-composer-glass')));
+    }
     flickerCapture?.geometry(measured);
     if (mesLate.size && !mesLateTimer) mesLateTimer = setTimeout(flushMesLate, MES_STREAM_GAP);
 });
@@ -1778,6 +1825,7 @@ function untrack(el) {
     mesLate.delete(el);
     it.contentObserver?.disconnect();
     it.filter?.remove();
+    if (it.warmFrame) window.cancelIdleCallback(it.warmFrame);
     it.inputCore?.filter?.remove();
     it.otherInput?.filter?.remove();
     it.otherInput?.webFilter?.remove();
@@ -3775,7 +3823,7 @@ const CAPTURE_SCENARIOS = {
     menus: ['输入框菜单 / 卡顿', ['若通常用久才变慢，先正常使用到变慢，再点击开始采集。', '点击输入框左侧的“＋”，等菜单显示后关闭，重复两三次。', '再点击魔法棒图标，打开、关闭两三次，尽量在 15 秒内完成。', '采集结束后点击提示条的“导出诊断”，把下载的 TXT 文件发回。']],
     appearance: ['黑白切换 / 壁纸', ['点击右上角的太阳、月亮或调色盘图标。', '连续切换两三次；如提示正在恢复壁纸，留在页面等待结果。', '观察壁纸和文字颜色是否变化，以及有没有错误提示。']],
     rendering: ['屏闪 / 折射', ['停在原来会闪的卡片处，先静止约 3 秒，观察静止时是否也闪。', '上下滑动这张卡片几次，再停住，观察屏闪或卡顿出现的时机。', '方便时另录约 10 秒视频；反馈时说明静止、滚动或打字时是否闪。']],
-    typing: ['打字 / 退格 / 滚动', ['在聊天里输入一段测试文字，让输入框自动换行。', '长按退格删空，再输入几个字。', '上下滑动聊天，采集结束后点“导出诊断”。']],
+    typing: ['打字 / 退格 / 滚动', ['在聊天输入框输入或粘贴几行测试文字。', '长按选中文字，等复制菜单出现，再点一下取消选区。', '长按退格跨行删空，再上下滑动聊天，结束后点“导出诊断”。']],
     keyboard: ['键盘 / 拖动', ['拖动悬浮小球几次，观察是否跟手；先确认小球已开启。', '点输入框打几个字，观察输入框有没有被键盘挡住。', '收起键盘，再拖动小球，观察位置和跟手是否恢复。']],
 };
 function updateCaptureInstructions() {

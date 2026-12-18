@@ -8,7 +8,7 @@ const ENUMS = {
     phase: ['idle', 'checking', 'uploading', 'verifying', 'refreshing', 'ready', 'failed'],
 };
 const ERROR_NAMES = new Set(['Error', 'TypeError', 'RangeError', 'SyntaxError', 'ReferenceError', 'AbortError']);
-const EVENTS = { composerFocuses:0, composerBlurs:0, ballDrags:0, ballMoves:0, chatScrolls:0, composerInputs:0, composerDeletes:0,
+const EVENTS = { composerFocuses:0, composerBlurs:0, ballDrags:0, ballMoves:0, chatScrolls:0, composerInputs:0, composerDeletes:0, composerSelections:0, composerMenus:0, composerCopies:0,
     windowResizes:0, orientationChanges:0, visualResizes:0, visualScrolls:0, appearanceClicks:0,
     compositionStarts:0, compositionEnds:0, runtimeErrors:0, unhandledRejections:0, optionsClicks:0, extensionMenuClicks:0 };
 const cleanDetails = details => {
@@ -74,7 +74,7 @@ export function createInteractionDiagnostics({snapshot=()=>({}),onInputPhase=()=
         for(const e of entries){if(!Number.isFinite(e.startTime)||e.startTime<active.started||!Number.isFinite(e.duration)||!Number.isFinite(e.processingStart))continue;
             const delay=Math.max(0,e.processingStart-e.startTime),handler=Math.max(0,(Number(e.processingEnd)||e.processingStart)-e.processingStart);
             active.inputTiming.count++;active.inputTiming.maxDelayMs=Math.max(active.inputTiming.maxDelayMs,delay);active.inputTiming.maxDurationMs=Math.max(active.inputTiming.maxDurationMs,e.duration);
-            const event=['keydown','keyup','beforeinput','input','compositionstart','compositionend','pointerdown','pointerup','click'].includes(e.name)?e.name:'other';
+            const event=['keydown','keyup','beforeinput','input','compositionstart','compositionend','pointerdown','pointerup','click','contextmenu','select','copy'].includes(e.name)?e.name:'other';
             const sample={atMs:Math.round(e.startTime-active.started),role:role(e.target),event,durationMs:Math.round(e.duration),inputDelayMs:Math.round(delay),handlerMs:Math.round(handler),afterHandlerMs:Math.round(Math.max(0,e.duration-delay-handler))};
             active.inputTiming.slowest.push(sample);active.inputTiming.slowest.sort((a,b)=>b.durationMs-a.durationMs);active.inputTiming.slowest.length=Math.min(8,active.inputTiming.slowest.length);
         }
@@ -196,6 +196,14 @@ export function createInteractionDiagnostics({snapshot=()=>({}),onInputPhase=()=
             count('composerDeletes');
         }
     };
+    // Only count selection and menu signals. Never read the selection, its
+    // bounds, clipboard data or text. Android may show its toolbar silently.
+    const selection=e=>{
+        if (active?.scenario!=='typing' || e.target?.id!=='send_textarea') return;
+        const key=e.type==='copy'?'composerCopies':e.type==='contextmenu'?'composerMenus':'composerSelections';
+        if (!active.events[key]) record('composer-'+e.type);
+        count(key);
+    };
     const composition=e=>{if(active&&e.target?.id==='send_textarea'){active.composing=e.type==='compositionstart';count(active.composing?'compositionStarts':'compositionEnds');record(active.composing?'composition-start':'composition-end');}};
     const clicked=e=>{if(e.target?.closest?.('#ilg-tone-button')){count('appearanceClicks');record('appearance-click');}if(e.target?.closest?.('#options_button')){count('optionsClicks');record('options-click');}if(e.target?.closest?.('#extensionsMenuButton')){count('extensionMenuClicks');record('extensions-menu-click');}};
     const runtimeError = event => {
@@ -210,7 +218,7 @@ export function createInteractionDiagnostics({snapshot=()=>({}),onInputPhase=()=
             : !rejection && event.message === 'Script error.' ? 'CrossOriginScriptError' : 'Other';
         record('page-error', { kind, source: rejection ? 'rejection' : 'error' });
     };
-    const listeners=[[doc,'pointerdown',pointerDown],[doc,'pointermove',pointerMove],[doc,'pointerup',pointerUp],[doc,'pointercancel',pointerUp],[doc,'scroll',scroll],[doc,'input',input],[doc,'click',clicked],[doc,'compositionstart',composition],[doc,'compositionend',composition],
+    const listeners=[[doc,'select',selection],[doc,'contextmenu',selection],[doc,'copy',selection],[doc,'pointerdown',pointerDown],[doc,'pointermove',pointerMove],[doc,'pointerup',pointerUp],[doc,'pointercancel',pointerUp],[doc,'scroll',scroll],[doc,'input',input],[doc,'click',clicked],[doc,'compositionstart',composition],[doc,'compositionend',composition],
         [doc,'visibilitychange',()=>{if(doc.hidden)finish('hidden');}],[doc,'focusin',focused],[doc,'focusout',blurred],
         [win,'pagehide',()=>finish('pagehide')],[win,'error',runtimeError],[win,'unhandledrejection',runtimeError],
         [win,'resize',()=>{count('windowResizes');viewport();}],[win,'orientationchange',()=>{count('orientationChanges');record('orientation-change');viewport();}],

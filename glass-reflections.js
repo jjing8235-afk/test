@@ -146,7 +146,7 @@ export function createGlassReflections({ stableInput = false } = {}) {
         else { clearTimeout(waitTimer);waitTimer=0;background.pause();jobs.clear();activeKey='';reset(); [...known].forEach(release);cache.clear();pixels=0; }
     }
     motion.addEventListener('change', reset);
-    return {paint, paintMessage, release, setEnabled,status:()=>({...background.status(),queued:jobs.size,waitingSurfaces:wanted.size,cacheEntries:cache.size})};
+    return {paint, paintMessage, prepare:roundedReflection, release, setEnabled,status:()=>({...background.status(),queued:jobs.size,waitingSurfaces:wanted.size,cacheEntries:cache.size})};
 }
 
 export {reflectionPixel};
