@@ -42,3 +42,21 @@ export function patchMessageTags(source) {
 globalThis[Symbol.for('nvwa.liquidGlass.messageTags')] = 2;
 `;
 }
+
+// TauriTavern 2.5.1 builds a selector covering the entire mounted projection.
+export function patchTTMessageTags(source) {
+    const normalized = source.replaceAll('\r\n', '\n');
+    const lookup = [
+        '        const ids = Array.isArray(mesIds) ? mesIds : (mesIds == null ? [] : [mesIds]);',
+        '        const messages = ids.length > 0',
+        '            ? $(\'#chat > \' + ids.map(id => `.mes[mesid="${id}"]`).join(\', #chat > \'))',
+        "            : $('#chat').children('.mes');",
+    ].join('\n');
+    if (!hasLineInFunction(normalized, 'export function applyCharacterTagsToMessageDivs(', lookup)) {
+        throw new Error('TT message tag lookup has a different source shape');
+    }
+    const replacement = lookup.replace('        const messages = ids.length > 0', `        const bridge = globalThis[Symbol.for('nvwa.liquidGlass.chatPerformance')];
+        const rows = bridge?.filterBulkMessageRows?.(document.getElementById('chat'), ids);
+        const messages = rows ? $(rows) : ids.length > 0`);
+    return normalized.replace(lookup, replacement) + "\nglobalThis[Symbol.for('nvwa.liquidGlass.messageTags')] = 2;\n";
+}

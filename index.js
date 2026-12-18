@@ -39,7 +39,7 @@ window.__ilgLoaded = new URL('.', import.meta.url).pathname;
 let studioUI = null;
 let flickerCapture = null, flickerReport = null;
 const MODULE = 'iosLiquidGlass';
-const BUILD_VERSION = '2.0.10-test.43-topinfo.8';
+const BUILD_VERSION = '2.0.10-test.43-topinfo.9';
 const MAX_INNER_GLASS_BLUR = 16;
 const ENGINE_NAMES = Object.freeze({performance:'御风性能引擎',refraction:'棱光折射引擎'});
 const NS = 'http://www.w3.org/2000/svg';
@@ -659,9 +659,9 @@ const SLIDERS = [
 ];
 const PERFORMANCE_TOGGLES = new Set(['labDepthScan', 'labPostMount', 'labCardLayout']);
 const TOGGLES = [
-    ['labDepthScan', '减少楼层扫描'],
+    ['labDepthScan', '减少楼层与角色标签扫描'],
     ['labPostMount', '分批处理玻璃卡片'],
-    ['labCardLayout', '减少聊天卡片布局'],
+    ['labCardLayout', '合并键盘控件查询'],
     ['enabled', '启用液态玻璃美化'],
     ['float', '顶栏和输入框悬浮在聊天内容上方'],
     ['icons', 'iOS 风格图标'],
@@ -3512,6 +3512,8 @@ function iosTrialReport() {
         '折射引擎: ' + ENGINE_NAMES.refraction,
         '界面轮廓计算: ' + JSON.stringify(reflections.status()),
         '消息渲染: ' + JSON.stringify(messageRendering.status()),
+        '聊天优化: ' + JSON.stringify({bridge:getHostPerformanceCapabilities(), batch:useNvwaMountExperiment(),
+            ttStreamStyles:ttStreamStyles ?? null, activeStreams:ttStreamParents.size}),
         '悬浮球计算: ' + JSON.stringify((({mode, reason, suspended, active, pending, workerFrames, syncFrames, coalesced, failures, cacheEntries}) => ({mode, reason, suspended, active, pending, workerFrames, syncFrames, coalesced, failures, cacheEntries}))(ballGlass.status())),
         '配套壁纸恢复: ' + JSON.stringify(bundledWallpapers.status()),
         '视口与键盘: ' + JSON.stringify(viewportDiagnostic()),
@@ -3829,9 +3831,9 @@ function buildPanel() {
         document.getElementById('ilg-status').textContent = statusText();
         const hostPerformance = getHostPerformanceCapabilities();
         const availability = {
-            labDepthScan: S.enabled,
+            labDepthScan: S.enabled && (hostPerformance.depthScan || hostPerformance.messageTags),
             labPostMount: glassBatchAvailable(),
-            labCardLayout: S.enabled,
+            labCardLayout: S.enabled && hostPerformance.keyboard,
         };
         for (const [key, available] of Object.entries(availability)) {
             const control = document.getElementById(`ilg-opt-${key}`);
@@ -3843,7 +3845,7 @@ function buildPanel() {
             hostPerformance.keyboard && '键盘控件'].filter(Boolean);
         document.getElementById('ilg-performance-status').textContent = availableScans.length
             ? `宿主已接入 ${availableScans.join('、')}。选项在下次渲染聊天时生效。`
-            : '玻璃优化可直接使用。楼层、标签和键盘扫描由酒馆原生处理，接入对应能力后自动应用已保存的选项。';
+            : '楼层、角色标签和键盘控件由宿主处理。灰色开关保留原有偏好，接入对应功能后生效。普通正文默认减少布局读取。';
         refreshCompanionTheme();
         studioUI?.sync();
         syncSavedAppearance();
@@ -4795,7 +4797,76 @@ const hasElements = nodes => {
 const freshProseClasses = new Set(['ilg-prose', 'ilg-prose ilg-type-prose',
     'ilg-prose ilg-indentable', 'ilg-prose ilg-type-prose ilg-indentable']);
 const ownClassesOnly = el => [...el.classList].every(c => PROSE_MARKS.includes(c));
+const ttStreamParents = new Set();
+let ttStreamStyles;
+// TT observes every attribute inside .mes_text. Extend only our own selectors
+// once, preserving their specificity, media queries and position in the cascade.
+function enableTTStreamStyles() {
+    if (ttStreamStyles !== undefined) return ttStreamStyles;
+    if (!CSS.supports('selector(p:has(span))')) return ttStreamStyles = false;
+    const sheet = [...document.styleSheets].find(s => s.href && new URL(s.href).pathname === window.__ilgLoaded + 'style.css');
+    if (!sheet) return false;
+    const bare = '.ilg-tt-stream > .mes_text > :is(p,ul,ol,blockquote):not([class],[style])';
+    const selectors = {
+        'ilg-prose': bare + ':not(:has(' + RICH_PROSE + '))',
+        'ilg-type-prose': bare + ':not([id],[role],:has(' + RICH_PROSE + ',code,pre,kbd,samp,[id]))',
+        'ilg-indentable': bare + ':is(p):not(:has(' + RICH_INDENT + '))',
+    };
+    const changes = [];
+    function collect(rules) {
+        for (const rule of rules) {
+            if (rule.type === CSSRule.IMPORT_RULE) {
+                if (rule.href.split(/[?#]/)[0].endsWith('typography.css') && rule.styleSheet) collect(rule.styleSheet.cssRules);
+            } else if (rule.type === CSSRule.STYLE_RULE) {
+                const before = rule.selectorText;
+                const after = before.replace(/\.(ilg-prose|ilg-type-prose|ilg-indentable)(?![\w-])/g,
+                    (mark, name) => ':is(' + mark + ',:where(' + selectors[name] + '))');
+                if (before !== after) changes.push({rule, before, after});
+            } else if (rule.cssRules) collect(rule.cssRules);
+        }
+    }
+    try {
+        collect(sheet.cssRules);
+        if (!changes.some(({before}) => before.includes('.ilg-type-prose') && before.includes('.ilg-type-page'))) return false;
+        for (const {rule, after} of changes) {
+            rule.selectorText = after;
+            if (!rule.selectorText.includes('.ilg-tt-stream')) throw Error('Unsupported streaming selector');
+        }
+        return ttStreamStyles = true;
+    } catch (error) {
+        for (const {rule, before} of changes) rule.selectorText = before;
+        console.warn('[NVWA] TT stream styles unavailable', error);
+        return ttStreamStyles = false;
+    }
+}
+function streamProse(text) {
+    if (!window.__TAURITAVERN_HOST__ || document.body.dataset.generating !== 'true') return false;
+    const parent = text.parentElement;
+    if (!parent || !text.isConnected || !parent.matches('.mes_block, .mes')) return false;
+    if (ttStreamParents.has(parent) && parent.classList.contains('ilg-tt-stream')) return true;
+    const row = parent.closest('.mes');
+    if (!row || row.matches('.smallSysMes, [is_system="true"]')) return false;
+    const id = SillyTavern.getContext().streamingProcessor?.messageId;
+    if (!row.matches('.last_mes, :last-child') && !(id >= 0 && row.getAttribute('mesid') === String(id))) return false;
+    if (!enableTTStreamStyles()) return false;
+    parent.classList.add('ilg-tt-stream');
+    ttStreamParents.add(parent);
+    return true;
+}
+if (window.__TAURITAVERN_HOST__) new MutationObserver(() => {
+    if (document.body.dataset.generating === 'true') return;
+    for (const parent of ttStreamParents) {
+        parent.classList.remove('ilg-tt-stream');
+        if (parent.isConnected) parent.querySelectorAll(':scope > .mes_text').forEach(text => {
+            markProse(text);
+            messageRendering.invalidate(text.closest('.mes'));
+        });
+    }
+    ttStreamParents.clear();
+}).observe(document.body, {attributes:true, attributeFilter:['data-generating']});
+
 function markProse(text) {
+    if (streamProse(text)) return;
     for (const el of text.querySelectorAll(PROSE_SEL)) {
         const bare = (!el.classList.length || ownClassesOnly(el)) && !el.hasAttribute('style');
         const prose = bare && (!el.firstElementChild || !el.querySelector(RICH_PROSE));

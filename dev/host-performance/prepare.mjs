@@ -3,10 +3,10 @@ import { constants } from 'node:fs';
 import { spawnSync } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
 import path from 'node:path';
-import { patchChatRenderer, patchMessageTags } from './chat-renderer-patch.mjs';
+import { patchChatRenderer, patchMessageTags, patchTTMessageTags } from './chat-renderer-patch.mjs';
 import { patchKeyboardScan } from './keyboard-scan-patch.mjs';
 
-const files = [
+const stFiles = [
     ['public/script.js', 'nvwa.liquidGlass.chatPerformance', patchChatRenderer],
     ['public/scripts/tags.js', 'nvwa.liquidGlass.messageTags', patchMessageTags],
     ['public/scripts/keyboard.js', 'nvwa.liquidGlass.keyboard', patchKeyboardScan],
@@ -78,6 +78,10 @@ async function main() {
     });
     if (backupLocation !== backupDirectory) throw new Error('Unexpected linked backup directory.');
 
+    // Current TT already indexes depth and combines keyboard selectors.
+    const files = name.toLowerCase() === 'tauritavern'
+        ? [['src/scripts/tags.js', 'nvwa.liquidGlass.messageTags', patchTTMessageTags]]
+        : stFiles;
     const entries = [];
     for (const file of files) entries.push(await inspect(host, backupDirectory, file, action));
     const changes = entries.filter(entry => entry.next !== undefined);

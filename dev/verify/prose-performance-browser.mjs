@@ -62,6 +62,57 @@ try {
     });
     assert.deepEqual(result, {initial:true, textOnly:{scans:0, invalidations:2}, control:'', restored:true,
         authored:'ilg-prose ilg-indentable', custom:'custom', html:['ilg-prose ilg-indentable', '', 'ilg-prose ilg-type-prose']});
+    // TT drops its block cache on any foreign mutation below .mes_text.
+    await page.route('http://nvwa.test/**', route => {
+        const file = new URL(route.request().url()).pathname.slice(1);
+        if (file === 'chat') return route.fulfill({contentType:'text/html', body:
+            '<link rel="stylesheet" href="/style.css"><main id="chat"><div class="mes last_mes"><div class="mes_block"><div class="mes_text"></div></div></div></main>'});
+        if (!['style.css','typography.css'].includes(file)) return route.fulfill({contentType:'text/css',body:''});
+        return route.fulfill({contentType:'text/css',body:fs.readFileSync(new URL('../../'+file,import.meta.url))});
+    });
+    await page.goto('http://nvwa.test/chat');
+    await page.addScriptTag({content:`
+        window.__TAURITAVERN_HOST__ = {platform:'android'};
+        window.__ilgLoaded = '/';
+        const chatEl = document.querySelector('#chat');
+        const SillyTavern = {getContext:()=>({})};
+        const messageRendering = {invalidate(){}};
+        ${source.slice(start, end)}
+    `});
+    const stream = await page.evaluate(async () => {
+        const box = document.querySelector('.mes_text');
+        const frame = () => new Promise(requestAnimationFrame);
+        const root = document.documentElement;
+        root.classList.add('ilg','ilg-light');
+        root.setAttribute('data-ilg-typography','');
+        root.style.setProperty('--ilg-type-body-day','#123456');
+        root.style.setProperty('--ilg-type-quote-day','#654321');
+        document.body.dataset.generating = 'true';
+        box.innerHTML = '<p><span class="text_segment">风</span><q>人声</q></p>'.repeat(65)
+            + '<p><span style="color:rgb(9,8,7)">卡片</span></p>';
+        let writes = 0;
+        const watcher = new MutationObserver(records=>writes+=records.length);
+        watcher.observe(box,{attributes:true,subtree:true});
+        await frame();
+        const first = box.firstElementChild;
+        const colors = () => [first.firstElementChild,first.lastElementChild,box.lastElementChild.firstElementChild]
+            .map(el=>getComputedStyle(el).color);
+        const initial = colors();
+        box.children[64].firstElementChild.firstChild.data = '雨';
+        await frame();
+        const during = colors();
+        watcher.disconnect();
+        delete document.body.dataset.generating;
+        await frame();
+        return {initial,during,final:colors(),writes,marked:box.querySelectorAll('.ilg-type-prose').length,
+            cleared:!box.closest('.ilg-tt-stream')};
+    });
+    assert.deepEqual(stream.initial,['rgb(18, 52, 86)','rgb(101, 67, 33)','rgb(9, 8, 7)']);
+    assert.deepEqual(stream.during,stream.initial);
+    assert.deepEqual(stream.final,stream.initial);
+    assert.equal(stream.writes,0);
+    assert.equal(stream.marked,65);
+    assert(stream.cleared);
     assert.deepEqual(errors, []);
     console.log(JSON.stringify({passed:true,engine,...result}));
 } finally { await browser.close(); }
