@@ -4,7 +4,7 @@
 import { getMaps, clearMaps, physicalFilter, resizePhysicalFilter } from './glass2.js';
 import { makeOrb } from './orb.js';
 import { createIOSWallpaperRefraction } from './ios-wallpaper-refraction.js';
-import { createBundledWallpapers } from './bundled-wallpapers.js';
+import { createBundledWallpapers, wallpaperInventory } from './bundled-wallpapers.js';
 import { largeWebViewMessage } from './surface-policy.js';
 import { createInteractionDiagnostics } from './interaction-diagnostics.js';
 import { armFlickerCapture, takeFlickerArm, createFlickerCapture, filterFamily } from './flicker-diagnostics.js';
@@ -39,7 +39,7 @@ window.__ilgLoaded = new URL('.', import.meta.url).pathname;
 let studioUI = null;
 let flickerCapture = null, flickerReport = null;
 const MODULE = 'iosLiquidGlass';
-const BUILD_VERSION = '2.0.10-test.43-topinfo.11';
+const BUILD_VERSION = '2.0.10-test.43-topinfo.12';
 const MAX_INNER_GLASS_BLUR = 16;
 const ENGINE_NAMES = Object.freeze({performance:'御风性能引擎',refraction:'棱光折射引擎'});
 const NS = 'http://www.w3.org/2000/svg';
@@ -620,7 +620,7 @@ const PRESETS_PREVIOUS = {
 const DEFAULTS = {
     bubbleStyle: 'classic', bubbleBlur: 3.5, chatBackground: 'glass', chatVeil: 45, chatFontSize: 0, firstLineIndent: false, justifyText: false, compatibilityMode: 'auto', androidWebViewRefract: false, iosSvgTrial: false, iosMaterial: true,
     enabled: true, float: true, islands: true, fold: true, topShortcut1: '', topShortcut2: '', qrFold: true, composerLayout: 'split', home: true, toneBtn: true, homeName: 'NVWA 用户', icons: true, refract: true, refractMes: true, font: true, tone: 'time', dayStart: 7, dayEnd: 19, avatar: 'line', orb: true, panelRead: true, dock: false, floatBall: true, ballSnap: true, ballFuse: true, ballSide: 'right', ballY: 0.62, ballFx: 0.92, ballFy: 0.6, ballDock: false,
-    webPreset: 'clear', mobileTilt: false, glassStyle: 'original', engine: 'physical', follow: true, pLight: 135, customTextTone: 'auto', customWallpaper: '', readingStyle: 'warm', proseLeading: 0, proseInset: 0, typography: null,
+    webPreset: 'clear', mobileTilt: false, glassStyle: 'original', engine: 'physical', follow: true, pLight: 135, customTextTone: 'auto', customWallpaper: '', dayWallpaper: '', nightWallpaper: '', previousToneWall: '', readingStyle: 'warm', proseLeading: 0, proseInset: 0, typography: null,
     unifyToasts: false,
     labDepthScan: false, labPostMount: false, labCardLayout: false,
     // 自然弧度没写的参数（厚度、折射率等，只给物理折射截面用）沿用清透立体的
@@ -2109,7 +2109,114 @@ appearancePanel.innerHTML = `<div class="ilg-appearance-heading"><div><strong>�
   <div class="ilg-appearance-custom"><fieldset class="ilg-text-choice"><legend>自定义壁纸字色</legend>${[['auto','自动'],['dark','深色'],['light','浅色']].map(([value,label]) => `<label><input type="radio" name="ilg-custom-text" value="${value}"><span>${label}</span></label>`).join('')}</fieldset><p class="ilg-appearance-hint">自动按壁纸选字色；首页保留柔白效果。</p><button type="button" class="ilg-choose-wallpaper"><span><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="3"/><circle cx="8" cy="9" r="1.5"/><path d="m4 17 5-5 4 4 3-3 5 5"/></svg>更换壁纸</span><svg class="ilg-wallpaper-arrow" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="m9 6 6 6-6 6"/></svg></button></div>
   <p class="ilg-appearance-status" role="status"></p>`;
 document.body.appendChild(appearancePanel);
-function appearanceMode() { return onToneWall() ? (decodeURIComponent(wallpaperUrl()).includes(TONE_WALLS.light) ? 'light' : 'dark') : 'custom'; }
+const wallKeys = {light:'dayWallpaper', dark:'nightWallpaper'};
+const wallFile = mode => S[wallKeys[mode]] || TONE_WALLS[mode];
+const validWall = file => typeof file === 'string' && !!file && !/[\\/\x00-\x1f]/.test(file) && file !== '.' && file !== '..';
+for (const key of Object.values(wallKeys)) if (!validWall(S[key])) S[key] = '';
+
+function appearanceMode() {
+    const url = wallpaperUrl();
+    if (!url || chatBgLocked()) return 'custom';
+    const file = wallpaperKey(url).split('/').pop();
+    if (S.tone === 'auto' && S.customWallpaper && wallpaperKey(S.customWallpaper) === wallpaperKey(url)) return 'custom';
+    const preferred = wantTone() || S.tone;
+    for (const mode of [preferred,'light','dark']) {
+        if (Object.hasOwn(wallKeys,mode) && file === wallFile(mode)) return mode;
+    }
+    return file === TONE_WALLS.light ? 'light' : file === TONE_WALLS.dark ? 'dark' : 'custom';
+}
+
+async function readWallpaperLibrary() {
+    const response = await fetch('/api/backgrounds/all', {
+        method:'POST', headers:ctx.getRequestHeaders(), body:'{}', cache:'no-store',
+        signal: typeof AbortSignal.timeout === 'function' ? AbortSignal.timeout(12000) : undefined,
+    });
+    if (!response.ok) throw Error('background-library');
+    return new Set([...wallpaperInventory(await response.json())].filter(validWall));
+}
+
+const wallPicker = document.createElement('div');
+wallPicker.className = 'ilg-wall-picker';
+const wallStatus = document.createElement('p');
+wallStatus.className = 'ilg-group-note';
+wallStatus.setAttribute('role','status');
+const wallpaperControls = new Map();
+for (const [mode,title,defaultName] of [['light','白天壁纸','默认 · 瓷白'],['dark','黑夜壁纸','默认 · 墨黑']]) {
+    const label = document.createElement('label');
+    label.innerHTML = `<img alt="" loading="lazy"><span>${appearanceSvg(mode)}${title}</span><select class="text_pole" id="ilg-wall-${mode}" aria-label="${title}"></select>`;
+    const select = label.querySelector('select');
+    select.add(new Option(defaultName,''));
+    const preview = label.querySelector('img');
+    wallpaperControls.set(mode,{select,preview});
+    select.addEventListener('change', () => void chooseToneWallpaper(mode,select.value));
+    wallPicker.append(label);
+}
+const wallHint = '从酒馆背景库选图。要添加图片，请先在酒馆的「背景」里上传。';
+function syncWallPicker() {
+    for (const [mode,{select,preview}] of wallpaperControls) {
+        const selected = S[wallKeys[mode]];
+        if (select.value !== selected) {
+            select.value = selected;
+            if (selected && select.value !== selected) select.add(new Option(selected,selected,false,true));
+        }
+        const file = wallFile(mode);
+        if (preview.dataset.file === file) continue;
+        preview.dataset.file = file;
+        const path = selected ? (ctx.getThumbnailUrl?.('bg',file) || '/thumbnail?type=bg&file='+encodeURIComponent(file))
+            : new URL('./walls/'+encodeURIComponent(file),import.meta.url).href;
+        preview.src = path;
+        appearancePanel.style.setProperty('--ilg-preview-'+mode,'url('+JSON.stringify(preview.src)+')');
+    }
+}
+let libraryRequest = 0;
+async function refreshWallPicker() {
+    const request = ++libraryRequest;
+    wallStatus.textContent = '正在读取酒馆背景库…';
+    try {
+        const files = await readWallpaperLibrary();
+        if (request !== libraryRequest) return;
+        for (const [mode,{select}] of wallpaperControls) {
+            select.length = 1;
+            const options = document.createDocumentFragment();
+            for (const file of files) {
+                if (file !== TONE_WALLS[mode]) options.append(new Option(file,file));
+            }
+            const selected = S[wallKeys[mode]];
+            if (selected && !files.has(selected)) options.append(new Option('找不到 · '+selected,selected));
+            select.append(options);
+        }
+        syncWallPicker();
+        wallStatus.textContent = chatBgLocked() ? '当前聊天背景已锁定。日夜设置会保存，不更改锁定背景。' : wallHint;
+    } catch {
+        if (request === libraryRequest) wallStatus.textContent = '背景库读取失败，请重新打开设置重试。';
+    }
+}
+async function chooseToneWallpaper(mode,file) {
+    const previous = S[wallKeys[mode]];
+    if ((chatBgLocked() || !S.enabled) && previous && !S.previousToneWall) {
+        // The global file can differ from the visible chat-specific wallpaper.
+        S.previousToneWall = wallFile(wantTone() || (S.tone === 'dark' ? 'dark' : 'light'));
+    }
+    const current = appearanceMode();
+    const active = (wantTone() || current) === mode;
+    if (current === 'custom' && !chatBgLocked()) rememberCustomWallpaper(wallpaperUrl());
+    S[wallKeys[mode]] = file;
+    syncWallPicker();
+    ctx.saveSettingsDebounced();
+    if (!S.enabled || chatBgLocked() || !active) {
+        wallStatus.textContent = chatBgLocked() ? '已保存。当前聊天的锁定背景保持不变。' : '已保存，切到对应外观时使用。';
+        return;
+    }
+    wallStatus.textContent = '正在切换壁纸…';
+    const ok = await selectAppearance(mode,true);
+    if (ok === false && S[wallKeys[mode]] === file) {
+        S[wallKeys[mode]] = previous;
+        syncWallPicker();
+        ctx.saveSettingsDebounced();
+    }
+    if (ok !== undefined) wallStatus.textContent = ok ? wallHint : '切换失败，已保留原设置。请检查图片是否仍在背景库。';
+}
+
 function normalizeReadingStyle(value) { return ['warm', 'classic', 'moon', 'sunny'].includes(value) ? value : 'warm'; }
 function applyReadingStyle() {
     S.readingStyle = normalizeReadingStyle(S.readingStyle);
@@ -2120,13 +2227,17 @@ function normalizeCustomTextTone(value) { return ['auto', 'dark', 'light'].inclu
 function wallpaperKey(value) {
     try { return decodeURIComponent(new URL(value, location.href).pathname); } catch { return ''; }
 }
+function isPreviousWall(url) {
+    return !!S.previousToneWall && wallpaperKey(url).split('/').pop() === S.previousToneWall;
+}
 function rememberCustomWallpaper(url) {
-    if (!url || onToneWall() || S.customWallpaper === url) return;
+    if (!url || chatBgLocked() || onToneWall() || S.customWallpaper === url || isPreviousWall(url)) return;
     // Only preserve a background already selected by the host; do not fetch or interpolate user content into HTML.
     S.customWallpaper = url;
     ctx.saveSettingsDebounced();
 }
 function syncAppearancePanel() {
+    syncWallPicker();
     appearancePanel.querySelectorAll('[name="ilg-glass-style"]').forEach(el => { el.checked = el.value === S.glassStyle; });
     document.querySelectorAll('[name="ilg-composer-layout"]').forEach(el => { el.checked = el.value === S.composerLayout; });
     const hint = appearancePanel.querySelector('.ilg-web-style-hint');
@@ -2506,12 +2617,12 @@ function applyToneBtn() {
     syncToneBtn();
 }
 const wallThumb = tone => [...document.querySelectorAll('#bg_menu_content .bg_example, .bg_example')]
-    .find(n => n.getAttribute('bgfile') === TONE_WALLS[tone]);
+    .find(n => n.getAttribute('bgfile') === wallFile(tone) && n.getAttribute('custom') !== 'true');
 function customWallThumb() {
     const key = wallpaperKey(S.customWallpaper || '');
     return key && [...document.querySelectorAll('.bg_example')].find(el => {
         const file = el.getAttribute('bgfile') || '';
-        return file && (wallpaperKey(file) === key || key.endsWith('/' + file));
+        return el.getAttribute('custom') !== 'true' && file && (wallpaperKey(file) === key || key.endsWith('/' + file));
     });
 }
 function nextAppearanceMode() {
@@ -2532,26 +2643,40 @@ function finishAppearance(outcome, mode, details={}) {
     interactionDiagnostics.mark('appearance-result', {mode, outcome, ...details});
 }
 // ST's exported settings loader saves through the host even when its gallery is filtered or absent.
-// Clone every existing background preference and change only the selected owned file.
-async function selectVerifiedBundledWallpaper(mode, selection) {
+// Only select files verified in the host library. Preserve the host's other preferences.
+async function selectVerifiedWallpaper(file, selection) {
     try {
         const backgrounds=await import('/scripts/backgrounds.js');
         if(selection!==appearanceSelection||!S.enabled)return {ok:false,code:'superseded'};
         if(chatBgLocked())return {ok:false,code:'chat-background-locked'};
+        if (typeof backgrounds.applyGlobalBackground === 'function') {
+            if (!backgrounds.getSystemBackgroundEntries?.().some(entry => entry.filename === file)) {
+                await backgrounds.refreshSystemBackgroundEntries?.();
+                if (selection !== appearanceSelection || !S.enabled || chatBgLocked()) return {ok:false,code:'superseded'};
+            }
+            await backgrounds.applyGlobalBackground(file);
+            return {ok:true};
+        }
         if(typeof backgrounds.loadBackgroundSettings!=='function'||!backgrounds.background_settings||typeof backgrounds.background_settings!=='object')return {ok:false,code:'native-api-unavailable'};
-        const file=TONE_WALLS[mode];if(!file)return {ok:false,code:'native-api-unavailable'};
+
         const url=typeof backgrounds.getBackgroundPath==='function'?backgrounds.getBackgroundPath(file):'backgrounds/'+encodeURIComponent(file);
         backgrounds.loadBackgroundSettings({background:{...backgrounds.background_settings,name:file,url:'url('+JSON.stringify(url)+')'}});
         if(wallpaperKey(wallpaperUrl()).split('/').pop()!==file)return {ok:false,code:'background-not-applied'};
         return {ok:true};
     } catch {return {ok:false,code:'native-selection-failed'};}
 }
-async function selectAppearance(mode) {
+async function selectAppearance(mode, keepPolicy = false) {
+    if (!S.enabled || chatBgLocked()) {
+        finishAppearance('unavailable',mode,{route:'host-settings',code:'chat-background-locked'});
+        syncAppearancePanel();
+        if (chatBgLocked()) toastr.warning('当前聊天的背景已锁定，请先在酒馆背景面板解锁。');
+        return false;
+    }
     const selection = ++appearanceSelection;
     lastAppearanceAction = {mode, outcome:'requested'};
     interactionDiagnostics.mark('appearance-request', {mode});
     const current = wallpaperUrl();
-    if (current && !onToneWall()) rememberCustomWallpaper(current);
+    if (!keepPolicy && current && !onToneWall()) rememberCustomWallpaper(current);
     let thumb, nativeApplied=false;
     if (mode === 'custom') {
         thumb = customWallThumb();
@@ -2561,23 +2686,46 @@ async function selectAppearance(mode) {
             openWallpaperPicker();
             return;
         }
+    } else if (S[wallKeys[mode]]) {
+        const file = wallFile(mode);
+        let files;
+        try { files = await readWallpaperLibrary(); } catch { /* Keep the last working wallpaper. */ }
+        if (selection !== appearanceSelection || !S.enabled || file !== wallFile(mode)) return;
+        if (keepPolicy && wantTone() && wantTone() !== mode) return;
+        if (!files?.has(file) || chatBgLocked()) {
+            finishAppearance('unavailable',mode);
+            syncAppearancePanel();
+            toastr.warning('找不到所选壁纸或当前聊天已锁定，请检查日夜壁纸设置。');
+            return false;
+        }
+        const result = await selectVerifiedWallpaper(file,selection);
+        if (selection !== appearanceSelection || !S.enabled || chatBgLocked()) return;
+        nativeApplied = result.ok;
+        if (!nativeApplied) thumb = wallThumb(mode);
+        if (!nativeApplied && !thumb) {
+            finishAppearance('unavailable',mode);
+            syncAppearancePanel();
+            toastr.warning('酒馆未能切换壁纸，请重新选择。');
+            return false;
+        }
     } else {
         thumb = wallThumb(mode);
         if (!thumb) {
             toastr.info('正在检查并恢复配套壁纸…','NVWA 液态玻璃');
             const result=await ensureWalls();
             if(selection!==appearanceSelection||!S.enabled){interactionDiagnostics.mark('appearance-result',{mode,outcome:'superseded'});return;}
-            if(!result.ok){finishAppearance('unavailable',mode);toastr.warning('配套壁纸恢复未完成，请检查网络或宿主的背景上传功能，再点一次重试。','NVWA 液态玻璃');return;}
+            if(!result.ok){finishAppearance('unavailable',mode);toastr.warning('配套壁纸恢复未完成，请检查网络或宿主的背景上传功能，再点一次重试。','NVWA 液态玻璃');return false;}
             thumb=wallThumb(mode);
             if(!thumb){
-                const selected=await selectVerifiedBundledWallpaper(mode,selection);
+                const selected=await selectVerifiedWallpaper(TONE_WALLS[mode],selection);
                 if(selection!==appearanceSelection||!S.enabled)return;
-                if(!selected.ok){finishAppearance('unavailable',mode,{route:'host-settings',code:selected.code});toastr.warning(selected.code==='chat-background-locked'?'当前聊天的背景已锁定，请在酒馆背景面板中切换或先解除锁定。':'配套壁纸已在背景库，但当前宿主未完成切换，请导出兼容诊断。','NVWA 液态玻璃');return;}
+                if(!selected.ok){finishAppearance('unavailable',mode,{route:'host-settings',code:selected.code});toastr.warning(selected.code==='chat-background-locked'?'当前聊天的背景已锁定，请在酒馆背景面板中切换或先解除锁定。':'配套壁纸已在背景库，但当前宿主未完成切换，请导出兼容诊断。','NVWA 液态玻璃');return false;}
                 nativeApplied=true;
             }
         }
     }
-    S.tone = mode === 'custom' ? 'auto' : mode;
+    if (!S.enabled || chatBgLocked() || selection !== appearanceSelection) return false;
+    if (!keepPolicy || !wantTone()) S.tone = mode === 'custom' ? 'auto' : mode;
     toneOverride = null;
     thumb?.click();
     finishAppearance('dispatched', mode, {route:nativeApplied?'host-settings':'thumbnail'});
@@ -2586,6 +2734,7 @@ async function selectAppearance(mode) {
     if (select) select.value = S.tone;
     document.querySelectorAll('.ilg-settings [data-tone]').forEach(el => { el.hidden = el.dataset.tone !== S.tone; });
     ctx.saveSettingsDebounced();
+    return true;
 }
 toneIcon.addEventListener('click', () => { void selectAppearance(nextAppearanceMode()); });
 appearancePanel.querySelector('.ilg-choose-wallpaper').addEventListener('click', openWallpaperPicker);
@@ -2981,13 +3130,13 @@ function wallpaperUrl() {
     for (const id of ['bg_custom', 'bg1']) {
         const el = document.getElementById(id);
         // 先读行内样式：酒馆给壁纸切换加了 0.375s 渐变，渐变期间 computed 值还是旧图
-        const m = el && /url\(["']?(.*?)["']?\)/.exec(el.style.backgroundImage || getComputedStyle(el).backgroundImage || '');
-        if (m) return m[1];
+        const m = el && /url\((?:"([^"]*)"|'([^']*)'|([^)]*))\)/.exec(el.style.backgroundImage || getComputedStyle(el).backgroundImage || '');
+        if (m) return m[1] || m[2] || m[3] || '';
     }
     return '';
 }
 // 自动明暗：默认“按时间”（白天 dayStart–dayEnd 点用瓷白，其余用墨黑），也可以“跟随系统”。
-// 只在当前壁纸本来就是瓷白 / 墨黑这两张之一时才替你换壁纸；用的是自己的壁纸，或者本聊天锁定了背景（点缩略图会改写聊天里存的背景），就不碰，明暗照旧按壁纸亮度判断
+// 自动切换只接管日夜壁纸。保留普通自定义背景与聊天锁定背景。
 const sysDark = matchMedia('(prefers-color-scheme: dark)');
 let toneOverride = null; // 手动临时换过：{ tone, base }，base 是当时的自动结果，自动结果一变就作废
 function wantTone() {
@@ -2999,12 +3148,11 @@ function wantTone() {
     return null;
 }
 function onToneWall() {
-    let name = wallpaperUrl().split('/').pop() || '';
-    try { name = decodeURIComponent(name); } catch { /* 文件名里有怪字符就按原样比 */ }
-    return Object.values(TONE_WALLS).includes(name);
+    return appearanceMode() !== 'custom';
 }
 // 酒馆每次换聊天都会换一个新的 chat_metadata 对象，开头缓存的 ctx 里那份是旧的，所以每次现取
 const chatBgLocked = () => !!SillyTavern.getContext().chatMetadata?.custom_background;
+let autoWallRequest = '';
 function followTone() {
     const want = wantTone();
     if (!want || !S.enabled) { toneOverride = null; return; }
@@ -3012,11 +3160,24 @@ function followTone() {
         if (toneOverride.base === want) return;
         toneOverride = null;
     }
-    if ((lightBg ? 'light' : 'dark') === want || !onToneWall() || chatBgLocked()) return;
-    wallThumb(want)?.click();
+    if (chatBgLocked() || (!onToneWall() && !isPreviousWall(wallpaperUrl()))) return;
+    if (wallpaperKey(wallpaperUrl()).split('/').pop() === wallFile(want)) {
+        if (lightBg !== (want === 'light')) void applyTone();
+        return;
+    }
+    const key = want + ':' + wallFile(want);
+    if (autoWallRequest === key) return;
+    autoWallRequest = key;
+    void selectAppearance(want,true).finally(() => {
+        if (autoWallRequest === key) autoWallRequest = '';
+    });
 }
 async function applyTone() {
     const request = ++toneRequest, url = wallpaperUrl(), custom = !!url && !onToneWall();
+    if (S.enabled && !chatBgLocked() && isPreviousWall(url) && wallKeys[S.tone] && wallFile(S.tone) !== S.previousToneWall && !autoWallRequest) {
+        autoWallRequest = 'unlock';
+        void selectAppearance(S.tone,true).finally(() => { if (autoWallRequest === 'unlock') autoWallRequest = ''; });
+    }
     if(iosWallpaperRequested())iosWallpaper.refresh();
     lensWallpaper.refresh();
     messageWallpaper.refresh();
@@ -3024,13 +3185,18 @@ async function applyTone() {
     let sampled = null;
     root.classList.toggle('ilg-custom-wallpaper', S.enabled && custom);
     if (S.enabled && custom) rememberCustomWallpaper(url);
+    if (S.previousToneWall && !chatBgLocked() && url && !isPreviousWall(url)) {
+        S.previousToneWall = '';
+        ctx.saveSettingsDebounced();
+    }
     let nextLight;
     if (custom) {
         S.customTextTone = normalizeCustomTextTone(S.customTextTone);
         const sample = await sampleCustomWallpaper(url);
         sampled = sample?.raster ? {url,raster:sample.raster} : null;
         nextLight = S.customTextTone === 'dark' ? true : S.customTextTone === 'light' ? false : sample ? sample.dark >= sample.light : lightBg;
-    } else if (S.tone === 'light' || S.tone === 'dark') nextLight = S.tone === 'light';
+    } else if (onToneWall()) nextLight = appearanceMode() === 'light';
+    else if (S.tone === 'light' || S.tone === 'dark') nextLight = S.tone === 'light';
     else nextLight = url ? (await sampleLuminance(url)) > 0.6 : false;
     if (request !== toneRequest || url !== wallpaperUrl()) return;
     currentWallpaperSample = sampled;
@@ -3712,7 +3878,7 @@ function buildPanel() {
     });
     wrap.querySelector('.inline-drawer-content').append(createFlickerControls(), captureControls);
     typographyStudio.ui.addEventListener('ilg-type-applied', () => { bookmarkNotice = ''; undoAppearance = null; syncSavedAppearance(); });
-    studioUI = createSettingsPanel({ host, content: wrap, appearance: appearancePanel, typography: typographyStudio.ui, version: BUILD_VERSION, settings: S, engines: ENGINE_NAMES });
+    studioUI = createSettingsPanel({ host, content: wrap, appearance: appearancePanel, typography: typographyStudio.ui, version: BUILD_VERSION, settings: S, engines: ENGINE_NAMES, wallPicker, wallStatus, refreshWallPicker });
     updateCaptureInstructions();
 
     document.getElementById('ilg-opt-iosReportCopy').textContent = '导出兼容诊断 TXT';
@@ -3890,10 +4056,14 @@ function buildPanel() {
         clearAll(); applyRoot(); sync(); ctx.saveSettingsDebounced();
     });
     document.getElementById('ilg-opt-tone').addEventListener('change', e => {
+        ++appearanceSelection;
         S.tone = e.target.value;
         toneOverride = null;
         wrap.querySelectorAll('[data-tone]').forEach(n => { n.hidden = n.dataset.tone !== S.tone; });
-        applyTone(); ctx.saveSettingsDebounced();
+        if (isPreviousWall(wallpaperUrl()) && !chatBgLocked() && S.enabled && wallKeys[S.tone]) void selectAppearance(S.tone,true);
+        else if (wantTone() && (S.dayWallpaper || S.nightWallpaper) && !chatBgLocked() && S.enabled) void selectAppearance(wantTone(),true);
+        else void applyTone();
+        ctx.saveSettingsDebounced();
     });
     ['dayStart', 'dayEnd'].forEach(k => document.getElementById(`ilg-opt-${k}`).addEventListener('change', e => {
         const v = Math.round(Number(e.target.value));

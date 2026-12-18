@@ -405,3 +405,17 @@ body.reduced-motion #ilg-studio *,body.reduced-motion #ilg-studio *::before,body
 #ilg-flicker-controls ol {padding-inline-start:1.65em;}
 #ilg-flicker-controls li+li {margin-top:5px;}
 #ilg-flicker-hint {color:var(--s-muted);font-size:12px;}
+
+/* Day and night share the native background library. */
+#ilg-studio .ilg-group-card > .ilg-wall-picker {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;padding:14px;}
+#ilg-studio .ilg-wall-picker label {display:grid;grid-template-columns:minmax(0,1fr);gap:8px;min-width:0;margin:0;}
+#ilg-studio .ilg-wall-picker img {display:block;width:100%;aspect-ratio:2.5;object-fit:cover;border-radius:11px;background:var(--s-fill);}
+#ilg-studio .ilg-wall-picker span {display:flex;align-items:center;gap:6px;font-size:13px;font-weight:600;}
+#ilg-studio .ilg-wall-picker svg {width:16px;height:16px;color:var(--s-accent);}
+#ilg-studio .ilg-wall-picker select.text_pole {min-width:0;width:100%;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:13px;}
+#ilg-studio #ilg-appearance-panel .ilg-appearance-modes input[value=light] + span::before {background:var(--ilg-preview-light,var(--s-porcelain)) center/cover;}
+#ilg-studio #ilg-appearance-panel .ilg-appearance-modes input[value=dark] + span::before {background:var(--ilg-preview-dark,var(--s-ink)) center/cover;}
+@media(max-width:600px){
+ #ilg-studio .ilg-group-card > .ilg-wall-picker {padding:12px;gap:10px;}
+ #ilg-studio .ilg-wall-picker img {aspect-ratio:1.55;}
+}
