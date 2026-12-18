@@ -39,7 +39,7 @@ window.__ilgLoaded = new URL('.', import.meta.url).pathname;
 let studioUI = null;
 let flickerCapture = null, flickerReport = null;
 const MODULE = 'iosLiquidGlass';
-const BUILD_VERSION = '2.0.10-test.43-topinfo.18';
+const BUILD_VERSION = '2.0.10-test.43-topinfo.19';
 const MAX_INNER_GLASS_BLUR = 16;
 const ENGINE_NAMES = Object.freeze({performance:'御风性能引擎',refraction:'棱光折射引擎'});
 const NS = 'http://www.w3.org/2000/svg';
@@ -1331,7 +1331,8 @@ function paint(el, geo) {
     el.classList.toggle('ilg-control-surface', control);
     // Retain one empty and one readable filter for the TT composer only.
     // Each uses the normal engine keys to revalidate dimensions and settings.
-    if (control && ttMobile && (el.id === 'nonQRFormItems' || el.id === 'ilg-composer-input-glass')) {
+    const composerInput = control && ttMobile && (el.id === 'nonQRFormItems' || el.id === 'ilg-composer-input-glass');
+    if (composerInput) {
         const draft = controlReadable(el);
         if (it.draft !== undefined && it.draft !== draft) {
             const other = it.otherInput || {id: it.id + '-alt'};
@@ -1467,7 +1468,7 @@ function paint(el, geo) {
         if (!refract && it.followMaterial && it.web) webGlass.release(el);
         webGlass.paint(el, it, { width: w, height: h,
             refract,
-            stableInput: control && ttAndroid && (el.id === 'nonQRFormItems' || el.id === 'ilg-composer-input-glass'),
+            stableInput: composerInput && ttAndroid,
             backdropBlurLimit: nativeLens ? .4 : undefined,
             backdropBlurFloor: mergedTools ? blur : undefined,
             onBackdropRefraction: nativeLens ? active => el.classList.toggle('ilg-lens-refracts-labels', active) : null,
@@ -1524,7 +1525,16 @@ function paint(el, geo) {
         it.renderPath = 'physical';
         buildPhysical(it, el, w, h, r, lensBlur);
         if(sampleLens)lensWallpaper.paint(el, `url(#${it.id})`);
-        surface.style.backdropFilter = `url(#${it.id})` + reading;
+        // TT's original material uses the same two persistent input slots
+        // as the Web material, but its SVG references belong to this engine.
+        const value = `url(#${it.id})` + reading;
+        if (composerInput && ttAndroid) {
+            const key = it.draft ? '--ilg-draft-filter' : '--ilg-empty-filter';
+            if (surface.style.getPropertyValue(key) !== value) surface.style.setProperty(key, value);
+            if (surface.style.backdropFilter !== 'var(--ilg-active-input-filter)') {
+                surface.style.backdropFilter = 'var(--ilg-active-input-filter)';
+            }
+        } else surface.style.backdropFilter = value;
         if (isIOS) surface.style.webkitBackdropFilter = `url(#${it.id})` + reading;
     } else if (!guarded && refractAllowed(it)) {
         it.renderPath = 'legacy';
@@ -1748,6 +1758,10 @@ function untrack(el) {
     io.unobserve(el);
     el.classList.remove('ilg-glass', 'ilg-sheen', 'ilg-clear', 'ilg-phys', 'ilg-adapted', 'ilg-message-backdrop', 'ilg-message-viewport', 'ilg-ios-classic-clip', 'ilg-message-bounded-glass', 'ilg-bounded-hit', 'ilg-control-surface', 'ilg-control-readable', 'ilg-css-surface', 'ilg-composer-liquid', 'ilg-stable-composer');
     el.classList.remove('ilg-bounded-editor', 'ilg-avatar-near', 'ilg-preset-glass', 'ilg-follow-material', 'ilg-lens-refracts-labels');
+    if (it.draft !== undefined) {
+        el.style.removeProperty('--ilg-draft-filter');
+        el.style.removeProperty('--ilg-empty-filter');
+    }
     if (el.id === 'nonQRFormItems') el.querySelectorAll('[data-ilg-input-tone]').forEach(action => delete action.dataset.ilgInputTone);
     el.style.backdropFilter = '';
     el.style.webkitBackdropFilter = '';
@@ -3743,7 +3757,7 @@ function captureBadge() {
     badge.querySelector('[data-action="close"]').addEventListener('click',()=>badge.remove());document.body.append(badge);return badge;
 }
 const interactionDiagnostics=createInteractionDiagnostics({snapshot:viewportDiagnostic,onProgress(progress){
-    const badge=captureBadge();badge.querySelector('span').textContent='采集中 · '+Math.ceil(progress.remainingMs/1000)+' 秒';badge.querySelector('[data-action="main"]').textContent='提前结束';badge.querySelector('[data-action="close"]').hidden=true;
+    const badge=captureBadge();badge.querySelector('span').textContent=progress.typing?'正在采集打字与滚动':('采集中 · '+Math.ceil(progress.remainingMs/1000)+' 秒');badge.querySelector('[data-action="main"]').textContent='提前结束';badge.querySelector('[data-action="close"]').hidden=true;
 },onFinish(result){
     const missing=result.coverage.missing.length;
     const labels={optionsMenu:'打开加号菜单',extensionsMenu:'打开魔法棒菜单',chatScroll:'滚动聊天',ballDrag:'拖动小球',composerInput:'输入文字',composerDelete:'删除文字',visualViewportChange:'视口变化',appearanceAttempt:'外观切换'};

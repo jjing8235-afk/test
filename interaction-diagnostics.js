@@ -74,7 +74,8 @@ export function createInteractionDiagnostics({snapshot=()=>({}),onFinish=()=>{},
         for(const e of entries){if(!Number.isFinite(e.startTime)||e.startTime<active.started||!Number.isFinite(e.duration)||!Number.isFinite(e.processingStart))continue;
             const delay=Math.max(0,e.processingStart-e.startTime),handler=Math.max(0,(Number(e.processingEnd)||e.processingStart)-e.processingStart);
             active.inputTiming.count++;active.inputTiming.maxDelayMs=Math.max(active.inputTiming.maxDelayMs,delay);active.inputTiming.maxDurationMs=Math.max(active.inputTiming.maxDurationMs,e.duration);
-            const sample={atMs:Math.round(e.startTime-active.started),role:role(e.target),durationMs:Math.round(e.duration),inputDelayMs:Math.round(delay),handlerMs:Math.round(handler)};
+            const event=['keydown','keyup','beforeinput','input','compositionstart','compositionend','pointerdown','pointerup','click'].includes(e.name)?e.name:'other';
+            const sample={atMs:Math.round(e.startTime-active.started),role:role(e.target),event,durationMs:Math.round(e.duration),inputDelayMs:Math.round(delay),handlerMs:Math.round(handler),afterHandlerMs:Math.round(Math.max(0,e.duration-delay-handler))};
             active.inputTiming.slowest.push(sample);active.inputTiming.slowest.sort((a,b)=>b.durationMs-a.durationMs);active.inputTiming.slowest.length=Math.min(8,active.inputTiming.slowest.length);
         }
     }
@@ -144,7 +145,9 @@ export function createInteractionDiagnostics({snapshot=()=>({}),onFinish=()=>{},
             if(gap>50){data.stalls.push({atMs:elapsed(data),gapMs:+gap.toFixed(2),during:data.drag?'ball-drag':data.composing?'composition':data.focused?'composer':'page'});data.stalls.sort((a,b)=>b.gapMs-a.gapMs);data.stalls.length=Math.min(8,data.stalls.length);}
         }}
         data.previous=t;
-        if(elapsed(data)>=data.nextCheckpoint){checkpoint();data.nextCheckpoint=(Math.floor(elapsed(data)/1000)+1)*1000;notify(onProgress,{elapsedMs:elapsed(data),remainingMs:Math.max(0,limit-elapsed(data))});}
+        // Full snapshots read live geometry and can themselves delay the IME.
+        // Timing windows and viewport counters still run throughout typing.
+        if(data.scenario !== 'typing' && elapsed(data)>=data.nextCheckpoint){checkpoint();data.nextCheckpoint=(Math.floor(elapsed(data)/1000)+1)*1000;notify(onProgress,{elapsedMs:elapsed(data),remainingMs:Math.max(0,limit-elapsed(data))});}
         raf=win.requestAnimationFrame(frame);
     }
     const focused=e=>{if(e.target?.id==='send_textarea'){count('composerFocuses');if(active)active.focused=true;record('composer-focus');}viewport();};
@@ -192,7 +195,7 @@ export function createInteractionDiagnostics({snapshot=()=>({}),onFinish=()=>{},
                 let observer;
                 try{if(win.PerformanceObserver?.supportedEntryTypes?.includes(type)){observer=new win.PerformanceObserver(list=>process(list.getEntries()));observer.observe({type,buffered:false,...(type==='event'?{durationThreshold:40}:{})});observers.push({observer,process});if(type==='longtask')active.longTaskSupport=true;else if(type==='event')active.inputTiming.supported=true;else active.longAnimationFrames.supported=true;}}catch{observer?.disconnect();}
             }
-            raf=win.requestAnimationFrame(frame);timer=win.setTimeout(()=>finish('timeout'),limit);notify(onProgress,{elapsedMs:0,remainingMs:limit});return true;
+            raf=win.requestAnimationFrame(frame);timer=win.setTimeout(()=>finish('timeout'),limit);notify(onProgress,{elapsedMs:0,remainingMs:limit,typing:active.scenario==='typing'});return true;
         },
         mark(type,details={}) {if(!active||!MARKERS.has(type))return false;if(type==='appearance-request')active.appearanceAttempts++;if(type==='wallpaper-recovery')active.wallpaperAttempts++;return record(type,cleanDetails(details));},
         stop:finish,report:()=>active?{recording:true,scenario:active.scenario,elapsedMs:elapsed(active)}:last,
