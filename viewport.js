@@ -10,7 +10,7 @@
 // - 自动滚到底由酒馆的 scrollLock 决定（用户往上翻就锁住）。这里不替它滚到底，只在“用户本来不在底部”时
 //   把视线钉在原来那条消息上，避免两套逻辑同时改 scrollTop。
 
-import { externalScrollControl } from './chat-compat.js';
+import { externalScrollControl, ttBoundedChat } from './chat-compat.js';
 
 const handlers = new Set();
 // The first keyboard resize is normally height-only, not a fold/unfold.
@@ -296,7 +296,7 @@ export function createReadingAnchor({ chat, enabled, stableEdit = false, iosView
         captureFrame = captureTimer = 0;
         if (!next) captureFrame = requestAnimationFrame(() => { captureFrame = 0; capture(); });
     });
-    ownerObserver.observe(chat, { attributes: true, attributeFilter: ['class'] });
+    ownerObserver.observe(chat, { attributes: true, attributeFilter: ['class', 'data-tt-chat-surface'] });
     const unsubscribe = onViewportChange(() => {
         // Restore the native scroll target once the resized editor has completed its entrance animation.
         if (startHeight && !unclipTimer && startHeight - innerHeight > 80) {
@@ -315,7 +315,7 @@ export function createReadingAnchor({ chat, enabled, stableEdit = false, iosView
     });
     return {
         capture, restore, get anchor() { return anchor; },
-        status: () => ({ owner: externalScrollControl(chat) ? 'baibai' : 'nvwa', pendingRestore: !!restoreFrame, pendingCapture: !!(captureFrame || captureTimer), userScrolling: performance.now() < inputUntil, restores, yielded, lastRestoreDelta, guardedOpenings, editorCorrections, lastEditorDelta }),
+        status: () => ({ owner: ttBoundedChat(chat) ? 'tt' : externalScrollControl(chat) ? 'baibai' : 'nvwa', pendingRestore: !!restoreFrame, pendingCapture: !!(captureFrame || captureTimer), userScrolling: performance.now() < inputUntil, restores, yielded, lastRestoreDelta, guardedOpenings, editorCorrections, lastEditorDelta }),
         destroy() {
             clearFit();
             destroyed = true; anchor = null; editing = null; cancelRestore();

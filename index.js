@@ -8,7 +8,7 @@ import { createBundledWallpapers, wallpaperInventory } from './bundled-wallpaper
 import { largeWebViewMessage } from './surface-policy.js';
 import { createInteractionDiagnostics } from './interaction-diagnostics.js';
 import { armFlickerCapture, takeFlickerArm, createFlickerCapture, filterFamily } from './flicker-diagnostics.js';
-import { externalMessageRendering, externalScrollControl } from './chat-compat.js';
+import { ttBoundedChat, externalScrollControl } from './chat-compat.js';
 import { positionFixed } from './fixed-position.js';
 import { createMessageRendering } from './message-rendering.js';
 import { createHostInteractionState } from './host-interaction-state.js';
@@ -39,7 +39,7 @@ window.__ilgLoaded = new URL('.', import.meta.url).pathname;
 let studioUI = null;
 let flickerCapture = null, flickerReport = null;
 const MODULE = 'iosLiquidGlass';
-const BUILD_VERSION = '2.0.10-test.43-topinfo.14';
+const BUILD_VERSION = '2.0.10-test.43-topinfo.15';
 const MAX_INNER_GLASS_BLUR = 16;
 const ENGINE_NAMES = Object.freeze({performance:'御风性能引擎',refraction:'棱光折射引擎'});
 const NS = 'http://www.w3.org/2000/svg';
@@ -3484,7 +3484,7 @@ function updateFormSpace() {
     formResizeRaf = 0;
     const height = `${form.offsetHeight}px`;
     if (root.style.getPropertyValue('--ilg-form-h') === height) return;
-    const atBottom = chatEl.scrollHeight - chatEl.scrollTop - chatEl.clientHeight < 40;
+    const atBottom = !ttBoundedChat(chatEl) && chatEl.scrollHeight - chatEl.scrollTop - chatEl.clientHeight < 40;
     root.style.setProperty('--ilg-form-h', height);
     if (S.enabled && ctx.powerUserSettings?.auto_scroll_chat_to_bottom && atBottom) chatEl.scrollTop = chatEl.scrollHeight;
 }
@@ -3709,7 +3709,7 @@ function describeFlickerState(nodeNumber, sizeOf, intersectionOf) {
         if (el) controls[key] = surface(el,items.get(el));
     }
     return {chat:{children:chatEl.childElementCount, size:sizeOf(chatEl) || null, bubble:document.body.classList.contains('bubblechat'),
-            noBlur:document.body.classList.contains('no-blur'), home:homeOn, owner:externalMessageRendering(chatEl) ? 'baibai' : 'nvwa',
+            noBlur:document.body.classList.contains('no-blur'), home:homeOn, owner:messageRendering.status().owner,
             externalScroll:externalScrollControl(chatEl), readingAnchor:readingAnchor.status()},
         formSize:sizeOf(form) || null, fontsLoading:document.fonts?.status === 'loading', messages, controls};
 }
