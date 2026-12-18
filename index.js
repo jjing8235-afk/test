@@ -39,7 +39,7 @@ window.__ilgLoaded = new URL('.', import.meta.url).pathname;
 let studioUI = null;
 let flickerCapture = null, flickerReport = null;
 const MODULE = 'iosLiquidGlass';
-const BUILD_VERSION = '2.0.10-test.43-topinfo.16';
+const BUILD_VERSION = '2.0.10-test.43-topinfo.17';
 const MAX_INNER_GLASS_BLUR = 16;
 const ENGINE_NAMES = Object.freeze({performance:'御风性能引擎',refraction:'棱光折射引擎'});
 const NS = 'http://www.w3.org/2000/svg';
@@ -1665,7 +1665,7 @@ function glassBatchAvailable() {
 function useNvwaMountExperiment() { return S.labPostMount === true && glassBatchAvailable(); }
 function useChatLayoutOptimization() { return S.enabled && S.labCardLayout === true; }
 function syncChatHostPerformance() {
-    syncHostPerformance(S.enabled && S.labDepthScan === true, useChatLayoutOptimization());
+    syncHostPerformance(S.enabled && S.labDepthScan === true, useChatLayoutOptimization(), S.enabled && ttMobile);
 }
 
 function trackMessages(elements) {
