@@ -6635,3 +6635,10 @@ html.ilg.ilg-tt-android body #chat > .mes > .mes_block:has(> .mes_text > #curEdi
 html.ilg.ilg-tt-mobile.ilg-float body #chat:has(#curEditTextarea.edit_textarea) {
     scroll-padding-bottom: 0;
 }
+
+html.ilg.ilg-tt-android :is(#nonQRFormItems, #ilg-composer-input-glass).ilg-web-glass {
+    --ilg-active-input-filter: var(--ilg-empty-filter);
+}
+html.ilg.ilg-tt-android :is(#nonQRFormItems, #ilg-composer-input-glass).ilg-web-glass.ilg-control-readable {
+    --ilg-active-input-filter: var(--ilg-draft-filter);
+}

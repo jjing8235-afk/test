@@ -51,16 +51,31 @@ export function createLiquidGlassWeb({ workerFactory } = {}) {
         stopAnimation(el); el.classList.remove('ilg-web-pressed', 'ilg-web-glass');
         el.style.removeProperty('--ilg-web-tint');
         const item = known.get(el);
+        if (item.webOptions?.stableInput) {
+            el.style.removeProperty('--ilg-draft-filter');
+            el.style.removeProperty('--ilg-empty-filter');
+        }
         if (item.web?.filter) item.web.filter.remove();
         item.webFilter = null;
         item.web = null; item.webOptions = null; item.webWanted = null; item.webStrength = 1;
         known.delete(el);
     }
+    // Bind both TT input filters once. Switching an existing material class
+    // avoids a style attribute write on first input and deletion to empty.
+    function showFilter(el, options, value) {
+        if (options.stableInput) {
+            const key = options.controlCore ? '--ilg-draft-filter' : '--ilg-empty-filter';
+            if (el.style.getPropertyValue(key) !== value) el.style.setProperty(key, value);
+            value = 'var(--ilg-active-input-filter)';
+        }
+        if (el.style.backdropFilter !== value) el.style.backdropFilter = value;
+        if (!options.stableInput) el.style.webkitBackdropFilter = value;
+    }
     function present(el, options, value) {
         if (options.sourcePlane) {
             if (!options.sourcePlane(value)) return false;
             el.style.backdropFilter = 'none'; el.style.webkitBackdropFilter = 'none';
-        } else { el.style.backdropFilter = value; el.style.webkitBackdropFilter = value; }
+        } else showFilter(el, options, value);
         options.onBackdropRefraction?.(!options.sourcePlane);
         return true;
     }
@@ -123,7 +138,7 @@ export function createLiquidGlassWeb({ workerFactory } = {}) {
         } else { preparation.cancel(el); item.webWanted = null; }
         el.style.setProperty('--ilg-web-tint', recipe.tint);
         const value = webCompatibleFilter(recipe, control, blurFloor);
-        el.style.backdropFilter = value; el.style.webkitBackdropFilter = value;
+        showFilter(el, options, value);
         options.onBackdropRefraction?.(false);
     }
     function resolve(target) {

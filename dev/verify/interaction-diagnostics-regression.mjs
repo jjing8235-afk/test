@@ -53,3 +53,16 @@ assert.deepEqual(errorReport.timeline.filter(e=>e.type==='page-error').map(e=>e.
 assert(!/PRIVATE|undelivered|src|stack/.test(JSON.stringify(errorReport)));
 assert.equal(doc.count()+win.count()+vv.count()+frames.size+timers.size,0);
 console.log('PASS classified browser errors without exception text or resource URLs');
+
+assert(capture.start({scenario:'typing'}));
+const composer = {id:'send_textarea',value:'PRIVATE_DRAFT'};
+doc.emit('input',{target:composer,inputType:'insertCompositionText',data:'PRIVATE_INPUT'});
+doc.emit('input',{target:composer,inputType:'deleteContentBackward'});
+doc.emit('input',{target:{id:'other'},inputType:'deleteContentBackward'});
+doc.emit('scroll',{target:{id:'chat'}});
+const typing = capture.stop();
+assert.equal(typing.scenario,'typing');
+assert.equal(typing.events.composerDeletes,1);
+assert.deepEqual(typing.coverage.missing,[]);
+assert(!JSON.stringify(typing).includes('PRIVATE'));
+assert.equal(doc.count()+win.count()+vv.count()+frames.size+timers.size,0);

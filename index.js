@@ -39,7 +39,7 @@ window.__ilgLoaded = new URL('.', import.meta.url).pathname;
 let studioUI = null;
 let flickerCapture = null, flickerReport = null;
 const MODULE = 'iosLiquidGlass';
-const BUILD_VERSION = '2.0.10-test.43-topinfo.17';
+const BUILD_VERSION = '2.0.10-test.43-topinfo.18';
 const MAX_INNER_GLASS_BLUR = 16;
 const ENGINE_NAMES = Object.freeze({performance:'御风性能引擎',refraction:'棱光折射引擎'});
 const NS = 'http://www.w3.org/2000/svg';
@@ -854,7 +854,7 @@ const root = document.documentElement;
 const composerTools = createComposerTools({root, attachLens: el => track(el, 'bar'), detachLens: untrack, moveLens: () => lensWallpaper.follow()});
 const lightScope = createLightScope(root);
 const webGlass = createLiquidGlassWeb();
-const reflections = createGlassReflections();
+const reflections = createGlassReflections({ stableInput: ttMobile && androidHost });
 const lighting = createGlassLighting({
     onPoint(point) {
         lightScope.update(point);
@@ -879,7 +879,10 @@ svg.style.cssText = isIOS
     ? 'position:absolute;left:-10000px;top:0;width:1px;height:1px;overflow:visible;pointer-events:none'
     : 'position:absolute;width:0;height:0;overflow:hidden;pointer-events:none';
 svg.innerHTML = '<defs></defs>';
-document.body.appendChild(svg);
+// Keep mutable filter definitions outside body: TT's body:has() selectors
+// otherwise invalidate the entire chat when an input filter changes size.
+const ttAndroid = androidHost && window.__TAURITAVERN_HOST__?.platform === 'android';
+(ttAndroid ? document.documentElement : document.body).appendChild(svg);
 const defs = svg.firstChild;
 
 const iosWallpaper=createIOSWallpaperRefraction({background:()=>{
@@ -906,6 +909,25 @@ function disposeMessageRim(rim) {
     messageRimFilters.get(rim)?.filter.remove();
     messageRimFilters.delete(rim);
 }
+// Blink can invalidate unrelated host :has() rules on every inline style
+// mutation. Keep changing crop coordinates on a paused effect owned by
+// each decorative plane. No running timeline or new animation per scroll.
+const cropFrames = new WeakMap();
+function updateCropFrame(el, props) {
+    if (!ttAndroid || !el.animate || !window.KeyframeEffect?.prototype.setKeyframes) {
+        for (const [key, value] of Object.entries(props)) {
+            if (key === 'clipPath') el.style.clipPath = value;
+            else el.style.setProperty(key, value);
+        }
+        return;
+    }
+    let effect = cropFrames.get(el);
+    if (!effect) {
+        const animation = el.animate([props, props], {duration: 1, fill: 'both'});
+        animation.pause();
+        cropFrames.set(el, animation.effect);
+    } else effect.setKeyframes([props, props]);
+}
 function layoutMessageCrop(plane, surface, rect, bleed, rim, geometry, clip) {
     // The texture is viewport-sized, but the reading sheet's corners belong to the row, not the viewport.
     const top=bleed+clip.top-rect.top, bottom=bleed+rect.bottom-clip.bottom;
@@ -913,7 +935,7 @@ function layoutMessageCrop(plane, surface, rect, bleed, rim, geometry, clip) {
     // Beyond it, scrolling through the body should not invalidate the wallpaper clip.
     const sheetTop = Math.max(-256, top), sheetBottom = Math.max(-256, bottom);
     const inset=`inset(calc(${sheetTop}px + var(--ilg-bubble-seam)) calc(${bleed}px + var(--ilg-bubble-inset)) calc(${sheetBottom}px + var(--ilg-bubble-inset)) round max(0px, calc(var(--ilg-bubble-r) - var(--ilg-bubble-inset))))`;
-    if(plane._ilgClip!==inset){plane._ilgClip=inset;plane.style.clipPath=inset;}
+    if(plane._ilgClip!==inset){plane._ilgClip=inset;updateCropFrame(plane, {clipPath:inset});}
     if (!rim) return '';
     const width = Math.ceil(rect.width + bleed * 2), height = Math.ceil(rect.height + bleed * 2);
     if (largeWebViewMessage({webView: true, kind: 'mes', width, height, dpr: devicePixelRatio})) {
@@ -962,8 +984,7 @@ function layoutMessageCrop(plane, surface, rect, bleed, rim, geometry, clip) {
     }
     Object.assign(messageRimFilters.get(rim), { geometry, dpr: devicePixelRatio, fullHeight });
     const topStop = `${cropTop}px`, bottomStop = `${height - cropBottom}px`;
-    if (rim.style.getPropertyValue('--ilg-rim-top') !== topStop) rim.style.setProperty('--ilg-rim-top', topStop);
-    if (rim.style.getPropertyValue('--ilg-rim-bottom') !== bottomStop) rim.style.setProperty('--ilg-rim-bottom', bottomStop);
+    updateCropFrame(rim, {'--ilg-rim-top':topStop, '--ilg-rim-bottom':bottomStop});
     return `url(#${id})`;
 }
 const messageWallpaper = createIOSWallpaperRefraction({background: visibleWallpaper, layoutPlane:layoutMessageCrop,
@@ -1446,6 +1467,7 @@ function paint(el, geo) {
         if (!refract && it.followMaterial && it.web) webGlass.release(el);
         webGlass.paint(el, it, { width: w, height: h,
             refract,
+            stableInput: control && ttAndroid && (el.id === 'nonQRFormItems' || el.id === 'ilg-composer-input-glass'),
             backdropBlurLimit: nativeLens ? .4 : undefined,
             backdropBlurFloor: mergedTools ? blur : undefined,
             onBackdropRefraction: nativeLens ? active => el.classList.toggle('ilg-lens-refracts-labels', active) : null,
@@ -3517,12 +3539,27 @@ const messageRendering = createMessageRendering(chatEl, {
 });
 const cardClarity = createCardTextClarity(chatEl);
 let formResizeRaf = 0;
+// A non-inherited length limits wrap/unwrap to the surfaces that use it.
+// Keep the original inherited variable for hosts without typed properties.
+function formHeightStyle() {
+    if (globalThis.__TAURITAVERN_HOST__?.platform !== 'android' || !globalThis.CSS?.registerProperty) return root.style;
+    const sheet = document.createElement('style');
+    sheet.textContent = `
+        @property --ilg-form-h { syntax: "<length>"; inherits: false; initial-value: 64px; }
+        html.ilg.ilg-tt-android :is(#chat, #options .options-content, #extensionsMenu, #qr--bar,
+            .ilg-scrim-bottom, #top-settings-holder > .drawer > .drawer-content, #chat > .ilg-recent) {}`;
+    document.head.append(sheet);
+    const rule = sheet.sheet?.cssRules[1];
+    if (!rule?.style) { sheet.remove(); return root.style; }
+    return rule.style;
+}
+const heightStyle = formHeightStyle();
 function updateFormSpace() {
     formResizeRaf = 0;
     const height = `${form.offsetHeight}px`;
-    if (root.style.getPropertyValue('--ilg-form-h') === height) return;
+    if (heightStyle.getPropertyValue('--ilg-form-h') === height) return;
     const atBottom = !ttBoundedChat(chatEl) && chatEl.scrollHeight - chatEl.scrollTop - chatEl.clientHeight < 40;
-    root.style.setProperty('--ilg-form-h', height);
+    heightStyle.setProperty('--ilg-form-h', height);
     if (S.enabled && ctx.powerUserSettings?.auto_scroll_chat_to_bottom && atBottom) chatEl.scrollTop = chatEl.scrollHeight;
 }
 // Changing chat geometry inside this observer can re-trigger a shallower host observer.
@@ -3683,6 +3720,7 @@ const CAPTURE_SCENARIOS = {
     menus: ['输入框菜单 / 卡顿', ['若通常用久才变慢，先正常使用到变慢，再点击开始采集。', '点击输入框左侧的“＋”，等菜单显示后关闭，重复两三次。', '再点击魔法棒图标，打开、关闭两三次，尽量在 15 秒内完成。', '采集结束后点击提示条的“导出诊断”，把下载的 TXT 文件发回。']],
     appearance: ['黑白切换 / 壁纸', ['点击右上角的太阳、月亮或调色盘图标。', '连续切换两三次；如提示正在恢复壁纸，留在页面等待结果。', '观察壁纸和文字颜色是否变化，以及有没有错误提示。']],
     rendering: ['屏闪 / 折射', ['停在原来会闪的卡片处，先静止约 3 秒，观察静止时是否也闪。', '上下滑动这张卡片几次，再停住，观察屏闪或卡顿出现的时机。', '方便时另录约 10 秒视频；反馈时说明静止、滚动或打字时是否闪。']],
+    typing: ['打字 / 退格 / 滚动', ['在聊天里输入一段测试文字，让输入框自动换行。', '长按退格删空，再输入几个字。', '上下滑动聊天，采集结束后点“导出诊断”。']],
     keyboard: ['键盘 / 拖动', ['拖动悬浮小球几次，观察是否跟手；先确认小球已开启。', '点输入框打几个字，观察输入框有没有被键盘挡住。', '收起键盘，再拖动小球，观察位置和跟手是否恢复。']],
 };
 function updateCaptureInstructions() {
@@ -3708,7 +3746,7 @@ const interactionDiagnostics=createInteractionDiagnostics({snapshot:viewportDiag
     const badge=captureBadge();badge.querySelector('span').textContent='采集中 · '+Math.ceil(progress.remainingMs/1000)+' 秒';badge.querySelector('[data-action="main"]').textContent='提前结束';badge.querySelector('[data-action="close"]').hidden=true;
 },onFinish(result){
     const missing=result.coverage.missing.length;
-    const labels={optionsMenu:'打开加号菜单',extensionsMenu:'打开魔法棒菜单',chatScroll:'滚动聊天',ballDrag:'拖动小球',composerInput:'输入文字',visualViewportChange:'视口变化',appearanceAttempt:'外观切换'};
+    const labels={optionsMenu:'打开加号菜单',extensionsMenu:'打开魔法棒菜单',chatScroll:'滚动聊天',ballDrag:'拖动小球',composerInput:'输入文字',composerDelete:'删除文字',visualViewportChange:'视口变化',appearanceAttempt:'外观切换'};
     const reason=result.quality.fullDuration?'15 秒采集完成':({manual:'已手动提前结束',hidden:'切到后台，采集已中断',pagehide:'离开页面，采集已中断',disabled:'美化已关闭，采集已停止',exported:'已在导出时提前结束'}[result.reason]||'采集已提前结束');
     const text=reason+'（实际 '+(result.durationMs/1000).toFixed(1)+' 秒）。'+(missing?'未记录到：'+result.coverage.missing.map(key=>labels[key]||key).join('、')+'。建议按上方步骤重新采集；如果已复现问题，也可导出这次结果。':'点击屏幕提示条的“导出诊断”，把下载的 TXT 文件发回即可。');
     const scenario=document.getElementById('ilg-capture-scenario');if(scenario)scenario.disabled=false;

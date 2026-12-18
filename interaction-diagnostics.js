@@ -1,5 +1,5 @@
 // Manual, bounded local capture. Retain only classified script modules, never full URLs, event text, keys or errors.
-const SCENARIOS = ['general', 'appearance', 'rendering', 'keyboard', 'menus'];
+const SCENARIOS = ['general', 'appearance', 'rendering', 'keyboard', 'menus', 'typing'];
 const MARKERS = new Set(['appearance-request', 'appearance-result', 'wallpaper-recovery']);
 const ENUMS = {
     mode: ['light', 'dark', 'custom'],
@@ -8,7 +8,7 @@ const ENUMS = {
     phase: ['idle', 'checking', 'uploading', 'verifying', 'refreshing', 'ready', 'failed'],
 };
 const ERROR_NAMES = new Set(['Error', 'TypeError', 'RangeError', 'SyntaxError', 'ReferenceError', 'AbortError']);
-const EVENTS = { composerFocuses:0, composerBlurs:0, ballDrags:0, ballMoves:0, chatScrolls:0, composerInputs:0,
+const EVENTS = { composerFocuses:0, composerBlurs:0, ballDrags:0, ballMoves:0, chatScrolls:0, composerInputs:0, composerDeletes:0,
     windowResizes:0, orientationChanges:0, visualResizes:0, visualScrolls:0, appearanceClicks:0,
     compositionStarts:0, compositionEnds:0, runtimeErrors:0, unhandledRejections:0, optionsClicks:0, extensionMenuClicks:0 };
 const cleanDetails = details => {
@@ -121,8 +121,8 @@ export function createInteractionDiagnostics({snapshot=()=>({}),onFinish=()=>{},
         for(const {observer,process} of observers){try{process(observer.takeRecords());}catch{ /* Some observers have no pending-record API. */ }}
         finishDrag(reason);viewport();checkpoint();
         const data=active;active=null;cleanup();
-        const duration=elapsed(data),observed={optionsMenu:data.events.optionsClicks>0,extensionsMenu:data.events.extensionMenuClicks>0,chatScroll:data.events.chatScrolls>0,ballDrag:data.events.ballDrags>0,composerInput:data.events.composerInputs>0,visualViewportChange:data.events.visualResizes>0,appearanceAttempt:data.events.appearanceClicks>0||data.appearanceAttempts>0,wallpaperRecovery:data.wallpaperAttempts>0};
-        const expected={menus:['optionsMenu','extensionsMenu'],general:['chatScroll','ballDrag','composerInput'],appearance:['appearanceAttempt'],rendering:['chatScroll'],keyboard:['composerInput','ballDrag','visualViewportChange']}[data.scenario];
+        const duration=elapsed(data),observed={optionsMenu:data.events.optionsClicks>0,extensionsMenu:data.events.extensionMenuClicks>0,chatScroll:data.events.chatScrolls>0,ballDrag:data.events.ballDrags>0,composerInput:data.events.composerInputs>data.events.composerDeletes,composerDelete:data.events.composerDeletes>0,visualViewportChange:data.events.visualResizes>0,appearanceAttempt:data.events.appearanceClicks>0||data.appearanceAttempts>0,wallpaperRecovery:data.wallpaperAttempts>0};
+        const expected={typing:['composerInput','composerDelete','chatScroll'],menus:['optionsMenu','extensionsMenu'],general:['chatScroll','ballDrag','composerInput'],appearance:['appearanceAttempt'],rendering:['chatScroll'],keyboard:['composerInput','ballDrag','visualViewportChange']}[data.scenario];
         const notes=[];if(reason!=='timeout')notes.push('ended-early');if(data.frames<5)notes.push('too-few-frame-samples');
         if(!data.longAnimationFrames.supported)notes.push('long-animation-frame-api-unavailable');if(!data.longTaskSupport)notes.push('longtask-api-unavailable');if(!data.inputTiming.supported)notes.push('event-timing-api-unavailable');
         last={format:'nvwa-interaction-2',scenario:data.scenario,reason,durationMs:duration,
@@ -153,7 +153,15 @@ export function createInteractionDiagnostics({snapshot=()=>({}),onFinish=()=>{},
     const pointerMove=e=>{if(active?.drag&&active.drag.id===e.pointerId){active.drag.moves++;count('ballMoves');}};
     const pointerUp=e=>{if(active?.drag&&active.drag.id===e.pointerId)finishDrag(e.type==='pointercancel'?'cancel':'up');};
     const scroll=e=>{if(e.target?.id==='chat'){if(active&&!active.events.chatScrolls)record('chat-scroll');count('chatScrolls');}};
-    const input=e=>{if(e.target?.id==='send_textarea'){if(active&&!active.events.composerInputs)record('composer-input');count('composerInputs');}};
+    const input=e=>{
+        if (!active || e.target?.id !== 'send_textarea') return;
+        if (!active.events.composerInputs) record('composer-input');
+        count('composerInputs');
+        if (e.inputType?.startsWith('delete')) {
+            if (!active.events.composerDeletes) record('composer-delete');
+            count('composerDeletes');
+        }
+    };
     const composition=e=>{if(active&&e.target?.id==='send_textarea'){active.composing=e.type==='compositionstart';count(active.composing?'compositionStarts':'compositionEnds');record(active.composing?'composition-start':'composition-end');}};
     const clicked=e=>{if(e.target?.closest?.('#ilg-tone-button')){count('appearanceClicks');record('appearance-click');}if(e.target?.closest?.('#options_button')){count('optionsClicks');record('options-click');}if(e.target?.closest?.('#extensionsMenuButton')){count('extensionMenuClicks');record('extensions-menu-click');}};
     const runtimeError = event => {
