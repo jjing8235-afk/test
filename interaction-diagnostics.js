@@ -113,13 +113,19 @@ export function createInteractionDiagnostics({snapshot=()=>({}),onInputPhase=()=
         }
     }
     function compareInput(data, gap) {
-        const ms=elapsed(data), phase=Math.min(2,Math.floor(ms/5000));
+        const ms=elapsed(data), ready=hasFocusedDraft();
+        // Keep the capture bounded, but don't spend the first sample opening the keyboard.
+        if (data.compareStart === undefined) {
+            if (!ready || ms >= limit) return;
+            data.compareStart=ms;
+            record('comparison-start');
+        }
+        const phase=Math.min(2,Math.floor((ms-data.compareStart)*3/(limit-data.compareStart)));
         if (phase !== data.phase) {
             data.phase=phase;
             data.settleUntil=ms+500;
             notify(onInputPhase,data.comparison[phase].mode);
         }
-        const ready=hasFocusedDraft();
         if (!ready || !data.ready) data.settleUntil=ms+500;
         data.ready=ready;
         if (!ready || ms<data.settleUntil || gap<=0 || ms>limit) return;

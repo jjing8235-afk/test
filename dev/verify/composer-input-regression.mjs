@@ -16,7 +16,7 @@ for (const ttMobile of [true,false]) {
     };
     const S = {enabled:true,composerLayout:'split'};
     vm.runInNewContext(source.slice(start,end),{
-        S,document,ttMobile,items:new Set([bar]),scheduleAdapt(){},
+        S,document,ttMobile,items:new Map([[bar,{}]]),scheduleAdapt(){},
         root:{classList:{contains:()=>shown,toggle:(_,v)=>{shown=v;}}},
         requestAnimationFrame:fn=>frames.push(fn),paint:()=>paints.push(shown),
     });
@@ -39,3 +39,43 @@ for (const ttMobile of [true,false]) {
     }
 }
 console.log('Composer composition, replacement, deletion and disable passed');
+// Exercise both cached slots on Android. A normal resize paint clears the pair.
+{
+    const frames = [], listeners = {};
+    const target = { id: 'send_textarea', value: '' };
+    const box = { w: 271, h: 54, r: 27 };
+    const item = { id: 'bar', draft: false, physical: {}, visible: true, renderPath: 'physical', inputBox: box };
+    let readable = false, paints = 0;
+    const bar = { isConnected: true, style: { backdropFilter: 'var(--ilg-active-input-filter)' },
+        classList: { toggle(key, on) { assert.equal(key, 'ilg-control-readable'); readable = on; } } };
+    const ctx = {
+        S: {enabled:true, composerLayout:'split'}, ttMobile: true, items: new Map([[bar,item]]),
+        root: {classList: {contains: () => false, toggle() {}}},
+        document: { getElementById: id => id === target.id ? target : bar, addEventListener(type, fn) {listeners[type]=fn;} },
+        requestAnimationFrame: fn => frames.push(fn),
+        scheduleAdapt(_, onlyInput) {assert.equal(onlyInput,true);},
+        paint(el, geo) {
+            assert.equal(el,bar);
+            assert.equal(geo,item.inputBox);
+            paints++;
+            ctx.selectInputSlot(item, !!target.value);
+            item.physical = {};
+            readable = item.draft;
+        },
+    };
+    vm.runInNewContext(source.slice(start,end),ctx);
+    for (let i=0; i<8; i++) {
+        target.value = i%2 ? '' : '风';
+        listeners.input({target});
+        frames.shift()();
+        assert.equal(readable,!!target.value);
+        assert.equal(item.id,readable?'bar-alt':'bar');
+    }
+    assert.equal(paints,1);
+    item.inputPair=false;
+    item.inputBox={...box,h:102};
+    target.value='新的一行';
+    listeners.input({target});
+    frames.shift()();
+    assert.equal(paints,2);
+}

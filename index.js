@@ -40,7 +40,7 @@ window.__ilgLoaded = new URL('.', import.meta.url).pathname;
 let studioUI = null;
 let flickerCapture = null, flickerReport = null;
 const MODULE = 'iosLiquidGlass';
-const BUILD_VERSION = '2.0.10-test.43-topinfo.21';
+const BUILD_VERSION = '2.0.10-test.43-topinfo.22';
 const MAX_INNER_GLASS_BLUR = 16;
 const ENGINE_NAMES = Object.freeze({performance:'御风性能引擎',refraction:'棱光折射引擎'});
 const NS = 'http://www.w3.org/2000/svg';
@@ -1084,6 +1084,18 @@ function queueInputMaterial(input) {
 const foldedMenuSurface = el => S.fold && el.classList.contains('ilg-island') && el.icons?.some(icon => icon.id === 'ilg-fold-button');
 const controlReadable = el => controlSurface(el) && !el.classList.contains('ilg-composer-lens-glass')
     && (inputGlass(el) ? inputMaterialReadable : el.id === 'ilg-composer-plus-glass' ? false : S.islands && S.dock);
+function selectInputSlot(it, draft) {
+    if (it.draft !== undefined && it.draft !== draft) {
+        const other = it.otherInput || {id: it.id + '-alt'};
+        it.otherInput = {id:it.id, filter:it.filter, physical:it.physical, web:it.web, webFilter:it.webFilter};
+        it.id = other.id;
+        it.filter = other.filter;
+        it.physical = other.physical;
+        it.web = other.web;
+        it.webFilter = other.webFilter;
+    }
+    it.draft = draft;
+}
 function syncInputMaterial(repaint = true) {
     const value = document.getElementById('send_textarea')?.value || '';
     const next = /\S/.test(value) || /\S/.test(inputCompositionText);
@@ -1092,9 +1104,23 @@ function syncInputMaterial(repaint = true) {
     if (root.classList.contains('ilg-has-draft') !== shown) root.classList.toggle('ilg-has-draft', shown);
     if (next === inputMaterialReadable) return;
     inputMaterialReadable = next;
-    if (ttMobile && repaint) scheduleAdapt();
+    if (ttMobile && repaint) scheduleAdapt(undefined, true);
     const bar = document.getElementById(S.composerLayout === 'split' ? 'ilg-composer-input-glass' : 'nonQRFormItems');
-    if (repaint && S.enabled && bar && items.has(bar)) paint(bar);
+    if (!repaint || !S.enabled || !bar) return;
+    const it = items.get(bar);
+    if (!it) return;
+    // ResizeObserver corrects a simultaneous height change before presentation.
+    // Any normal paint (resize, settings, engine or layout) invalidates the pair.
+    if (it.inputPair && bar.isConnected) {
+        selectInputSlot(it, next);
+        bar.classList.toggle('ilg-control-readable', next);
+        return;
+    }
+    const box = it.inputBox;
+    const reuseBox = box && it.visible && it.renderPath === 'physical' && bar.isConnected;
+    paint(bar, reuseBox ? box : undefined);
+    if (reuseBox && it.physical && it.otherInput?.physical && it.renderPath === 'physical'
+        && bar.style.backdropFilter === 'var(--ilg-active-input-filter)') it.inputPair = true;
 }
 // 发送清空、恢复草稿与粘贴都走同一个 input 入口；只在空 / 有文字切换时重建材质。
 document.addEventListener('input', e => {
@@ -1308,6 +1334,7 @@ function paintMany(list, reason, measured = null) {
 function paint(el, geo) {
     const it = items.get(el);
     if (!it) return;
+    if (it.inputBox) { it.inputPair = false; it.inputBox = null; }
     if (it.kind === 'panel' && el.matches(HOST_MENU_SEL)) mountTrayHeading(el);
     if (!geo) {
         if (!el.isConnected) { untrack(el); return; }
@@ -1347,17 +1374,8 @@ function paint(el, geo) {
     // Each uses the normal engine keys to revalidate dimensions and settings.
     const composerInput = control && ttMobile && (el.id === 'nonQRFormItems' || el.id === 'ilg-composer-input-glass');
     if (composerInput) {
-        const draft = controlReadable(el);
-        if (it.draft !== undefined && it.draft !== draft) {
-            const other = it.otherInput || {id: it.id + '-alt'};
-            it.otherInput = {id:it.id, filter:it.filter, physical:it.physical, web:it.web, webFilter:it.webFilter};
-            it.id = other.id;
-            it.filter = other.filter;
-            it.physical = other.physical;
-            it.web = other.web;
-            it.webFilter = other.webFilter;
-        }
-        it.draft = draft;
+        selectInputSlot(it, controlReadable(el));
+        if (ttAndroid) it.inputBox = geo;
     }
     el.classList.toggle('ilg-control-readable', control && controlReadable(el));
     it.renderPath = 'pending'; it.fallbackReason = '';
@@ -3752,7 +3770,7 @@ function syncInputComparison() {
     document.getElementById('form_sheld')?.classList.toggle('ilg-tt-light-input', ttAndroid && S.enabled && light);
 }
 const CAPTURE_SCENARIOS = {
-    ...(ttAndroid ? {inputGlass:['输入框玻璃对照', ['开始后马上点输入框，输入几个字，保持键盘打开。', '让文字留在框里，不要发送、删除或滚动。前后各 5 秒使用原效果，中间 5 秒只将输入框改为轻量玻璃。', '结束时自动恢复设置，点击“导出诊断”查看记录。']]} : {}),
+    ...(ttAndroid ? {inputGlass:['输入框玻璃对照', ['开始后马上点输入框，输入几个字，保持键盘打开。', '输入框聚焦且有字后，剩余时间均分为原版、轻量、原版三段。请让文字留在框里，不要发送、删除或滚动。', '结束时自动恢复设置，点击“导出诊断”查看记录。']]} : {}),
     general: ['综合交互', ['上下滑动聊天几次，停一下，再来回滑动。', '拖动悬浮小球几次，观察是否跟手；未开启小球时可跳过。', '点输入框打几个字，收起键盘，再拖动一次小球。']],
     menus: ['输入框菜单 / 卡顿', ['若通常用久才变慢，先正常使用到变慢，再点击开始采集。', '点击输入框左侧的“＋”，等菜单显示后关闭，重复两三次。', '再点击魔法棒图标，打开、关闭两三次，尽量在 15 秒内完成。', '采集结束后点击提示条的“导出诊断”，把下载的 TXT 文件发回。']],
     appearance: ['黑白切换 / 壁纸', ['点击右上角的太阳、月亮或调色盘图标。', '连续切换两三次；如提示正在恢复壁纸，留在页面等待结果。', '观察壁纸和文字颜色是否变化，以及有没有错误提示。']],
@@ -4566,10 +4584,16 @@ function inputActionTones(bar, lumAt) {
 }
 // 合并滚动与流式输出的采样；最后一次请求仍会补采，先读完所有表面再更新样式。
 const ADAPT_INTERVAL = 100;
-let adaptRaf = 0, adaptTimer = 0, adaptLast = -Infinity;
+let adaptRaf = 0, adaptTimer = 0, adaptLast = -Infinity, adaptInputOnly = false;
 // 滚动时 100ms 采一次；流式输出合并补采。按钮只量可见项，所有采样完成后再批量写入。
-function scheduleAdapt(interval) {
-    if (adaptRaf || adaptTimer || !S.enabled) return;
+function scheduleAdapt(interval, inputOnly = false) {
+    if (!S.enabled) return;
+    if (adaptRaf || adaptTimer) {
+        // Scroll, viewport and settings requests must still refresh every bar.
+        if (!inputOnly) adaptInputOnly = false;
+        return;
+    }
+    adaptInputOnly = inputOnly;
     // 流式输出时酒馆每吐一段字都会自动滚一下，按 100ms 采样就等于不停逼浏览器重算整页样式；
     // 生成期间顶栏下面的内容几乎不会突然变色，放宽到 1.2 秒一次，生成结束后的下一次滚动恢复正常节奏
     const gap = Math.max(typeof interval === 'number' ? interval : ADAPT_INTERVAL, document.body.dataset.generating === 'true' ? 1200 : 0);
@@ -4579,10 +4603,10 @@ function scheduleAdapt(interval) {
             adaptRaf = 0;
             if (!S.enabled) return;
             adaptLast = performance.now();
-            const bars = S.islands && islands.length ? islands : [document.getElementById('top-bar')];
+            const bars = adaptInputOnly ? [] : S.islands && islands.length ? islands : [document.getElementById('top-bar')];
             const input = document.querySelector(PILL_SEL);
             const lumAt = createBackdropSampler(readWallpaperBackdrop());
-            const floor = document.getElementById('ilg-floor');
+            const floor = adaptInputOnly ? null : document.getElementById('ilg-floor');
             const samples = [...bars, ...(floor && !floor.hidden ? [floor] : []), input].map(bar => adaptBar(bar,lumAt));
             const actionTones = inputActionTones(input,lumAt), iconTones = topIconTones(bars,lumAt);
             for (const sample of samples) {
