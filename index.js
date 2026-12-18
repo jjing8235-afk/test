@@ -2,6 +2,7 @@
    完整折射依赖 backdrop-filter: url(#svg)；安卓 WebView 按能力自动选择兼容路径，iOS 实验独立保留，其他环境降级
    折射引擎有两套：新版物理折射（glass2.js，实验台 v2 移植）和旧版（本文件里的 makeMap / buildFilter） */
 import { getMaps, clearMaps, physicalFilter, resizePhysicalFilter } from './glass2.js';
+import { controlCoreFilter } from './control-material.js';
 import { makeOrb } from './orb.js';
 import { createIOSWallpaperRefraction } from './ios-wallpaper-refraction.js';
 import { createBundledWallpapers, wallpaperInventory } from './bundled-wallpapers.js';
@@ -39,7 +40,7 @@ window.__ilgLoaded = new URL('.', import.meta.url).pathname;
 let studioUI = null;
 let flickerCapture = null, flickerReport = null;
 const MODULE = 'iosLiquidGlass';
-const BUILD_VERSION = '2.0.10-test.43-topinfo.20';
+const BUILD_VERSION = '2.0.10-test.43-topinfo.21';
 const MAX_INNER_GLASS_BLUR = 16;
 const ENGINE_NAMES = Object.freeze({performance:'御风性能引擎',refraction:'棱光折射引擎'});
 const NS = 'http://www.w3.org/2000/svg';
@@ -883,6 +884,7 @@ svg.innerHTML = '<defs></defs>';
 // Keep mutable filter definitions outside body: TT's body:has() selectors
 // otherwise invalidate the entire chat when an input filter changes size.
 const ttAndroid = androidHost && window.__TAURITAVERN_HOST__?.platform === 'android';
+const separateInputCore = ttAndroid && supportsFilter('url(#ilg-lens) url(#ilg-core)');
 (ttAndroid ? document.documentElement : document.body).appendChild(svg);
 const defs = svg.firstChild;
 
@@ -1128,7 +1130,7 @@ function surfaceBlur(it, el) {
     if (it.kind === 'panel' && el.matches(HOST_MENU_SEL)) return Math.max(10, blur);
     return controlReadable(el) ? Math.max(1.1, blur) : blur;
 }
-// 新版：模糊、调色、折射全在一个 SVG 滤镜里，所以 backdrop-filter 只写 url()
+// 物理折射。安卓 TT 的有字输入框可在折射之后单独处理中心遮罩。
 function buildPhysical(it, el, w, h, r, blur = surfaceBlur(it, el)) {
     const kind = KIND[it.followMaterial ? 'bar' : it.kind], control = controlReadable(el);
     const baseBezel = Math.max(2, S.pBezel * kind.bezelK);
@@ -1150,6 +1152,10 @@ function buildPhysical(it, el, w, h, r, blur = surfaceBlur(it, el)) {
         thickness: 28, strength: .9, aberration: .15, blur: 6,
         saturate: 1.15, brightness: 1.02, contrast: 1,
     });
+    // Give the blur and the sharp rim the already refracted image as their
+    // common input. A single SVG graph can evaluate the lens for both branches.
+    const splitCore = control && it.draft === true && separateInputCore;
+    if (splitCore) o.controlCore = false;
     const maps = getMaps(w, h, r, o), key = JSON.stringify(o);
     const previous = it.physical;
     // Nine-slice maps already share their pixels. Keep the filter nodes too when only its bounds change.
@@ -1162,7 +1168,14 @@ function buildPhysical(it, el, w, h, r, blur = surfaceBlur(it, el)) {
     } else {
         const f = filterOf(it, w, h);
         f.innerHTML = physicalFilter(maps, o, w, h, S.pLight);
-        it.physical = { maps, key, w, h };
+        if (splitCore) {
+            const core = it.inputCore ??= { id: it.id + '-core' };
+            if (core.geometry !== o.controlGeometry) {
+                filterOf(core, w, h).innerHTML = controlCoreFilter('SourceGraphic', w, h, r, o.controlBlur);
+                core.geometry = o.controlGeometry;
+            }
+        }
+        it.physical = { maps, key, w, h, splitCore };
     }
 }
 
@@ -1528,7 +1541,7 @@ function paint(el, geo) {
         if(sampleLens)lensWallpaper.paint(el, `url(#${it.id})`);
         // TT's original material uses the same two persistent input slots
         // as the Web material, but its SVG references belong to this engine.
-        const value = `url(#${it.id})` + reading;
+        const value = `url(#${it.id})` + (it.physical?.splitCore ? ` url(#${it.inputCore.id})` : reading);
         if (composerInput && ttAndroid) {
             const key = it.draft ? '--ilg-draft-filter' : '--ilg-empty-filter';
             if (surface.style.getPropertyValue(key) !== value) surface.style.setProperty(key, value);
@@ -1747,6 +1760,7 @@ function untrack(el) {
     mesLate.delete(el);
     it.contentObserver?.disconnect();
     it.filter?.remove();
+    it.inputCore?.filter?.remove();
     it.otherInput?.filter?.remove();
     it.otherInput?.webFilter?.remove();
     if (it.backdrop) {

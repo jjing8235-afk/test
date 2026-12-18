@@ -58,11 +58,13 @@ const lights = [{ dataset: { light: '1' }, setAttribute() { lightWrites++; } }];
 const it = { kind: 'panel' }, plainElement={matches:()=>false,classList:{contains:()=>false}};
 const surfaceBlur = source.match(/function surfaceBlur\(it, el\) \{[\s\S]*?\n\}/)[0];
 const build = vm.runInNewContext(surfaceBlur + '\n(function(it,el,w,h,r,blur=surfaceBlur(it,el)){' + body + '})', {
-    HOST_MENU_SEL:'host-menu', inputGlass:()=>false, controlReadable: () => false, foldedMenuSurface: () => false, composerGlassSurface: el => el.composer === true,
+    HOST_MENU_SEL:'host-menu', inputGlass: el => !!el.input, controlReadable: el => !!el.input, foldedMenuSurface: () => false, composerGlassSurface: el => el.composer === true,
     ARC_ONLY: { specular: 0, sharp: 4, edgeShade: 0, fresnel: 0, caustic: 0 },
     S: settings, KIND: { panel: { blur: () => 8, k: 0.7, bezelK: 1.1, thickK: 1.5 } },
     getMaps: (_w,_h,_r,options) => {lastOptions=options;return currentMap;}, lightAngle: () => angle, lightRow: () => 'matrix',
-    physicalFilter() { builds++; return '<filter/>'; },
+    separateInputCore: true,
+    controlCoreFilter: (src, w, h, r, blur) => [src, w, h, r, blur].join(':'),
+    physicalFilter(_maps, o) { builds++; return o.controlCore ? 'lens+core' : 'lens'; },
     resizePhysicalFilter() { sizes++; },
     filterOf(item) { bounds++; return item.filter ||= { querySelectorAll: () => lights }; },
 });
@@ -95,6 +97,31 @@ settings.pBezel=80;settings.pMagnify=8;
 build(composerItem,composerElement,344,478,30);
 assert.equal(builds,composerBuilds,'Composer material must reuse its stable map despite unrelated global lens values');
 passed.push('Composer sheets use the clear liquid lens and reuse the cached map');
+
+const inputElement = { ...plainElement, input: true };
+const draft = { kind: 'panel', draft: true, id: 'composer' };
+build(draft, inputElement, 340, 54, 25);
+assert.equal(draft.physical.splitCore, true);
+assert.equal(draft.filter.innerHTML, 'lens');
+assert.equal(draft.inputCore.id, 'composer-core');
+const core = draft.inputCore.filter;
+assert.equal(core.innerHTML, 'SourceGraphic:340:54:25:3');
+const draftBounds = bounds;
+build(draft, inputElement, 340, 54, 25);
+assert.equal(bounds, draftBounds, 'Same-height typing must reuse both stages');
+settings.pStrength += .1;
+build(draft, inputElement, 340, 54, 25);
+assert.equal(bounds, draftBounds + 1, 'A lens-only change must leave the mask alone');
+for (const [h, r] of [[102, 25], [102, 30], [54, 25]]) {
+    build(draft, inputElement, 340, h, r);
+    assert.equal(draft.inputCore.filter, core);
+    assert.equal(core.innerHTML, 'SourceGraphic:340:' + h + ':' + r + ':3');
+}
+const otherControl = { kind: 'panel' };
+build(otherControl, inputElement, 340, 54, 25);
+assert.equal(otherControl.filter.innerHTML, 'lens+core');
+assert.equal(otherControl.inputCore, undefined);
+passed.push('TT draft glass shares one refracted image, reuses its mask and follows height and radius changes; other controls keep one filter');
 
 const paintBody = source.match(/function paint\(el, geo\) \{([\s\S]*?)\n\}/)?.[1];
 let painted = 0;
