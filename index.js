@@ -39,7 +39,7 @@ window.__ilgLoaded = new URL('.', import.meta.url).pathname;
 let studioUI = null;
 let flickerCapture = null, flickerReport = null;
 const MODULE = 'iosLiquidGlass';
-const BUILD_VERSION = '2.0.10-test.43-topinfo.19';
+const BUILD_VERSION = '2.0.10-test.43-topinfo.20';
 const MAX_INNER_GLASS_BLUR = 16;
 const ENGINE_NAMES = Object.freeze({performance:'御风性能引擎',refraction:'棱光折射引擎'});
 const NS = 'http://www.w3.org/2000/svg';
@@ -622,7 +622,7 @@ const DEFAULTS = {
     enabled: true, float: true, islands: true, fold: true, topShortcut1: '', topShortcut2: '', qrFold: true, composerLayout: 'split', home: true, toneBtn: true, homeName: 'NVWA 用户', icons: true, refract: true, refractMes: true, font: true, tone: 'time', dayStart: 7, dayEnd: 19, avatar: 'line', orb: true, panelRead: true, dock: false, floatBall: true, ballSnap: true, ballFuse: true, ballSide: 'right', ballY: 0.62, ballFx: 0.92, ballFy: 0.6, ballDock: false,
     webPreset: 'clear', mobileTilt: false, glassStyle: 'original', engine: 'physical', follow: true, pLight: 135, customTextTone: 'auto', customWallpaper: '', dayWallpaper: '', nightWallpaper: '', previousToneWall: '', readingStyle: 'warm', proseLeading: 0, proseInset: 0, typography: null,
     unifyToasts: false,
-    labDepthScan: false, labPostMount: false, labCardLayout: false,
+    labDepthScan: false, labPostMount: false, labCardLayout: false, ttLightInput: false,
     // 自然弧度没写的参数（厚度、折射率等，只给物理折射截面用）沿用清透立体的
     ...PRESETS.depth[1], ...PRESETS.natural[1],
     scale: 95, bevel: 30, curve: 2.2, aberration: 8,
@@ -664,6 +664,7 @@ const TOGGLES = [
     ['labDepthScan', '减少楼层与角色标签扫描'],
     ['labPostMount', '分批处理玻璃卡片'],
     ['labCardLayout', '合并键盘控件查询'],
+    ['ttLightInput', '输入框轻量玻璃'],
     ['enabled', '启用液态玻璃美化'],
     ['float', '顶栏和输入框悬浮在聊天内容上方'],
     ['icons', 'iOS 风格图标'],
@@ -3470,6 +3471,7 @@ function applyBubbleStyle() {
 }
 function applyRoot() {
     syncChatHostPerformance();
+    syncInputComparison();
     if (!S.enabled || !S.float) keyboard.clear();
     else keyboard.refresh();
     applyBubbleStyle();
@@ -3729,7 +3731,14 @@ function viewportDiagnostic() {
         appearance:{requested:S.tone,actual:appearanceMode(),lightThumbnail:!!wallThumb('light'),darkThumbnail:!!wallThumb('dark'),customThumbnail:!!customWallThumb(),chatBackgroundLocked:chatBgLocked(),lastAction:lastAppearanceAction},
         wallpapers:bundledWallpapers.status(),wallpaperRefraction:iosWallpaper.status(),workers:{reflections:reflections.status(),ball:((({mode,reason,suspended,pending,failures})=>({mode,reason,suspended,pending,failures}))(ballGlass.status()))},lighting:lighting.status(),captureNote:'Frame intervals describe page callbacks, not display flicker detection'};
 }
+// The comparison is temporary. It never writes the saved preference.
+let inputComparison = null;
+function syncInputComparison() {
+    const light = inputComparison === null ? S.ttLightInput === true : inputComparison === 'light';
+    document.getElementById('form_sheld')?.classList.toggle('ilg-tt-light-input', ttAndroid && S.enabled && light);
+}
 const CAPTURE_SCENARIOS = {
+    ...(ttAndroid ? {inputGlass:['输入框玻璃对照', ['开始后马上点输入框，输入几个字，保持键盘打开。', '让文字留在框里，不要发送、删除或滚动。前后各 5 秒使用原效果，中间 5 秒只将输入框改为轻量玻璃。', '结束时自动恢复设置，点击“导出诊断”查看记录。']]} : {}),
     general: ['综合交互', ['上下滑动聊天几次，停一下，再来回滑动。', '拖动悬浮小球几次，观察是否跟手；未开启小球时可跳过。', '点输入框打几个字，收起键盘，再拖动一次小球。']],
     menus: ['输入框菜单 / 卡顿', ['若通常用久才变慢，先正常使用到变慢，再点击开始采集。', '点击输入框左侧的“＋”，等菜单显示后关闭，重复两三次。', '再点击魔法棒图标，打开、关闭两三次，尽量在 15 秒内完成。', '采集结束后点击提示条的“导出诊断”，把下载的 TXT 文件发回。']],
     appearance: ['黑白切换 / 壁纸', ['点击右上角的太阳、月亮或调色盘图标。', '连续切换两三次；如提示正在恢复壁纸，留在页面等待结果。', '观察壁纸和文字颜色是否变化，以及有没有错误提示。']],
@@ -3756,17 +3765,29 @@ function captureBadge() {
     badge.querySelector('[data-action="main"]').addEventListener('click',()=>{if(interactionDiagnostics.status().recording)interactionDiagnostics.stop('manual');else exportCompatibilityDiagnostic();});
     badge.querySelector('[data-action="close"]').addEventListener('click',()=>badge.remove());document.body.append(badge);return badge;
 }
-const interactionDiagnostics=createInteractionDiagnostics({snapshot:viewportDiagnostic,onProgress(progress){
-    const badge=captureBadge();badge.querySelector('span').textContent=progress.typing?'正在采集打字与滚动':('采集中 · '+Math.ceil(progress.remainingMs/1000)+' 秒');badge.querySelector('[data-action="main"]').textContent='提前结束';badge.querySelector('[data-action="close"]').hidden=true;
+const interactionDiagnostics=createInteractionDiagnostics({snapshot:viewportDiagnostic,
+    onInputPhase(phase) {
+        inputComparison = phase;
+        syncInputComparison();
+    },
+    hasFocusedDraft: () => inputMaterialReadable && document.activeElement?.id === 'send_textarea',
+    onProgress(progress){
+    const badge=captureBadge();badge.querySelector('span').textContent=progress.comparing?'玻璃对照中 · 保留几字':progress.typing?'正在采集打字与滚动':('采集中 · '+Math.ceil(progress.remainingMs/1000)+' 秒');badge.querySelector('[data-action="main"]').textContent='提前结束';badge.querySelector('[data-action="close"]').hidden=true;
 },onFinish(result){
     const missing=result.coverage.missing.length;
-    const labels={optionsMenu:'打开加号菜单',extensionsMenu:'打开魔法棒菜单',chatScroll:'滚动聊天',ballDrag:'拖动小球',composerInput:'输入文字',composerDelete:'删除文字',visualViewportChange:'视口变化',appearanceAttempt:'外观切换'};
+    const labels={focusedDraft:'保持输入框有字且聚焦',optionsMenu:'打开加号菜单',extensionsMenu:'打开魔法棒菜单',chatScroll:'滚动聊天',ballDrag:'拖动小球',composerInput:'输入文字',composerDelete:'删除文字',visualViewportChange:'视口变化',appearanceAttempt:'外观切换'};
     const reason=result.quality.fullDuration?'15 秒采集完成':({manual:'已手动提前结束',hidden:'切到后台，采集已中断',pagehide:'离开页面，采集已中断',disabled:'美化已关闭，采集已停止',exported:'已在导出时提前结束'}[result.reason]||'采集已提前结束');
     const text=reason+'（实际 '+(result.durationMs/1000).toFixed(1)+' 秒）。'+(missing?'未记录到：'+result.coverage.missing.map(key=>labels[key]||key).join('、')+'。建议按上方步骤重新采集；如果已复现问题，也可导出这次结果。':'点击屏幕提示条的“导出诊断”，把下载的 TXT 文件发回即可。');
     const scenario=document.getElementById('ilg-capture-scenario');if(scenario)scenario.disabled=false;
+    const lightSwitch=document.getElementById('ilg-opt-ttLightInput');
+    if(lightSwitch) lightSwitch.disabled=false;
     const status=document.getElementById('ilg-capture-state');if(status)status.textContent=text;
     const button=document.getElementById('ilg-capture-start');if(button)button.textContent='重新采集 15 秒';
-    const badge=captureBadge();badge.querySelector('span').textContent=missing?'采集结束 · 有未测操作':'采集结束';badge.querySelector('[data-action="main"]').textContent='导出诊断';badge.querySelector('[data-action="close"]').hidden=false;
+    const badge=captureBadge();badge.querySelector('span').textContent=missing?'采集结束 · 有未测操作':'采集结束';
+    if (result.comparison && !missing) {
+        const values=result.comparison.map(p=>p.meanMs+'ms');
+        badge.querySelector('span').textContent='平均间隔 · 原 / 轻 / 原 '+values.join(' / ');
+    }badge.querySelector('[data-action="main"]').textContent='导出诊断';badge.querySelector('[data-action="close"]').hidden=false;
 }});
 
 function describeFlickerState(nodeNumber, sizeOf, intersectionOf) {
@@ -3880,7 +3901,7 @@ function iosTrialReport() {
         '折射引擎: ' + ENGINE_NAMES.refraction,
         '界面轮廓计算: ' + JSON.stringify(reflections.status()),
         '消息渲染: ' + JSON.stringify(messageRendering.status()),
-        '聊天优化: ' + JSON.stringify({bridge:getHostPerformanceCapabilities(), batch:useNvwaMountExperiment(),
+        '聊天优化: ' + JSON.stringify({ttLightInput:ttAndroid && S.ttLightInput===true,bridge:getHostPerformanceCapabilities(), batch:useNvwaMountExperiment(),
             ttStreamStyles:ttStreamStyles ?? null, activeStreams:ttStreamParents.size}),
         '悬浮球计算: ' + JSON.stringify((({mode, reason, suspended, active, pending, workerFrames, syncFrames, coalesced, failures, cacheEntries}) => ({mode, reason, suspended, active, pending, workerFrames, syncFrames, coalesced, failures, cacheEntries}))(ballGlass.status())),
         '配套壁纸恢复: ' + JSON.stringify(bundledWallpapers.status()),
@@ -4064,11 +4085,13 @@ function buildPanel() {
     tiltControls.querySelector('#ilg-tilt-calibrate').addEventListener('click', requestMobileTilt);
     const captureControls=document.createElement('div');captureControls.id='ilg-interaction-diagnostics';captureControls.className='ilg-tilt-controls';
     captureControls.innerHTML='<label for="ilg-capture-scenario">这次要复测什么？</label><select id="ilg-capture-scenario" class="text_pole">'+Object.entries(CAPTURE_SCENARIOS).map(([key,[label]])=>'<option value="'+key+'">'+label+'</option>').join('')+'</select><p class="ilg-capture-instruction-title">点击开始后，回到聊天按顺序操作：</p><ol id="ilg-capture-steps"></ol><p class="ilg-capture-export-help">采集中请留在酒馆页面，不要刷新或切后台。15 秒后自动结束，点击屏幕提示条的“导出诊断”，把下载的 TXT 发回即可。</p><button type="button" id="ilg-capture-start" aria-describedby="ilg-capture-steps ilg-capture-state">开始 15 秒采集</button><p id="ilg-capture-state" role="status" aria-live="polite">准备好后点击开始，设置面板会自动收起。想采满 15 秒，请不要重复点击“提前结束”。</p><p class="ilg-capture-privacy">仅手动采集，不记录聊天正文、输入内容或私人壁纸地址，不自动上传。</p>';
+    captureControls.querySelector('select').value='general';
     captureControls.querySelector('select').addEventListener('change',updateCaptureInstructions);
     captureControls.querySelector('button').addEventListener('click',()=>{
         if(interactionDiagnostics.status().recording){interactionDiagnostics.stop('manual');return;}
         if(!S.enabled || flickerCapture)return;
         if(interactionDiagnostics.start({scenario:captureControls.querySelector('select').value})){
+            if (inputComparison !== null) document.getElementById('ilg-opt-ttLightInput').disabled=true;
             captureControls.querySelector('select').disabled=true;
             captureControls.querySelector('button').textContent='提前结束采集';
             captureControls.querySelector('#ilg-capture-state').textContent='正在采集。请按上方步骤操作，15 秒后自动结束；结束后点击屏幕提示条的“导出诊断”。';
@@ -4197,6 +4220,7 @@ function buildPanel() {
         document.getElementById('ilg-opt-compatibilityMode').value = S.compatibilityMode === 'blur' ? 'blur' : 'auto';
         document.getElementById('ilg-compat-hint').textContent = compatibilityHint();
         document.getElementById('ilg-status').textContent = statusText();
+        document.getElementById('ilg-opt-ttLightInput').closest('label').hidden = !ttAndroid;
         const hostPerformance = getHostPerformanceCapabilities();
         const availability = {
             labDepthScan: S.enabled && (hostPerformance.depthScan || hostPerformance.messageTags),
@@ -4322,6 +4346,11 @@ function buildPanel() {
         S[k] = e.target.checked;
         if (PERFORMANCE_TOGGLES.has(k)) {
             syncChatHostPerformance();
+            ctx.saveSettingsDebounced();
+            return;
+        }
+        if (k === 'ttLightInput') {
+            syncInputComparison();
             ctx.saveSettingsDebounced();
             return;
         }

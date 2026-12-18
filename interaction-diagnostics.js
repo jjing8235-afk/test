@@ -1,5 +1,5 @@
 // Manual, bounded local capture. Retain only classified script modules, never full URLs, event text, keys or errors.
-const SCENARIOS = ['general', 'appearance', 'rendering', 'keyboard', 'menus', 'typing'];
+const SCENARIOS = ['general', 'appearance', 'rendering', 'keyboard', 'menus', 'typing', 'inputGlass'];
 const MARKERS = new Set(['appearance-request', 'appearance-result', 'wallpaper-recovery']);
 const ENUMS = {
     mode: ['light', 'dark', 'custom'],
@@ -17,7 +17,7 @@ const cleanDetails = details => {
     if (/^(?:inventory|asset|upload)-http-\d{3}$|^(?:inventory-shape|asset-empty|verification-missing|request-timeout|request-failed|refresh-unavailable|chat-background-locked|native-api-unavailable|background-not-applied|native-selection-failed)$/.test(details?.code || '')) out.code = details.code;
     return out;
 };
-export function createInteractionDiagnostics({snapshot=()=>({}),onFinish=()=>{},onProgress=()=>{},durationMs=15000,win=window,doc=document}={}) {
+export function createInteractionDiagnostics({snapshot=()=>({}),onInputPhase=()=>{},hasFocusedDraft=()=>false,onFinish=()=>{},onProgress=()=>{},durationMs=15000,win=window,doc=document}={}) {
     const limit = Math.max(1000, Math.min(15000, Number(durationMs)||15000));
     let active=null, last=null, raf=0, timer=0, observers=[];
     const now = () => win.performance.now();
@@ -112,6 +112,22 @@ export function createInteractionDiagnostics({snapshot=()=>({}),onFinish=()=>{},
             stats.slowest.sort((a,b)=>b.durationMs-a.durationMs);stats.slowest.length=Math.min(8,stats.slowest.length);
         }
     }
+    function compareInput(data, gap) {
+        const ms=elapsed(data), phase=Math.min(2,Math.floor(ms/5000));
+        if (phase !== data.phase) {
+            data.phase=phase;
+            data.settleUntil=ms+500;
+            notify(onInputPhase,data.comparison[phase].mode);
+        }
+        const ready=hasFocusedDraft();
+        if (!ready || !data.ready) data.settleUntil=ms+500;
+        data.ready=ready;
+        if (!ready || ms<data.settleUntil || gap<=0 || ms>limit) return;
+        const part=data.comparison[phase];
+        part.samples++;
+        part.totalMs+=gap;
+        if (gap>34) part.over34ms++;
+    }
     function cleanup() {
         if(raf)win.cancelAnimationFrame(raf);raf=0;win.clearTimeout(timer);timer=0;
         for(const {observer} of observers)observer.disconnect();observers=[];
@@ -122,11 +138,19 @@ export function createInteractionDiagnostics({snapshot=()=>({}),onFinish=()=>{},
         for(const {observer,process} of observers){try{process(observer.takeRecords());}catch{ /* Some observers have no pending-record API. */ }}
         finishDrag(reason);viewport();checkpoint();
         const data=active;active=null;cleanup();
+        if (data.comparison) {
+            notify(onInputPhase,null);
+            for (const part of data.comparison) {
+                part.meanMs=part.samples?+(part.totalMs/part.samples).toFixed(1):null;
+                part.totalMs=Math.round(part.totalMs);
+            }
+        }
         const duration=elapsed(data),observed={optionsMenu:data.events.optionsClicks>0,extensionsMenu:data.events.extensionMenuClicks>0,chatScroll:data.events.chatScrolls>0,ballDrag:data.events.ballDrags>0,composerInput:data.events.composerInputs>data.events.composerDeletes,composerDelete:data.events.composerDeletes>0,visualViewportChange:data.events.visualResizes>0,appearanceAttempt:data.events.appearanceClicks>0||data.appearanceAttempts>0,wallpaperRecovery:data.wallpaperAttempts>0};
-        const expected={typing:['composerInput','composerDelete','chatScroll'],menus:['optionsMenu','extensionsMenu'],general:['chatScroll','ballDrag','composerInput'],appearance:['appearanceAttempt'],rendering:['chatScroll'],keyboard:['composerInput','ballDrag','visualViewportChange']}[data.scenario];
+        if(data.comparison) observed.focusedDraft=data.comparison.every(part=>part.totalMs>=1500 && part.samples>=10);
+        const expected={inputGlass:['focusedDraft'],typing:['composerInput','composerDelete','chatScroll'],menus:['optionsMenu','extensionsMenu'],general:['chatScroll','ballDrag','composerInput'],appearance:['appearanceAttempt'],rendering:['chatScroll'],keyboard:['composerInput','ballDrag','visualViewportChange']}[data.scenario];
         const notes=[];if(reason!=='timeout')notes.push('ended-early');if(data.frames<5)notes.push('too-few-frame-samples');
         if(!data.longAnimationFrames.supported)notes.push('long-animation-frame-api-unavailable');if(!data.longTaskSupport)notes.push('longtask-api-unavailable');if(!data.inputTiming.supported)notes.push('event-timing-api-unavailable');
-        last={format:'nvwa-interaction-2',scenario:data.scenario,reason,durationMs:duration,
+        last={comparison:data.comparison,format:'nvwa-interaction-2',scenario:data.scenario,reason,durationMs:duration,
             frameIntervals:{samples:data.frames,meanMs:data.frames?+(data.sum/data.frames).toFixed(2):null,p50Ms:percentile(data.hist,data.frames,.5),p95Ms:percentile(data.hist,data.frames,.95),maxMs:+data.max.toFixed(2),over34ms:data.over34,over50ms:data.over50,over100ms:data.over100},
             events:{...data.events},viewportRange:data.viewportRange,longTasks:{supported:data.longTaskSupport,count:data.longCount,maxMs:+data.longMax.toFixed(2)},inputTiming:data.inputTiming,longAnimationFrames:data.longAnimationFrames,
             start:data.start,end:data.checkpoints.at(-1)?.state||safeSnapshot(),checkpoints:data.checkpoints,timeline:data.timeline,
@@ -144,10 +168,11 @@ export function createInteractionDiagnostics({snapshot=()=>({}),onFinish=()=>{},
             const b=bucket(data);b.frames.samples++;b.frames.totalMs+=gap;b.frames.maxMs=Math.max(b.frames.maxMs,gap);if(gap>50)b.frames.over50ms++;
             if(gap>50){data.stalls.push({atMs:elapsed(data),gapMs:+gap.toFixed(2),during:data.drag?'ball-drag':data.composing?'composition':data.focused?'composer':'page'});data.stalls.sort((a,b)=>b.gapMs-a.gapMs);data.stalls.length=Math.min(8,data.stalls.length);}
         }}
+        if(data.comparison) compareInput(data,data.previous===null?0:t-data.previous);
         data.previous=t;
         // Full snapshots read live geometry and can themselves delay the IME.
         // Timing windows and viewport counters still run throughout typing.
-        if(data.scenario !== 'typing' && elapsed(data)>=data.nextCheckpoint){checkpoint();data.nextCheckpoint=(Math.floor(elapsed(data)/1000)+1)*1000;notify(onProgress,{elapsedMs:elapsed(data),remainingMs:Math.max(0,limit-elapsed(data))});}
+        if(!data.comparison && data.scenario !== 'typing' && elapsed(data)>=data.nextCheckpoint){checkpoint();data.nextCheckpoint=(Math.floor(elapsed(data)/1000)+1)*1000;notify(onProgress,{elapsedMs:elapsed(data),remainingMs:Math.max(0,limit-elapsed(data))});}
         raf=win.requestAnimationFrame(frame);
     }
     const focused=e=>{if(e.target?.id==='send_textarea'){count('composerFocuses');if(active)active.focused=true;record('composer-focus');}viewport();};
@@ -189,17 +214,22 @@ export function createInteractionDiagnostics({snapshot=()=>({}),onFinish=()=>{},
             if(active||doc.hidden)return false;
             last=null;active={scenario:SCENARIOS.includes(scenario)?scenario:'general',started:now(),previous:null,nextCheckpoint:1000,frames:0,sum:0,max:0,hist:new Uint32Array(256),over34:0,over50:0,over100:0,drag:null,drags:[],droppedDrags:0,focused:false,composing:false,
                 longTaskSupport:false,longCount:0,longMax:0,longAnimationFrames:{supported:false,count:0,maxMs:0,totalBlockingMs:0,totalScriptMs:0,attributedForcedLayoutMs:0,sources:[],slowest:[],droppedScriptSamples:0,droppedSourceSamples:0},inputTiming:{supported:false,thresholdMs:40,count:0,maxDelayMs:0,maxDurationMs:0,slowest:[]},viewportRange:{},events:{...EVENTS},windows:[],stalls:[],timeline:[],droppedMarkers:0,appearanceAttempts:0,wallpaperAttempts:0,checkpoints:[],snapshotCostMs:0};
+            if(active.scenario==='inputGlass') {
+                active.comparison=['original','light','original'].map(mode=>({mode,samples:0,totalMs:0,over34ms:0}));
+                active.phase=0;
+                notify(onInputPhase,'original');
+            }
             checkpoint();active.start=active.checkpoints[0].state;viewport();record('capture-start');
             for(const [target,name,fn] of listeners)target?.addEventListener(name,fn,{capture:true,passive:true});
             for(const [type,process] of [['longtask',processLongTasks],['event',processEventTiming],['long-animation-frame',processLongFrames]]){
                 let observer;
                 try{if(win.PerformanceObserver?.supportedEntryTypes?.includes(type)){observer=new win.PerformanceObserver(list=>process(list.getEntries()));observer.observe({type,buffered:false,...(type==='event'?{durationThreshold:40}:{})});observers.push({observer,process});if(type==='longtask')active.longTaskSupport=true;else if(type==='event')active.inputTiming.supported=true;else active.longAnimationFrames.supported=true;}}catch{observer?.disconnect();}
             }
-            raf=win.requestAnimationFrame(frame);timer=win.setTimeout(()=>finish('timeout'),limit);notify(onProgress,{elapsedMs:0,remainingMs:limit,typing:active.scenario==='typing'});return true;
+            raf=win.requestAnimationFrame(frame);timer=win.setTimeout(()=>finish('timeout'),limit);notify(onProgress,{elapsedMs:0,remainingMs:limit,typing:active.scenario==='typing',comparing:!!active.comparison});return true;
         },
         mark(type,details={}) {if(!active||!MARKERS.has(type))return false;if(type==='appearance-request')active.appearanceAttempts++;if(type==='wallpaper-recovery')active.wallpaperAttempts++;return record(type,cleanDetails(details));},
         stop:finish,report:()=>active?{recording:true,scenario:active.scenario,elapsedMs:elapsed(active)}:last,
         status:()=>({recording:!!active,hasResult:!!last,durationMs:limit}),
-        destroy(){if(active){active=null;cleanup();}last=null;}
+        destroy(){if(active){if(active.comparison)notify(onInputPhase,null);active=null;cleanup();}last=null;}
     };
 }

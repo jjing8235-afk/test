@@ -6642,3 +6642,10 @@ html.ilg.ilg-tt-android :is(#nonQRFormItems, #ilg-composer-input-glass):is(.ilg-
 html.ilg.ilg-tt-android :is(#nonQRFormItems, #ilg-composer-input-glass):is(.ilg-web-glass, .ilg-phys).ilg-control-readable {
     --ilg-active-input-filter: var(--ilg-draft-filter);
 }
+
+/* Opt-in on TT Android. Only the text-bearing glass uses native blur.
+   The separate plus button, authored messages and native textarea stay intact. */
+html.ilg.ilg-tt-android body:not(.no-blur) #form_sheld.ilg-tt-light-input
+:is(#nonQRFormItems, #ilg-composer-input-glass).ilg-control-surface.ilg-control-readable:is(.ilg-phys, .ilg-web-glass) {
+    backdrop-filter: blur(3.5px) saturate(1.15) brightness(1.02) !important;
+}
