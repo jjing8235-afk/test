@@ -24,15 +24,40 @@ await page.addInitScript(()=>window.__TAURITAVERN_HOST__={platform:'android',kin
 await page.route('**/third-party/ios-liquid-glass/walls/*',r=>r.fulfill({path:path.join(root,'walls',path.basename(decodeURIComponent(new URL(r.request().url()).pathname.split('/').pop())))}));
 await page.goto(url);
 page.on('pageerror',e=>console.log('err',e.message));await page.waitForSelector('#ilg-wall-light',{state:'attached'});await page.waitForTimeout(1800);
-const open=async()=>{await page.evaluate(()=>document.querySelector('.ilg-studio-entry button').click());await page.locator('[data-studio-tab="glass"]').click();await page.waitForSelector('#ilg-wall-light option:nth-child(3)',{state:'attached'})};
+const open=async()=>{await page.evaluate(()=>document.querySelector('.ilg-studio-entry button').click());await page.locator('[data-studio-tab="glass"]').click();await page.waitForSelector('#ilg-wall-light',{state:'attached'})};
 const day='cityscape medieval market.jpg',nightfile='cityscape medieval night.jpg',initial='bedroom clean.jpg';
 const state=()=>page.evaluate(()=>{let s=SillyTavern.getContext().extensionSettings.iosLiquidGlass;return [s.tone,s.dayWallpaper,s.nightWallpaper,s.customWallpaper,document.querySelector('#bg1').style.backgroundImage,document.documentElement.classList.contains('ilg-light'),document.querySelector('.ilg-wall-picker').closest('.ilg-group').innerText.slice(-50)]});
 const wall=async(file,light)=>{await page.waitForFunction(([f,l])=>decodeURIComponent(document.querySelector('#bg1').style.backgroundImage).includes(f)&&(l===null||document.documentElement.classList.contains('ilg-light')===l),[file,light??null]);await page.waitForTimeout(150);};
-const choose=async(mode,file)=>{await page.locator('#ilg-wall-'+mode).selectOption(file);await page.waitForTimeout(500)};
+const choose=async(mode,file)=>{
+    await page.locator('#ilg-wall-'+mode).click();
+    const grid=page.locator('.ilg-gallery-grid');
+    await grid.locator('button').nth(2).waitFor();
+    const current=await page.evaluate(mode=>SillyTavern.getContext().extensionSettings.iosLiquidGlass[mode==='light'?'dayWallpaper':'nightWallpaper'],mode);
+    assert.equal(await grid.locator('[aria-pressed=true]').getAttribute('value'),current);
+    const tile=grid.locator('button[value="'+file+'"]');
+    await tile.scrollIntoViewIfNeeded();
+    await page.waitForFunction(file=>Array.from(document.querySelectorAll('.ilg-gallery-grid button'))
+        .find(button=>button.value===file)?.querySelector('img')?.naturalWidth>0,file);
+    const layout=await grid.evaluate(el=>{
+        const boxes=[...el.children].map(button=>button.getBoundingClientRect());
+        const nextRow=boxes.find(rect=>rect.top>boxes[0].top+1);
+        return {gap:nextRow.top-boxes[0].bottom,overflow:el.scrollWidth-el.clientWidth};
+    });
+    assert(layout.gap>=6 && layout.overflow<=1,JSON.stringify(layout));
+    await tile.click();
+    await grid.waitFor({state:'detached'});
+    await page.waitForTimeout(500)};
 const use=async mode=>{await page.locator('[name=ilg-appearance-mode][value='+mode+'] + span').click();await page.waitForTimeout(450)};
 try{
 await open();await page.locator('#ilg-switch-policy').selectOption('manual');
 await use('light');await wall('liquid glass porcelain.png',true);
+
+await page.locator('#ilg-wall-light').click();
+await page.waitForSelector('.ilg-gallery-grid button:nth-child(3)');
+assert.equal(await page.locator('.ilg-gallery-grid button:first-child').getAttribute('aria-pressed'),'true');
+await page.keyboard.press('Escape');
+await page.waitForSelector('.ilg-wall-gallery',{state:'detached'});
+assert(await page.locator('#ilg-studio').isVisible());
 await choose('light',day);await wall(day,true);await choose('dark',nightfile);await wall(day,true);
 await page.locator('.ilg-wall-picker').evaluate(el=>el.scrollIntoView({block:'center'}));await page.waitForTimeout(600);
 assert(await page.locator('.ilg-wall-picker img').evaluateAll(list=>list.every(el=>el.naturalWidth)));

@@ -14,7 +14,8 @@ const fixed = {w:350,h:120,r:20};
 const ttItems = new Map([[offscreen,{kind:'mes',visible:false,lastBox:fixed}],[lastRow,{kind:'mes',visible:true}]]);
 const queued = new Set(), updates = [], paints = [];
 const resizeTT = vm.runInNewContext('(entries=>{'+body+'})',{
-    ttMobile:true,items:ttItems,document:{body:{dataset:{generating:'true'}}},
+    ttMobile:true,androidHost:true,devicePixelRatio:3,largeWebViewMessage:({height})=>height>2000,
+    items:ttItems,document:{body:{dataset:{generating:'true'}}},
     measure:()=>fixed, messageRendering:{resize(el){updates.push(el)}},
     paintMany(list){paints.push(...list)},flickerCapture:null,
     mesLate:queued,mesLateTimer:0,MES_STREAM_GAP:250,flushMesLate(){},setTimeout(){return 1},
@@ -26,3 +27,17 @@ assert.deepEqual(paints,[]);
 ttItems.get(offscreen).lastBox = {...fixed,h:180};
 resizeTT([{target:offscreen,contentRect:{height:120,width:350}}]);
 assert.deepEqual(paints,[offscreen]);
+const old = ttItems.get(offscreen);
+old.renderPath = 'web-compatible';
+const resizeHistory = () => resizeTT([{target:offscreen,contentRect:{height:120,width:350}}]);
+resizeHistory();
+assert.equal(old.lastBox.h,120);
+assert.equal(paints.length,1,'Offscreen tint does not depend on the text height');
+old.lastBox = {...fixed,h:200};
+fixed.h = 2400;
+resizeHistory();
+assert.equal(paints.length,2,'Crossing the large-message threshold needs a new surface');
+fixed.h = 150;
+old.visible = true;
+resizeHistory();
+assert.equal(paints.length,3,'Visible messages must repaint');

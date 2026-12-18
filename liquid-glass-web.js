@@ -127,6 +127,9 @@ export function createLiquidGlassWeb({ workerFactory } = {}) {
         options.onBackdropRefraction?.(false);
     }
     function resolve(target) {
+        // Native caret and selection gestures in the composer never press
+        // a top-bar island. Avoid walking the registered glass surfaces.
+        if (target?.id === 'send_textarea') return null;
         if (!(target instanceof Element) || target.closest('[disabled], [aria-disabled="true"]')) return null;
         for (const el of known.keys()) {
             if (!el.isConnected || el.hidden || !isIsland(el)) continue;

@@ -39,7 +39,7 @@ window.__ilgLoaded = new URL('.', import.meta.url).pathname;
 let studioUI = null;
 let flickerCapture = null, flickerReport = null;
 const MODULE = 'iosLiquidGlass';
-const BUILD_VERSION = '2.0.10-test.43-topinfo.13';
+const BUILD_VERSION = '2.0.10-test.43-topinfo.14';
 const MAX_INNER_GLASS_BLUR = 16;
 const ENGINE_NAMES = Object.freeze({performance:'御风性能引擎',refraction:'棱光折射引擎'});
 const NS = 'http://www.w3.org/2000/svg';
@@ -1054,6 +1054,7 @@ function syncInputMaterial(repaint = true) {
     if (root.classList.contains('ilg-has-draft') !== shown) root.classList.toggle('ilg-has-draft', shown);
     if (next === inputMaterialReadable) return;
     inputMaterialReadable = next;
+    if (ttMobile && repaint) scheduleAdapt();
     const bar = document.getElementById(S.composerLayout === 'split' ? 'ilg-composer-input-glass' : 'nonQRFormItems');
     if (repaint && S.enabled && bar && items.has(bar)) paint(bar);
 }
@@ -1062,7 +1063,9 @@ document.addEventListener('input', e => {
     if (e.target.id !== 'send_textarea') return;
     if (!e.isComposing) inputCompositionText = '';
     syncInputMaterial();
-    scheduleAdapt();
+    // TT resamples on draft transitions and actual size changes. Moving the
+    // caret or adding text on the same line leaves the backdrop unchanged.
+    if (!ttMobile) scheduleAdapt();
 }, true);
 for (const type of ['compositionstart', 'compositionupdate', 'compositionend']) document.addEventListener(type, e => {
     if (e.target.id !== 'send_textarea') return;
@@ -1524,12 +1527,25 @@ const ro = new ResizeObserver(entries => {
         // change. A fully painted, unchanged offscreen box needs no second pass.
         if (ttMobile && item?.lastBox && !item.visible) {
             const box = measured.get(e.target), prior = item.lastBox;
-            if (box.w === prior.w && box.h === prior.h && box.r === prior.r && box.bubbleReading === prior.bubbleReading
-                && !e.target.classList.contains('ilg-bounded-editor')) continue;
+            if (box.w === prior.w && box.r === prior.r && box.bubbleReading === prior.bubbleReading
+                && !e.target.classList.contains('ilg-bounded-editor')) {
+                if (box.h === prior.h) continue;
+                // Offscreen Android blur and tint are independent of height.
+                // Keep the new size for re-entry, but never bypass a change
+                // to the large-message guard, a hidden row or an editor.
+                if (box.h > 0 && prior.h > 0 && box.w > 0 && !item.largeWebView
+                    && (item.renderPath === 'web-compatible' || item.renderPath === 'blur')
+                    && androidHost && !item.backdropClip && !item.filter && !item.web
+                    && !largeWebViewMessage({webView:true,kind:'mes',width:box.w,height:box.h,dpr:devicePixelRatio})) {
+                    item.lastBox = box;
+                    continue;
+                }
+            }
         }
         now.push(e.target);
     }
     if (now.length) paintMany(now, 'resize', measured);
+    if (ttMobile && now.some(el => el.id === 'nonQRFormItems' || el.id === 'ilg-composer-input-glass')) scheduleAdapt();
     flickerCapture?.geometry(measured);
     if (mesLate.size && !mesLateTimer) mesLateTimer = setTimeout(flushMesLate, MES_STREAM_GAP);
 });
@@ -2164,54 +2180,121 @@ const wallStatus = document.createElement('p');
 wallStatus.className = 'ilg-group-note';
 wallStatus.setAttribute('role','status');
 const wallpaperControls = new Map();
-for (const [mode,title,defaultName] of [['light','白天壁纸','默认 · 瓷白'],['dark','黑夜壁纸','默认 · 墨黑']]) {
-    const label = document.createElement('label');
-    label.innerHTML = `<img alt="" loading="lazy"><span>${appearanceSvg(mode)}${title}</span><select class="text_pole" id="ilg-wall-${mode}" aria-label="${title}"></select>`;
-    const select = label.querySelector('select');
-    select.add(new Option(defaultName,''));
-    const preview = label.querySelector('img');
-    wallpaperControls.set(mode,{select,preview});
-    select.addEventListener('change', () => void chooseToneWallpaper(mode,select.value));
-    wallPicker.append(label);
+const wallHint = '点图片更换壁纸。新图片请先上传到酒馆的「背景」。';
+const wallThumbnail = file => ctx.getThumbnailUrl?.('bg',file) || '/thumbnail?type=bg&file='+encodeURIComponent(file);
+const defaultThumbnail = mode => new URL('./walls/'+encodeURIComponent(TONE_WALLS[mode]),import.meta.url).href;
+for (const [mode,title,defaultName] of [['light','白天壁纸','瓷白'],['dark','黑夜壁纸','墨黑']]) {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.id = 'ilg-wall-'+mode;
+    button.setAttribute('aria-haspopup','dialog');
+    button.innerHTML = '<img alt="" loading="lazy"><span>'+appearanceSvg(mode)+title+'</span>';
+    const preview = button.querySelector('img');
+    preview.onerror = () => { preview.alt = '预览不可用'; };
+    wallpaperControls.set(mode,{button,preview,title,defaultName});
+    button.addEventListener('click', () => openWallGallery(mode));
+    wallPicker.append(button);
 }
-const wallHint = '从酒馆背景库选图。要添加图片，请先在酒馆的「背景」里上传。';
 function syncWallPicker() {
-    for (const [mode,{select,preview}] of wallpaperControls) {
+    for (const [mode,{button,preview,title,defaultName}] of wallpaperControls) {
         const selected = S[wallKeys[mode]];
-        if (select.value !== selected) {
-            select.value = selected;
-            if (selected && select.value !== selected) select.add(new Option(selected,selected,false,true));
-        }
         const file = wallFile(mode);
         if (preview.dataset.file === file) continue;
         preview.dataset.file = file;
-        const path = selected ? (ctx.getThumbnailUrl?.('bg',file) || '/thumbnail?type=bg&file='+encodeURIComponent(file))
-            : new URL('./walls/'+encodeURIComponent(file),import.meta.url).href;
-        preview.src = path;
+        preview.alt = '';
+        preview.src = selected ? wallThumbnail(file) : defaultThumbnail(mode);
+        button.setAttribute('aria-label','更换'+title+'，当前为'+(selected || defaultName));
         appearancePanel.style.setProperty('--ilg-preview-'+mode,'url('+JSON.stringify(preview.src)+')');
     }
 }
-let libraryRequest = 0;
-async function refreshWallPicker() {
-    const request = ++libraryRequest;
-    wallStatus.textContent = '正在读取酒馆背景库…';
+function refreshWallPicker() {
+    syncWallPicker();
+    wallStatus.textContent = chatBgLocked() ? '当前聊天背景已锁定。日夜设置会保存，不更改锁定背景。' : wallHint;
+}
+
+async function openWallGallery(mode) {
+    const studio = wallPicker.closest('dialog');
+    const {title,defaultName} = wallpaperControls.get(mode);
+    const selected = S[wallKeys[mode]];
+    const gallery = document.createElement('dialog');
+    gallery.className = 'ilg-wall-gallery';
+    gallery.setAttribute('aria-labelledby','ilg-gallery-title');
+    gallery.innerHTML = '<div class="ilg-gallery-head"><strong id="ilg-gallery-title"></strong>'
+        + '<button type="button" aria-label="关闭壁纸选择" autofocus>×</button></div>'
+        + '<div class="ilg-gallery-grid"></div><div role="status">正在读取背景库…</div>';
+    gallery.querySelector('strong').textContent = '选择'+title;
+    const grid = gallery.querySelector('.ilg-gallery-grid');
+    const status = gallery.querySelector('[role="status"]');
+    const close = () => gallery.close();
+    gallery.querySelector('button').onclick = close;
+    gallery.addEventListener('click', event => {
+        if (event.target !== gallery) return;
+        const r = gallery.getBoundingClientRect();
+        if (event.clientX < r.left || event.clientX > r.right || event.clientY < r.top || event.clientY > r.bottom) close();
+    });
+    // Keep the workbench open when the gallery receives Escape or Android Back.
+    gallery.addEventListener('cancel', event => event.stopPropagation());
+    studio.addEventListener('close',close,{once:true});
+    const observer = typeof IntersectionObserver === 'function' ? new IntersectionObserver(entries => {
+        for (const entry of entries) if (entry.isIntersecting && gallery.open) {
+            observer.unobserve(entry.target);
+            entry.target.src = entry.target.dataset.src;
+        }
+    },{root:grid,rootMargin:'140px 0px'}) : null;
+    gallery.addEventListener('close', () => {
+        observer?.disconnect();
+        studio.removeEventListener('close',close);
+        gallery.remove();
+    },{once:true});
+    studio.append(gallery);
+    gallery.showModal();
+
+    function tile(file) {
+        const button = document.createElement('button');
+        button.type = 'button';
+        button.value = file;
+        button.title = file || '默认 · '+defaultName;
+        button.setAttribute('aria-label',button.title);
+        button.setAttribute('aria-pressed',String(file === selected));
+        const img = document.createElement('img');
+        img.alt = '';
+        img.decoding = 'async';
+        img.onerror = () => {
+            img.remove();
+            button.textContent = button.title;
+        };
+        button.append(img);
+        if (file) {
+            img.dataset.src = wallThumbnail(file);
+            if (observer) observer.observe(img);
+            else { img.loading = 'lazy'; img.src = img.dataset.src; }
+        } else {
+            img.src = defaultThumbnail(mode);
+            const label = document.createElement('span');
+            label.textContent = button.title;
+            button.append(label);
+        }
+        button.onclick = () => {
+            close();
+            if (file !== selected) void chooseToneWallpaper(mode,file);
+        };
+        return button;
+    }
+    grid.append(tile(''));
     try {
         const files = await readWallpaperLibrary();
-        if (request !== libraryRequest) return;
-        for (const [mode,{select}] of wallpaperControls) {
-            select.length = 1;
-            const options = document.createDocumentFragment();
-            for (const file of files) {
-                if (file !== TONE_WALLS[mode]) options.append(new Option(file,file));
-            }
-            const selected = S[wallKeys[mode]];
-            if (selected && !files.has(selected)) options.append(new Option('找不到 · '+selected,selected));
-            select.append(options);
-        }
-        syncWallPicker();
-        wallStatus.textContent = chatBgLocked() ? '当前聊天背景已锁定。日夜设置会保存，不更改锁定背景。' : wallHint;
+        if (!gallery.open) return;
+        files.delete(TONE_WALLS[mode]);
+        const missing = selected && !files.has(selected);
+        const tiles = document.createDocumentFragment();
+        if (selected && files.delete(selected)) tiles.append(tile(selected));
+        for (const file of files) tiles.append(tile(file));
+        grid.append(tiles);
+        if (missing) status.textContent = '原壁纸已不在背景库，请重新选择。';
+        else if (grid.childElementCount === 1) status.textContent = '请先在酒馆的「背景」里上传图片。';
+        else status.hidden = true;
     } catch {
-        if (request === libraryRequest) wallStatus.textContent = '背景库读取失败，请重新打开设置重试。';
+        if (gallery.open) status.textContent = '背景库读取失败，请关闭选图后重试。';
     }
 }
 async function chooseToneWallpaper(mode,file) {
@@ -5121,6 +5204,11 @@ function markProse(text) {
 new MutationObserver(muts => {
     const dirty = new Set(), resized = new Set();
     for (const m of muts) {
+        // Visibility, avatar and glass classes on the row cannot change
+        // paragraph membership. Resolve the text before sorting class names.
+        const el = m.target.nodeType === 1 ? m.target : m.target.parentElement;
+        const text = el?.closest?.('.mes_text');
+        if (!text && m.type === 'attributes') continue;
         if (m.type === 'attributes' && m.attributeName === 'class') {
             if (m.oldValue === null && freshProseClasses.has(m.target.getAttribute('class'))) continue;
             const clean = value => (value || '').split(/\s+/).filter(c => c && !PROSE_MARKS.includes(c)).sort().join(' ');
@@ -5128,8 +5216,6 @@ new MutationObserver(muts => {
             const current = m.target.getAttribute('class');
             if (!(current === null && freshProseClasses.has(m.oldValue)) && clean(m.oldValue) === clean(current)) continue;
         }
-        const el = m.target.nodeType === 1 ? m.target : m.target.parentElement;
-        const text = el?.closest?.('.mes_text');
         if (text) {
             // Markers only depend on element structure/attributes. Text can still
             // change a culled message's height, so invalidate its measurement.
@@ -5253,6 +5339,9 @@ new MutationObserver(muts => {
     let hit = false;
     for (const m of muts) {
         const el = m.target.nodeType === 1 ? m.target : m.target.parentElement;
+        const t = el?.closest('.mes_text');
+        const row = !t && el?.closest('.ilg-bounded-hit');
+        if (!t && !row && m.type === 'attributes') continue;
         // Scrolling only toggles our material classes. A real author or host
         // change on the row itself must retire the old geometry boundary too.
         if (m.type === 'attributes' && m.attributeName === 'class') {
@@ -5262,7 +5351,6 @@ new MutationObserver(muts => {
                 && !(rowTarget && ROW_HIT_CLASSES.has(c))).sort().join(' ');
             if (clean(m.oldValue) === clean(el.getAttribute('class'))) continue;
         }
-        const t = el?.closest('.mes_text');
         if (t) {
             // Text-only updates do not change the set of surfaces in a plain
             // TT stream. A final full check is already queued on stop.
@@ -5274,7 +5362,6 @@ new MutationObserver(muts => {
             t.closest('.ilg-bounded-hit')?.classList.remove('ilg-bounded-hit');
             cardDirty.add(t); hit = true; continue;
         }
-        const row = el?.closest('.ilg-bounded-hit');
         if (row && !el.classList.contains('ilg-message-glass')) {
             row.classList.remove('ilg-bounded-hit');
             const text = row.querySelector('.mes_text');
