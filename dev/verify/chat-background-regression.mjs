@@ -120,10 +120,12 @@ function element(classes = []) {
 // The old row classes describe the previous paint, never the new geometry.
 {
     const el = element(), it = {kind:'mes'}, S = {bubbleStyle:'double'};
-    el.matches = selector => selector.includes('.ilg-message-viewport') && el.classList.contains('ilg-message-viewport');
+    const root = element(['ilg-tt-android']);
+    let editing = false;
+    el.matches = selector => selector.includes('#curEditTextarea') ? editing : selector.includes('.ilg-message-viewport') && el.classList.contains('ilg-message-viewport');
     const api = vm.runInNewContext([bodyOf('messageGeometry'), bodyOf('messageSurface'),
         '({messageGeometry, messageSurface})'].join('\n'), {
-        S, isIOS:false, androidHost:true, innerWidth:360, items:new Map([[el,it]]),
+        S, root, isIOS:false, androidHost:true, innerWidth:360, items:new Map([[el,it]]),
         radiusOf:()=>36, CSS:{supports:()=>true}, matchMedia:()=>({matches:false}),
         document:{body:{matches:()=>true},createElement:()=>element()},
         webGlass:{release(){}}, messageWallpaper:{release(){}},
@@ -135,6 +137,27 @@ function element(classes = []) {
     };
     const glass = resize(5579);
     assert.equal(glass.parentElement,it.backdropClip);
+    const clip = it.backdropClip;
+    S.engine = 'physical';
+    glass.classList.add('ilg-message-wallpaper-host');
+    editing = true;
+    for (const height of [492, 491, 492, 644]) {
+        assert.equal(resize(height),glass);
+        assert.equal(glass.parentElement,clip,'Keep the reading background when the keyboard resizes');
+        assert(el.classList.contains('ilg-bounded-editor'));
+    }
+    editing = false;
+    resize(644);
+    assert.equal(glass.parentElement,el,'Same-height short save must release the clip');
+    assert(!el.classList.contains('ilg-bounded-editor'));
+    editing = true;
+    resize(492);
+    assert.equal(it.backdropClip,null,'A normal short message keeps its own material');
+    resize(5579);
+    root.classList.remove('ilg-tt-android');
+    resize(492);
+    assert.equal(it.backdropClip,null,'Other Android hosts keep their normal editor');
+    editing = false;
     for (const height of [686,523,5579,686,5579]) {
         assert.equal(resize(height) === glass, true, 'edit must retain the same background at height ' + height);
         assert.equal(glass.parentElement === (height > 1000 ? it.backdropClip : el), true);

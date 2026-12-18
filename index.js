@@ -39,7 +39,7 @@ window.__ilgLoaded = new URL('.', import.meta.url).pathname;
 let studioUI = null;
 let flickerCapture = null, flickerReport = null;
 const MODULE = 'iosLiquidGlass';
-const BUILD_VERSION = '2.0.10-test.43-topinfo.6';
+const BUILD_VERSION = '2.0.10-test.43-topinfo.7';
 const MAX_INNER_GLASS_BLUR = 16;
 const ENGINE_NAMES = Object.freeze({performance:'御风性能引擎',refraction:'棱光折射引擎'});
 const NS = 'http://www.w3.org/2000/svg';
@@ -1157,7 +1157,14 @@ function messageSurface(el, it, geo) {
         && largeWebViewMessage({ webView: true, kind: 'mes', width: geo.w, height: geo.h, dpr: devicePixelRatio, previous: it.iosClassic });
     it.iosClassic = iosClassic && CSS.supports('overflow', 'clip');
     el.classList.toggle('ilg-ios-classic-clip', it.iosClassic);
-    const viewportReady = it.iosClassic || (androidHost && it.largeWebView && CSS.supports('overflow', 'clip'));
+    // TT shrinks the WebView for a docked IME. Keep a long bubble's existing
+    // wallpaper and rim attached when it collapses into the native editor.
+    const boundedEditor = !it.largeWebView && !!it.backdropClip && !!geo?.bubbleReading
+        && root.classList.contains('ilg-tt-android') && S.engine === 'physical'
+        && it.backdrop.classList.contains('ilg-message-wallpaper-host')
+        && el.matches(':has(> .mes_block > .mes_text > #curEditTextarea.edit_textarea)');
+    el.classList.toggle('ilg-bounded-editor', boundedEditor);
+    const viewportReady = it.iosClassic || (androidHost && (it.largeWebView || boundedEditor) && CSS.supports('overflow', 'clip'));
     // The wide Android split needs the preset marker on its very first paint,
     // not after the debounced color pass changes the message's stacking context.
     if (androidHost && viewportReady && !it.widePresetPrepared && innerWidth >= 600) {
@@ -1377,7 +1384,7 @@ function paint(el, geo) {
         return;
     }
     // Apply the large-surface budget before allocating either reflections or SVG maps.
-    const guarded = it.largeWebView || stablePanel;
+    const guarded = it.largeWebView || boundedGlass || stablePanel;
     // Offscreen and guarded Android messages retain their CSS material.
     const stableMessage = it.kind === 'mes' && !androidHost && !isIOS && canRefract() && S.engine === 'physical';
     if (stableMessage) reflections.paintMessage(el, w, h, r, it.visible);
@@ -1423,7 +1430,7 @@ function paint(el, geo) {
     }
     const phys = refractAllowed(it) && S.engine === 'physical' && !guarded;
     if (guarded && refractAllowed(it)) {
-        it.fallbackReason = stablePanel ? 'webview-panel' : 'large-android-message';
+        it.fallbackReason = stablePanel ? 'webview-panel' : it.largeWebView ? 'large-android-message' : 'android-message-editor';
         // Legacy displacement still allocates a full-size filtered surface. Release it as well.
         it.filter?.remove(); it.filter = null; it.physical = null;
     }
@@ -1640,7 +1647,7 @@ function untrack(el) {
     ro.unobserve(el);
     io.unobserve(el);
     el.classList.remove('ilg-glass', 'ilg-sheen', 'ilg-clear', 'ilg-phys', 'ilg-adapted', 'ilg-message-backdrop', 'ilg-message-viewport', 'ilg-ios-classic-clip', 'ilg-message-bounded-glass', 'ilg-bounded-hit', 'ilg-control-surface', 'ilg-control-readable', 'ilg-css-surface', 'ilg-composer-liquid', 'ilg-stable-composer');
-    el.classList.remove('ilg-avatar-near', 'ilg-preset-glass', 'ilg-follow-material', 'ilg-lens-refracts-labels');
+    el.classList.remove('ilg-bounded-editor', 'ilg-avatar-near', 'ilg-preset-glass', 'ilg-follow-material', 'ilg-lens-refracts-labels');
     if (el.id === 'nonQRFormItems') el.querySelectorAll('[data-ilg-input-tone]').forEach(action => delete action.dataset.ilgInputTone);
     el.style.backdropFilter = '';
     el.style.webkitBackdropFilter = '';
@@ -4827,7 +4834,15 @@ new MutationObserver(muts => {
         m.addedNodes.forEach(n => { if (n.nodeType === 1) (n.matches('.mes_text') ? [n] : n.querySelectorAll('.mes_text')).forEach(t => dirty.add(t)); });
     }
     dirty.forEach(text => { markProse(text); resized.add(text); });
-    resized.forEach(text => messageRendering.invalidate(text.closest('.mes')));
+    resized.forEach(text => {
+        const row = text.closest('.mes');
+        messageRendering.invalidate(row);
+        // Saving a replacement of exactly the editor's height need not fire a resize.
+        if (row?.classList.contains('ilg-bounded-editor') && !text.querySelector('#curEditTextarea.edit_textarea')) {
+            ro.unobserve(row);
+            ro.observe(row);
+        }
+    });
 }).observe(chatEl, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ['class', 'style', 'role', 'id'], attributeOldValue: true });
 chatEl.querySelectorAll('.mes_text').forEach(markProse);
 const CARD_MARK_CLASSES = new Set(['ilg-lit', 'ilg-dim', 'ilg-card-surface', ...PROSE_MARKS]);
