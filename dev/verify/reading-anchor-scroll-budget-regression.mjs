@@ -86,10 +86,14 @@ function openTT(){
     listeners.get('focusin')({target:editor});
     microtasks.shift()();frame();
 }
+function resizeTT(height) {
+    chat.clientHeight = context.innerHeight = context.vv.height = height;
+    viewportChanged({ width: context.innerWidth, height, widthChanged: false, heightChanged: true });
+}
 openTT();
 assert.equal(styles.get('--ilg-edit-fit'),'168px');
-context.innerHeight=317;
-frame(800);
+resizeTT(317);
+frame(200);
 assert.equal(styles.size,0,'CSS controls the settled editor');
 context.innerHeight=592;
 openTT();
@@ -113,18 +117,23 @@ function openFirst() {
     assert(classes.has('ilg-edit-start'));
 }
 openFirst();
-chat.clientHeight=context.innerHeight=context.vv.height=476;
-viewportChanged();
+resizeTT(476);
 listeners.get('compositionstart')?.({type:'compositionstart',target:editor});
 assert(classes.has('ilg-edit-start'),'The IME can suggest text before user input');
-frame(149);
-assert(classes.has('ilg-edit-start'),'Cover the editor entrance');
+frame(100);
+resizeTT(758);
+frame(660);
+assert(classes.has('ilg-edit-start'),'An intermediate viewport rebound must not end the opening guard');
+assert(styles.has('--ilg-edit-fit'),'Keep the editor height steady through the rebound');
+resizeTT(476);
+frame(199);
+assert(classes.has('ilg-edit-start'),'Cover the final editor entrance');
 frame(1);
-assert(!classes.size,'Resume native scrolling after the editor entrance');
-frame(760);
+assert(!classes.size,'Resume native scrolling after the resized viewport settles');
+assert(!styles.size,'CSS controls the editor after the viewport settles');
 chat.clientHeight=context.innerHeight=context.vv.height=758;
 openFirst();
-frame(760);
+frame(1500);
 assert(!classes.size,'Normal scrolling resumes even without an input event');
 for (const type of ['touchstart','wheel','pointerdown','beforeinput','input','keydown','focusout']) {
     chat.clientHeight=context.innerHeight=context.vv.height=758;
@@ -134,8 +143,7 @@ for (const type of ['touchstart','wheel','pointerdown','beforeinput','input','ke
     listeners.get('focusout')({target:editor});
 }
 openFirst();
-chat.clientHeight=context.innerHeight=context.vv.height=300;
-viewportChanged();
+resizeTT(300);
 assert.equal(chat.scrollTop,29,'A taller keyboard still exposes the first editable line');
 assert.equal(context.controller.status().lastEditorDelta,29);
 assert(!classes.size);

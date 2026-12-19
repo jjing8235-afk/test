@@ -85,21 +85,21 @@ export function createReadingAnchor({ chat, enabled, stableEdit = false, iosView
     const active = () => enabled() && !externalScrollControl(chat);
     let anchor = null, restoring = false, destroyed = false;
     let editing = null;
-    let fitTimer = 0, fittedEditor = null, keyboardHeight = 0;
+    let fitTimer = 0, fitSettleTimer = 0, editorFit = null, keyboardHeight = 0;
     let guardedOpenings = 0, editorCorrections = 0, lastEditorDelta = 0;
-    let startHeight = 0, unclipTimer = 0;
+    let startClipped = false;
     function releaseStart() {
-        if (!startHeight) return;
-        if (unclipTimer) clearTimeout(unclipTimer);
-        startHeight = unclipTimer = 0;
+        if (!startClipped) return;
+        startClipped = false;
         chat.classList.remove('ilg-edit-start');
     }
     function clearFit() {
         releaseStart();
-        if (fitTimer) clearTimeout(fitTimer);
-        fittedEditor?.style.removeProperty('--ilg-edit-fit');
-        fittedEditor = null;
-        fitTimer = 0;
+        clearTimeout(fitTimer);
+        clearTimeout(fitSettleTimer);
+        editorFit?.editor.style.removeProperty('--ilg-edit-fit');
+        editorFit = null;
+        fitTimer = fitSettleTimer = 0;
     }
     // Start close to the final IME height so a long editor and its filters do
     // not resize with the WebView. The normal CSS limit takes over after opening.
@@ -113,17 +113,29 @@ export function createReadingAnchor({ chat, enabled, stableEdit = false, iosView
         // where the first line already fits above the expected keyboard.
         if (atStart && CSS.supports('overflow', 'clip')
             && editor.getBoundingClientRect().top + chat.scrollTop <= available - 44) {
-            startHeight = initial;
+            startClipped = true;
             chat.classList.add('ilg-edit-start');
             guardedOpenings++;
         }
-        fittedEditor = editor;
+        editorFit = { editor, width, height: initial };
         editor.style.setProperty('--ilg-edit-fit', Math.round(available * .54) + 'px');
-        fitTimer = setTimeout(() => {
-            const delta = initial - innerHeight;
-            if (width === innerWidth && delta > 80 && document.activeElement === editor) keyboardHeight = delta;
+        fitTimer = setTimeout(clearFit, 1500);
+    }
+    function settleEditorFit({ widthChanged, heightChanged, height }) {
+        if (widthChanged) { clearFit(); return; }
+        if (!heightChanged) return;
+        clearTimeout(fitSettleTimer);
+        fitSettleTimer = 0;
+        const fit = editorFit;
+        const keyboard = fit.height - height;
+        // TT can briefly return to the original height during IME entrance.
+        // Keep the opening guard until the resized viewport stays in place.
+        if (keyboard <= 80) return;
+        fitSettleTimer = setTimeout(() => {
+            if (innerWidth !== fit.width || innerHeight !== height) return;
+            if (document.activeElement === fit.editor) keyboardHeight = keyboard;
             clearFit();
-        }, 750);
+        }, 200);
     }
     let lastH = chat.clientHeight, lastSH = chat.scrollHeight;
     let captureFrame = 0, captureTimer = 0, restoreFrame = 0, releaseFrame = 0, settleUntil = 0, inputUntil = 0;
@@ -223,7 +235,7 @@ export function createReadingAnchor({ chat, enabled, stableEdit = false, iosView
         });
     }
     function onEditorBlur(event) {
-        if (fittedEditor === event.target) clearFit();
+        if (editorFit?.editor === event.target) clearFit();
         if (editing?.editor === event.target) editing = null;
     }
     const queueRestore = () => {
@@ -297,11 +309,8 @@ export function createReadingAnchor({ chat, enabled, stableEdit = false, iosView
         if (!next) captureFrame = requestAnimationFrame(() => { captureFrame = 0; capture(); });
     });
     ownerObserver.observe(chat, { attributes: true, attributeFilter: ['class', 'data-tt-chat-surface'] });
-    const unsubscribe = onViewportChange(() => {
-        // Restore the native scroll target once the resized editor has completed its entrance animation.
-        if (startHeight && !unclipTimer && startHeight - innerHeight > 80) {
-            unclipTimer = setTimeout(releaseStart, 150);
-        }
+    const unsubscribe = onViewportChange(viewport => {
+        if (editorFit) settleEditorFit(viewport);
         // Already inside the viewport animation frame. Avoid a second frame of drift.
         if (stableEdit && editing?.editor && active() && restoreEditor()) return;
         if (iosViewport && anchor && !editing) {

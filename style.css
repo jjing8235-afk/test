@@ -5679,15 +5679,9 @@ html.ilg.ilg-kb-open body #ilg-ball { visibility: hidden; }
     }
 }
 
-/* Prewarm only nearby avatars. Entering and leaving edit mode must not
-   create or discard a layer while the WebView resizes for the keyboard. */
-html.ilg.ilg-webview-edit.ilg-avline body.bubblechat:not(.waifuMode) #chat > .mes.ilg-glass:not(.smallSysMes, [is_system="true"], [data-nvwa-style="author"], .ilg-card-renderer, .ilg-content-overlay).ilg-avatar-near > .mesAvatarWrapper > .avatar {
-    will-change: transform;
-}
-
-/* Keep the header and returning actions available across TT keyboard frames.
-   Limit these layers to the same nearby rows as the avatar. */
-html.ilg.ilg-tt-android.ilg-bubble-double.ilg-avline body.bubblechat:not(.waifuMode, .no-blur) #chat > .mes.ilg-avatar-near:not(.smallSysMes, [is_system="true"], [data-nvwa-style="author"], .ilg-card-renderer, .ilg-content-overlay) > .mes_block > .ch_name > :is(.flex1, .mes_buttons) {
+/* Preserve avatar prewarming on other WebViews. TT Android can run out of
+   compositor tiles during IME resize with extra message layers. */
+html.ilg.ilg-webview-edit.ilg-avline:not(.ilg-tt-android) body.bubblechat:not(.waifuMode) #chat > .mes.ilg-glass:not(.smallSysMes, [is_system="true"], [data-nvwa-style="author"], .ilg-card-renderer, .ilg-content-overlay).ilg-avatar-near > .mesAvatarWrapper > .avatar {
     will-change: transform;
 }
 
@@ -6628,12 +6622,6 @@ html.ilg.ilg-tt-mobile body #chat.ilg-edit-start {
     min-height: 0;
     overflow: clip;
     overflow-anchor: none;
-}
-/* Keep the two animated controls on their layers until the editor closes.
-   Only the host's current editor and its buttons participate. */
-html.ilg.ilg-tt-android body #chat > .mes > .mes_block > .mes_text > #curEditTextarea.edit_textarea,
-html.ilg.ilg-tt-android body #chat > .mes > .mes_block:has(> .mes_text > #curEditTextarea.edit_textarea) > .ch_name > .mes_edit_buttons {
-    will-change: opacity, transform;
 }
 /* A hidden composer needs no scroll gutter. Otherwise focus can move the
    row before a tap on Save or Cancel reaches the host on short screens. */
