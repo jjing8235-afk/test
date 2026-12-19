@@ -5,7 +5,8 @@ const now = () => globalThis.performance?.now?.() ?? Date.now();
 export function createTTPerformanceEngine({ isBusy = () => false } = {}) {
     let busyUntil = 0, hostLayout = false, unsubscribe = null;
     let idleQueued = 0, idleStarted = 0, idleSkipped = 0, inputBursts = 0, lastLayout = null;
-    const backgroundAllowed = () => !document.hidden && now() >= busyUntil && !isBusy();
+    const inputDelay = () => Math.max(0, busyUntil - now());
+    const backgroundAllowed = () => !document.hidden && !inputDelay() && !isBusy();
     const markInputActivity = (duration = 180) => {
         busyUntil = Math.max(busyUntil, now() + Math.max(60, Number(duration) || 180));
         inputBursts++;
@@ -49,9 +50,10 @@ export function createTTPerformanceEngine({ isBusy = () => false } = {}) {
     void connectLayout();
     return {
         markInputActivity,
+        inputDelay,
         canRunBackgroundWork: backgroundAllowed,
         requestBackground,
-        status: () => ({ hostLayout, inputBusy: Math.max(0, Math.round(busyUntil - now())), inputBursts, idleQueued, idleStarted, idleSkipped, layout: lastLayout }),
+        status: () => ({ hostLayout, inputBusy: Math.round(inputDelay()), inputBursts, idleQueued, idleStarted, idleSkipped, layout: lastLayout }),
         destroy() { try { unsubscribe?.(); } catch {} unsubscribe = null; busyUntil = 0; },
     };
 }

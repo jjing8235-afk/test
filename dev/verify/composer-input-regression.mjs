@@ -16,7 +16,7 @@ for (const ttMobile of [true,false]) {
     };
     const S = {enabled:true,composerLayout:'split'};
     vm.runInNewContext(source.slice(start,end),{
-        S,document,ttMobile,items:new Map([[bar,{}]]),scheduleAdapt(){},
+        S,document,ttMobile,ttAndroid:ttMobile,items:new Map([[bar,{}]]),scheduleAdapt(){},
         ttPerformance:{markInputActivity(duration) { activity.push(duration); }},
         root:{classList:{contains:()=>shown,toggle:(_,v)=>{shown=v;}}},
         requestAnimationFrame:fn=>frames.push(fn),paint:()=>paints.push(shown),
@@ -34,6 +34,16 @@ for (const ttMobile of [true,false]) {
     if(ttMobile)assert.deepEqual(paints,[true]);
     target.value=' \n';fire('input');flush();assert(!shown);
     if(ttMobile){
+        const beforeSelection = activity.length;
+        document.activeElement = target;
+        target.selectionStart = target.selectionEnd = 0;
+        fire('selectionchange');
+        assert.equal(activity.length, beforeSelection);
+        target.selectionEnd = 1;
+        fire('selectionchange');
+        fire('contextmenu');
+        assert.equal(activity.length, beforeSelection + 2);
+        assert.equal(frames.length, 0, 'Native selection keeps the composer material unchanged');
         assert.deepEqual(paints,[true,false]);
         fire('compositionupdate','x');fire('focusout');flush();assert(!shown);
         target.value='新草稿';fire('input');S.enabled=false;flush();
@@ -51,7 +61,7 @@ console.log('Composer composition, replacement, deletion and disable passed');
     const bar = { isConnected: true, style: { backdropFilter: 'var(--ilg-active-input-filter)' },
         classList: { toggle(key, on) { assert.equal(key, 'ilg-control-readable'); readable = on; } } };
     const ctx = {
-        S: {enabled:true, composerLayout:'split'}, ttMobile: true, items: new Map([[bar,item]]),
+        S: {enabled:true, composerLayout:'split'}, ttMobile: true, ttAndroid: true, items: new Map([[bar,item]]),
         ttPerformance:{markInputActivity() {}},
         root: {classList: {contains: () => false, toggle() {}}},
         document: { getElementById: id => id === target.id ? target : bar, addEventListener(type, fn) {listeners[type]=fn;} },

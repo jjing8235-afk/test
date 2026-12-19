@@ -31,12 +31,14 @@ function surface(name) {
 }
 const bar = surface('bar'), pill = surface('pill'), settings = { enabled: true, islands: false };
 let luminance = 0.9;
+let inputBusyUntil = 0;
 const adapt = source.slice(source.indexOf('function backdropPassesThreshold('), source.indexOf("chatEl.addEventListener('scroll', scheduleAdapt"));
 const adaptEnv = {
     S: settings, islands: [], PILL_SEL: '#pill', lightBg: false, ttAndroid: false,
     isTopSurface:()=>false,readWallpaperBackdrop:()=>null,applyTopTone(){},topIconTones:()=>[],
     document: { getElementById: id => id==='ilg-floor'?null:bar, querySelector: () => pill, body: { dataset: {} } },
     createBackdropSampler: () => () => { samples++; return luminance; }, performance: { now: () => now },
+    ttPerformance: { inputDelay: () => Math.max(0, inputBusyUntil - now) },
     requestAnimationFrame: fn => later(fn, 16), setTimeout: later,
 };
 const schedule = vm.runInNewContext(adapt + ';scheduleAdapt', adaptEnv);
@@ -73,6 +75,13 @@ assert.equal(samples, beforeTTScroll, 'Android TT must keep hit testing out of a
 advance(2900);
 assert(samples > beforeTTScroll, 'Android TT must sample the final backdrop after scrolling');
 passed.push('Android TT defers adaptive ink while scrolling and refreshes when settled');
+const beforeSelection = samples;
+inputBusyUntil = 3100;
+schedule(undefined, true);
+advance(3050);
+assert.equal(samples, beforeSelection, 'Backdrop sampling stays out of native text selection');
+advance(3140);
+assert(samples > beforeSelection, 'Backdrop sampling resumes when native interaction is quiet');
 
 // A match optimized by interval bounds must equal the original full mean,
 // including unknown samples, hysteresis thresholds, and exact ties.

@@ -41,7 +41,7 @@ window.__ilgLoaded = new URL('.', import.meta.url).pathname;
 let studioUI = null;
 let flickerCapture = null, flickerReport = null;
 const MODULE = 'iosLiquidGlass';
-const BUILD_VERSION = '2.0.10-test.43-topinfo.26';
+const BUILD_VERSION = '2.0.10-test.43-topinfo.27';
 const MAX_INNER_GLASS_BLUR = 16;
 const ENGINE_NAMES = Object.freeze({performance:'御风性能引擎',refraction:'棱光折射引擎'});
 const NS = 'http://www.w3.org/2000/svg';
@@ -854,6 +854,7 @@ function trackable(el) {
     return (!popup || isNativePopup(popup) && !popupOwnsStyle(popup)) && !(el.id === 'world_popup' && inDrawer(el));
 }
 const MES_SEL = '.mes:not(.smallSysMes)';
+const BULK_CARD_THRESHOLD = ttAndroid ? 8 : mobilePerformance ? 32 : 64;
 
 const root = document.documentElement;
 const composerTools = createComposerTools({root, attachLens: el => track(el, 'bar'), detachLens: untrack, moveLens: () => lensWallpaper.follow()});
@@ -1004,8 +1005,8 @@ const items = new Map();
 const visibleItems = new Set();
 const cache = new Map();
 let uid = 0;
-function radiusOf(el, w, h) {
-    const r = getComputedStyle(el).borderTopLeftRadius || '0';
+function radiusOf(el, w, h, style = getComputedStyle(el)) {
+    const r = style.borderTopLeftRadius || '0';
     let v = parseFloat(r) || 0;
     if (r.includes('%')) v = v / 100 * Math.min(w, h);
     return Math.min(v, w / 2, h / 2);
@@ -1144,6 +1145,17 @@ for (const type of ['compositionstart', 'compositionupdate', 'compositionend']) 
     queueInputMaterial(e.target);
 }, true);
 document.addEventListener('focusin', e => { if (e.target.id === 'send_textarea') queueInputMaterial(e.target); });
+if (ttAndroid) {
+    const beginComposerInteraction = event => {
+        if (S.enabled && event.target.id === 'send_textarea') ttPerformance.markInputActivity();
+    };
+    document.addEventListener('pointerdown', beginComposerInteraction, { capture: true, passive: true });
+    document.addEventListener('contextmenu', beginComposerInteraction, { capture: true, passive: true });
+    document.addEventListener('selectionchange', () => {
+        const input = document.activeElement;
+        if (S.enabled && input?.id === 'send_textarea' && input.selectionStart !== input.selectionEnd) ttPerformance.markInputActivity();
+    });
+}
 document.addEventListener('focusout', e => {
     if (ttMobile && e.target.id === 'send_textarea' && inputCompositionText) {
         inputCompositionText = '';
@@ -1358,8 +1370,8 @@ function messageSurface(el, it, geo) {
 }
 
 // 先量后写：一批表面一起量完尺寸和圆角再统一写样式。边量边写时，每量一个都要让浏览器把整页样式重算一遍（长聊天滚动卡顿的主因）。
-function messageGeometry(el, w, h) {
-    const geo = { w, h, r: w && h ? radiusOf(el, w, h) : 0 };
+function messageGeometry(el, w, h, style) {
+    const geo = { w, h, r: w && h ? radiusOf(el, w, h, style) : 0 };
     if (S.bubbleStyle !== 'double' || w <= 0 || h <= 0) return geo;
     // The viewport class still reflects the previous size. messageSurface chooses
     // the bounded or compact plane using the new dimensions in this same paint.
@@ -1377,6 +1389,7 @@ function paintMany(list, reason, measured = null) {
         const it = items.get(el);
         if (!it) continue;
         if (!el.isConnected || !trackable(el)) { untrack(el); continue; }
+        if (it.mountPending) continue;
         if (it.kind === 'panel' || it.kind === 'clearPanel') syncAdaptedPanel(el, it);
         jobs.push(el);
     }
@@ -1662,26 +1675,40 @@ let mesLateTimer = 0;
 const flushMesLate = () => { mesLateTimer = 0; const list = [...mesLate]; mesLate.clear(); if (list.length) paintMany(list, 'stream'); };
 const ro = new ResizeObserver(entries => {
     const now = [], measured = new Map();
+    let mounts, viewport;
     const streaming = document.body.dataset.generating === 'true';
     const deferred = streaming ? new Set() : null;
     // Read before messageRendering changes containment. ResizeObserver already
     // supplies border dimensions, so reading offsetWidth again would force layout.
     for (const e of entries) {
-        if (streaming && items.get(e.target)?.kind === 'mes'
+        const item = items.get(e.target);
+        if (streaming && item?.kind === 'mes' && !item.mountPending
             && (!ttMobile || e.target.matches('.last_mes, :last-child') || e.target.querySelector(':scope > .ilg-tt-stream'))) {
             deferred.add(e.target);
             continue;
         }
         const box = e.borderBoxSize?.length === 1 ? e.borderBoxSize[0] : null;
-        if (box && getComputedStyle(e.target).writingMode === 'horizontal-tb') {
+        const style = (box || item?.mountPending) && getComputedStyle(e.target);
+        if (item?.mountPending) {
+            viewport ??= chatEl.getBoundingClientRect();
+            mounts ??= new Map();
+            mounts.set(e.target, { visible: nearMessageViewport(e.target.getBoundingClientRect(), viewport), static: style.position === 'static' });
+        }
+        if (box && style.writingMode === 'horizontal-tb') {
             const w = Math.round(box.inlineSize), h = Math.round(box.blockSize);
-            measured.set(e.target, messageGeometry(e.target, w, h));
+            measured.set(e.target, messageGeometry(e.target, w, h, style));
         } else measured.set(e.target, measure(e.target));
     }
     for (const e of entries) {
         messageRendering.resize(e.target, e.contentRect.height, e.contentRect.width);
         if (deferred?.has(e.target)) { mesLate.add(e.target); continue; }
         const item = items.get(e.target);
+        const mount = mounts?.get(e.target);
+        if (mount && item) {
+            item.mountPending = false;
+            setMessageVisibility(e.target, item, mount.visible);
+            if (mount.static) positionSurface(e.target, item);
+        }
         if (item?.firstResize) {
             item.firstResize = false;
             const box = measured.get(e.target), prior = item.lastBox;
@@ -1729,10 +1756,7 @@ const io = new IntersectionObserver(entries => {
             if (text && cardDirty.delete(text)) enteringCards.push(text);
         }
         if (!it || it.visible === e.isIntersecting) continue;
-        it.visible = e.isIntersecting;
-        if (stableEdit) e.target.classList.toggle('ilg-avatar-near', it.visible);
-        if (it.visible) visibleItems.add(e.target);
-        else visibleItems.delete(e.target);
+        setMessageVisibility(e.target, it, e.isIntersecting);
         changed.push(e.target);
     }
     if (enteringCards.length) classifyQueuedCards(enteringCards, 'intersection', changed);
@@ -1749,6 +1773,12 @@ function nearMessageViewport(rect, viewport) {
     return rect.width > 0 && rect.height > 0 && viewport.width > 0 && viewport.height > 0
         && rect.bottom > viewport.top - 200 && rect.top < viewport.bottom + 200
         && rect.right > viewport.left && rect.left < viewport.right;
+}
+function setMessageVisibility(el, it, visible) {
+    it.visible = visible;
+    if (stableEdit) el.classList.toggle('ilg-avatar-near', visible);
+    if (visible) visibleItems.add(el);
+    else visibleItems.delete(el);
 }
 function registerSurface(el, kind, visible) {
     const it = { id: `ilg-f${++uid}`, kind, visible };
@@ -1778,7 +1808,7 @@ function observeSurface(el, it) {
     ro.observe(el);
     if (it.kind === 'mes') {
         it.firstResize = ttAndroid;
-        if (stableEdit) el.classList.toggle('ilg-avatar-near', it.visible);
+        if (stableEdit && !it.mountPending) el.classList.toggle('ilg-avatar-near', it.visible);
         messageRendering.track(el); io.observe(el);
         flickerCapture?.messagePaints('mount', 1);
     }
@@ -1811,6 +1841,15 @@ function trackMessages(elements) {
         return;
     }
     const states = list.map(el => registerSurface(el, 'mes', false));
+    if (ttAndroid && list.length >= BULK_CARD_THRESHOLD) {
+        // Let prose and host markers settle before layout. ResizeObserver gives
+        // us the first border boxes and still completes the glass before paint.
+        list.forEach((el, i) => {
+            states[i].mountPending = true;
+            observeSurface(el, states[i]);
+        });
+        return;
+    }
     const staticRows = list.map(el => getComputedStyle(el).position === 'static');
     list.forEach((el, i) => { if (staticRows[i]) positionSurface(el, states[i]); });
     const viewport = document.getElementById('chat').getBoundingClientRect();
@@ -4659,6 +4698,10 @@ function inputActionTones(bar, lumAt) {
 const ADAPT_INTERVAL = 100;
 let adaptRaf = 0, adaptTimer = 0, adaptLast = -Infinity, adaptInputOnly = false;
 let adaptScrollUntil = 0;
+function ttChatIdleDelay() {
+    if (!ttAndroid) return 0;
+    return Math.max(adaptScrollUntil - performance.now(), ttPerformance.inputDelay());
+}
 // 滚动时 100ms 采一次；流式输出合并补采。按钮只量可见项，所有采样完成后再批量写入。
 function scheduleAdapt(interval, inputOnly = false) {
     if (!S.enabled) return;
@@ -4681,7 +4724,7 @@ function scheduleAdapt(interval, inputOnly = false) {
         adaptRaf = requestAnimationFrame(() => {
             adaptRaf = 0;
             if (!S.enabled) return;
-            const quiet = adaptScrollUntil - performance.now();
+            const quiet = ttChatIdleDelay();
             if (quiet > 0) {
                 adaptTimer = setTimeout(queue, quiet);
                 return;
@@ -4708,7 +4751,7 @@ function scheduleAdapt(interval, inputOnly = false) {
             }
         });
     };
-    const delay = Math.max(0, Math.max(adaptLast + gap, adaptScrollUntil) - performance.now());
+    const delay = Math.max(adaptLast + gap - performance.now(), ttChatIdleDelay());
     if (delay) adaptTimer = setTimeout(queue, delay);
     else queue();
 }
@@ -5522,7 +5565,6 @@ function queueCardsNative(all) {
 }
 
 const CARD_BATCH = ttAndroid ? 3 : mobilePerformance ? 6 : 12;
-const BULK_CARD_THRESHOLD = ttAndroid ? 8 : mobilePerformance ? 32 : 64;
 let cardFrame = 0, bulkCards = false;
 
 function hasBulkCardWork() { return bulkCards || cardDirty.size >= BULK_CARD_THRESHOLD; }
@@ -5543,6 +5585,7 @@ function flushCardWork() {
     if (!S.enabled) { cardDirty.clear(); bulkCards = false; return; }
     bulkCards = useNvwaMountExperiment() && hasBulkCardWork();
     const near = [], away = [];
+    const idleDelay = bulkCards ? ttChatIdleDelay() : 0;
     // In TT the intersection observer also promotes each newly visible row.
     // Pick those rows from the small visible set instead of walking the
     // entire remaining history again on each frame.
@@ -5555,6 +5598,7 @@ function flushCardWork() {
         }
     }
     for (const text of cardDirty) {
+        if (idleDelay) break;
         if (ttMobile && bulkCards && near.length + away.length >= CARD_BATCH) break;
         if (!chatEl.contains(text)) { cardDirty.delete(text); continue; }
         if (ttMobile && bulkCards) {
@@ -5566,7 +5610,7 @@ function flushCardWork() {
     for (const text of batch) cardDirty.delete(text);
     if (batch.length) classifyQueuedCards(batch);
     if (!cardDirty.size) { bulkCards = false; return; }
-    if (document.hidden) cardTimer = setTimeout(flushCardWork, 32);
+    if ((idleDelay && !near.length) || document.hidden) cardTimer = setTimeout(flushCardWork, Math.max(idleDelay, 32));
     else cardFrame = requestAnimationFrame(flushCardWork);
 }
 
