@@ -41,7 +41,7 @@ window.__ilgLoaded = new URL('.', import.meta.url).pathname;
 let studioUI = null;
 let flickerCapture = null, flickerReport = null;
 const MODULE = 'iosLiquidGlass';
-const BUILD_VERSION = '2.0.10-test.43-topinfo.25';
+const BUILD_VERSION = '2.0.10-test.43-topinfo.28';
 const MAX_INNER_GLASS_BLUR = 16;
 const ENGINE_NAMES = Object.freeze({performance:'御风性能引擎',refraction:'棱光折射引擎'});
 const NS = 'http://www.w3.org/2000/svg';
@@ -886,6 +886,8 @@ svg.innerHTML = '<defs></defs>';
 // Keep mutable filter definitions outside body: TT's body:has() selectors
 // otherwise invalidate the entire chat when an input filter changes size.
 const ttAndroid = androidHost && window.__TAURITAVERN_HOST__?.platform === 'android';
+// Reading innerWidth after touching a row's classes can flush its layout.
+let ttWideMessageViewport = ttAndroid && innerWidth >= 600;
 const separateInputCore = ttAndroid && supportsFilter('url(#ilg-lens) url(#ilg-core)');
 (ttAndroid ? document.documentElement : document.body).appendChild(svg);
 const defs = svg.firstChild;
@@ -1311,7 +1313,7 @@ function messageSurface(el, it, geo) {
     const viewportReady = it.iosClassic || (androidHost && (it.largeWebView || boundedEditor) && CSS.supports('overflow', 'clip'));
     // The wide Android split needs the preset marker on its very first paint,
     // not after the debounced color pass changes the message's stacking context.
-    if (androidHost && viewportReady && !it.widePresetPrepared && innerWidth >= 600) {
+    if (androidHost && viewportReady && !it.widePresetPrepared && (ttAndroid ? ttWideMessageViewport : innerWidth >= 600)) {
         it.widePresetPrepared = true;
         const text = el.querySelector('.mes_text');
         if (!el.classList.contains('ilg-card-renderer') && text?.querySelector(CARD_RENDERER_CANDIDATES)) applyCardMarkers([text]);
@@ -4709,7 +4711,8 @@ floorChip.addEventListener('click', () => {
     const c = document.getElementById('chat');
     if (c) c.scrollTo({ top: c.scrollHeight, behavior: 'smooth' });
 });
-let floorRaf = 0;
+let floorRaf = 0, floorScrollTimer = 0, lastFloorRead = -Infinity;
+const TT_FLOOR_SCROLL_INTERVAL = 90;
 function infoBarBottom() {
     const bar = document.getElementById('extensionTopBar');
     if (bar?.parentElement?.id !== 'sheld') return 0;
@@ -4775,6 +4778,7 @@ function paintFloor() {
     if (!S.enabled) { untrack(floorChip); floorChip.hidden = true; root.classList.remove('ilg-dock-floor'); return; }
     track(floorChip, 'bar');
     const id = visibleFloor();
+    if (ttAndroid) lastFloorRead = performance.now();
     root.classList.toggle('ilg-dock-floor', dockOn() && id !== null);
     if (floorChip.hidden !== (id === null)) floorChip.hidden = id === null;
     if (id === null) return;
@@ -4785,9 +4789,21 @@ function paintFloor() {
         if (!ttMobile || !floorChip.classList.contains('is-on')) flashFloor();
     }
 }
-function scheduleFloor() { if (!floorRaf) floorRaf = requestAnimationFrame(paintFloor); }
+function scheduleFloor() {
+    if (floorScrollTimer) { clearTimeout(floorScrollTimer); floorScrollTimer = 0; }
+    if (!floorRaf) floorRaf = requestAnimationFrame(paintFloor);
+}
 // 滚动时才亮出来（1.6 秒后自己淡下去）：常驻会正好压在消息头上那行名字和日期上
-chatEl.addEventListener('scroll', () => { scheduleFloor(); flashFloor(); }, { passive: true });
+chatEl.addEventListener('scroll', () => {
+    if (ttAndroid && S.enabled) {
+        // Update the floor label during motion without forcing layout every frame.
+        // A trailing update still runs after the final scroll event.
+        const delay = TT_FLOOR_SCROLL_INTERVAL - (performance.now() - lastFloorRead);
+        if (delay <= 0) scheduleFloor();
+        else if (!floorRaf && !floorScrollTimer) floorScrollTimer = setTimeout(scheduleFloor, delay);
+    } else scheduleFloor();
+    flashFloor();
+}, { passive: true });
 // 只看楼层增删和编号变化。以前连正文里的每个字也一起盯着，流式输出时每帧都要重新量一遍全部楼层（电脑上一次可达 2 秒）。
 // 正文变长不会改变“最上面是第几楼”；真要变，滚动事件会补上。
 const markFloors = () => { floorDirty = true; scheduleFloor(); };
@@ -5706,7 +5722,11 @@ ctx.eventSource.on(ctx.eventTypes.CHAT_CHANGED, () => {
     });
 });
 // 只有宽度变了才整页重画：手机键盘弹出/收起只改高度，靠 ResizeObserver 重画真正变了尺寸的玻璃就够了
-onViewportChange(v => { if (v.widthChanged) repaintAll(); });
+onViewportChange(v => {
+    if (!v.widthChanged) return;
+    ttWideMessageViewport = ttAndroid && v.width >= 600;
+    repaintAll();
+});
 ['bg1', 'bg_custom'].forEach(id => {
     const el = document.getElementById(id);
     if (!el) return;

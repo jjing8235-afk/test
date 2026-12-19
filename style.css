@@ -6618,7 +6618,7 @@ html.ilg body #extensionSideBar #extensionSideBarContainer :is(.chatStats, .chat
 html.ilg.ilg-tt-mobile.ilg-float body #form_sheld {
     transition: visibility 0s .25s;
 }
-html.ilg.ilg-tt-mobile.ilg-float body:has(#chat #curEditTextarea.edit_textarea) #form_sheld {
+html.ilg.ilg-tt-mobile.ilg-float body #chat:has(#curEditTextarea.edit_textarea) ~ #form_sheld {
     visibility: hidden;
     transition-delay: 0s;
 }
