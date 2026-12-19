@@ -21,6 +21,7 @@ import { createBallGlass } from './ball-glass.js';
 import { installMessageIcons } from './mes-icons.js';
 import { createSettingsPanel, downloadDiagnostic } from './settings-panel.js';
 import { getHostPerformanceCapabilities, syncHostPerformance, disableHostPerformance } from './host-performance.js';
+import { createTTPerformanceEngine } from './tt-performance.js';
 export { disableHostPerformance };
 import { createLiquidGlassWeb, webCompatibleFilter } from './liquid-glass-web.js';
 import { createCardTextClarity } from './card-clarity.js';
@@ -40,11 +41,12 @@ window.__ilgLoaded = new URL('.', import.meta.url).pathname;
 let studioUI = null;
 let flickerCapture = null, flickerReport = null;
 const MODULE = 'iosLiquidGlass';
-const BUILD_VERSION = '2.0.10-test.43-topinfo.24';
+const BUILD_VERSION = '2.0.10-test.43-topinfo.25';
 const MAX_INNER_GLASS_BLUR = 16;
 const ENGINE_NAMES = Object.freeze({performance:'御风性能引擎',refraction:'棱光折射引擎'});
 const NS = 'http://www.w3.org/2000/svg';
 const ctx = SillyTavern.getContext();
+const ttPerformance = createTTPerformanceEngine({ isBusy: () => document.body?.dataset?.generating === 'true' });
 
 // 新版引擎的一键预设，数值和实验台一致（p 开头的参数只给新版用，旧版的参数不受影响）
 // 自然弧度：保留原始放大截面，不叠加物理高光；方向性细反光由独立表面层处理（用户给的 iOS 锁屏参考图就是这样）。
@@ -991,7 +993,7 @@ function layoutMessageCrop(plane, surface, rect, bleed, rim, geometry, clip) {
     return `url(#${id})`;
 }
 const messageWallpaper = createIOSWallpaperRefraction({background: visibleWallpaper, layoutPlane:layoutMessageCrop,
-    hostClass: 'ilg-message-wallpaper-host', planeClass: 'ilg-message-wallpaper-plane', rimClass: 'ilg-message-wallpaper-rim', bleed: 24, inheritSourceFilter: true, disposeRim: disposeMessageRim,
+    hostClass: 'ilg-message-wallpaper-host', planeClass: 'ilg-message-wallpaper-plane', rimClass: 'ilg-message-wallpaper-rim', bleed: 24, inheritSourceFilter: true, disposeRim: disposeMessageRim, compositorScroll: ttAndroid,
     onReady: () => requestAnimationFrame(() => paintMany([...visibleItems].filter(el => el.classList.contains('ilg-message-bounded-glass')), 'message-wallpaper')),
 });
 const items = new Map();
@@ -1125,6 +1127,7 @@ function syncInputMaterial(repaint = true) {
 // 发送清空、恢复草稿与粘贴都走同一个 input 入口；只在空 / 有文字切换时重建材质。
 document.addEventListener('input', e => {
     if (e.target.id !== 'send_textarea') return;
+    ttPerformance.markInputActivity();
     if (!e.isComposing) inputCompositionText = '';
     queueInputMaterial(e.target);
     // TT resamples on draft transitions and actual size changes. Moving the
@@ -1133,6 +1136,7 @@ document.addEventListener('input', e => {
 }, true);
 for (const type of ['compositionstart', 'compositionupdate', 'compositionend']) document.addEventListener(type, e => {
     if (e.target.id !== 'send_textarea') return;
+    ttPerformance.markInputActivity(220);
     inputCompositionText = type === 'compositionupdate' ? e.data || '' : '';
     queueInputMaterial(e.target);
 }, true);
@@ -1221,6 +1225,7 @@ function preparingSelection(input) {
     return input.matches(':active') || input.selectionStart !== input.selectionEnd;
 }
 function prepareShorterDraft(it, el, w, h, r, options, baseBezel) {
+    const backgroundAllowed = () => typeof ttPerformance === 'undefined' || ttPerformance.canRunBackgroundWork();
     if (it.warmFrame) window.cancelIdleCallback(it.warmFrame);
     it.warmFrame = 0;
     if (h < 70 || !window.requestIdleCallback || !window.cancelIdleCallback) return;
@@ -1230,7 +1235,10 @@ function prepareShorterDraft(it, el, w, h, r, options, baseBezel) {
         it.warmFrame = 0;
         if (!S.enabled || it.physical !== lens || !it.draft || !el.isConnected
             || it.renderPath !== 'physical' || ++attempts > 12) return;
-        if (deadline.timeRemaining() < 6) {
+        // A new input event owns the main thread. Abandon this optional warm pass
+        // and let the next resize schedule a fresh one once the editor is quiet.
+        if (!backgroundAllowed()) return;
+        if (deadline.timeRemaining() < 10) {
             it.warmFrame = window.requestIdleCallback(warm);
             return;
         }
@@ -3813,7 +3821,7 @@ function viewportDiagnostic() {
         rendering:{iosCompatible:iosMaterialActive(),engineRequested:S.engine,largeWebViewMessages:large,largeAndroidMessages:large,boundedMessageBackdrops:bounded,messageWallpaper:messageWallpaper.status(),paths,surfaces},
         typography:{mode:!S.enabled||!S.font?'host':androidHost?'system':'unified',status:document.fonts?.status||'unavailable',...fontActivity},
         appearance:{requested:S.tone,actual:appearanceMode(),lightThumbnail:!!wallThumb('light'),darkThumbnail:!!wallThumb('dark'),customThumbnail:!!customWallThumb(),chatBackgroundLocked:chatBgLocked(),lastAction:lastAppearanceAction},
-        wallpapers:bundledWallpapers.status(),wallpaperRefraction:iosWallpaper.status(),workers:{reflections:reflections.status(),ball:((({mode,reason,suspended,pending,failures})=>({mode,reason,suspended,pending,failures}))(ballGlass.status()))},lighting:lighting.status(),captureNote:'Frame intervals describe page callbacks, not display flicker detection'};
+        wallpapers:bundledWallpapers.status(),wallpaperRefraction:iosWallpaper.status(),ttPerformance:ttPerformance.status(),workers:{reflections:reflections.status(),ball:((({mode,reason,suspended,pending,failures})=>({mode,reason,suspended,pending,failures}))(ballGlass.status()))},lighting:lighting.status(),captureNote:'Frame intervals describe page callbacks, not display flicker detection'};
 }
 // The comparison is temporary. It never writes the saved preference.
 let inputComparison = null;

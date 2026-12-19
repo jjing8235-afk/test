@@ -4084,6 +4084,9 @@ html.ilg body.bubblechat #chat :is(.ilg-message-wallpaper-plane, .ilg-message-wa
     position: absolute;
     pointer-events: none;
 }
+html.ilg.ilg-tt-android body.bubblechat #chat :is(.ilg-message-wallpaper-plane, .ilg-message-wallpaper-rim) {
+    will-change: transform;
+}
 /* A compact TT editor fits in a single plane. Keep its crop independent
    of the changing keyboard viewport, with the same optical settings. */
 html.ilg.ilg-tt-android body.bubblechat #chat .mes.ilg-message-viewport.ilg-bounded-editor > .ilg-message-clip > .ilg-message-glass {
@@ -6396,6 +6399,8 @@ html.ilg.ilg-composer-split body #form_sheld #nonQRFormItems > .ilg-composer-gla
 }
 html.ilg.ilg-composer-split body #form_sheld #nonQRFormItems > #ilg-composer-input-glass { grid-column:2 / 4;inset:0;border-radius:28px; }
 html.ilg.ilg-composer-split body #form_sheld #nonQRFormItems > .ilg-stable-composer { transform:translateZ(0); }
+/* TT 安卓保持输入玻璃的合成层，避免原生 textarea 编辑使相邻折射层反复入队。只改变层归属，不改变像素参数。 */
+html.ilg.ilg-tt-android.ilg-composer-split body #form_sheld #nonQRFormItems > .ilg-stable-composer { contain:paint; isolation:isolate; will-change:backdrop-filter; }
 html.ilg.ilg-composer-split body #form_sheld #nonQRFormItems > #ilg-composer-plus-glass {
     grid-column:1;left:0;bottom:3px;width:48px;height:48px;border-radius:50%;
     background:radial-gradient(ellipse at 28% 7%,rgba(255,255,255,.10),transparent 48%),rgba(255,255,255,.012);

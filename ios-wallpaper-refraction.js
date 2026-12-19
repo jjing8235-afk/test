@@ -16,7 +16,7 @@ export function wallpaperPlacement({width,height,imageWidth,imageHeight,size='co
     return [w,h,x,y].every(Number.isFinite)?{width:w,height:h,x,y}:null;
 }
 export function createIOSWallpaperRefraction({background,onReady=()=>{},win=window,doc=document,
-    hostClass='ilg-ios-wallpaper-host',planeClass='ilg-ios-wallpaper-plane',rimClass='',bleed=0,inheritSourceFilter=false,layoutPlane=null,disposeRim=null,followingMotion=null}={}) {
+    hostClass='ilg-ios-wallpaper-host',planeClass='ilg-ios-wallpaper-plane',rimClass='',bleed=0,inheritSourceFilter=false,layoutPlane=null,disposeRim=null,followingMotion=null,compositorScroll=false}={}) {
     const entries=new Map();let enabled=false,source=null,raf=0,listening=false,reason='disabled';
     const events=[[win,'resize'],[win.visualViewport,'resize'],[win.visualViewport,'scroll'],[doc,'scroll']];
     const listen=on=>{if(on===listening)return;listening=on;for(const [target,type]of events)target?.[on?'addEventListener':'removeEventListener'](type,schedule,{capture:true,passive:true});};
@@ -56,7 +56,12 @@ export function createIOSWallpaperRefraction({background,onReady=()=>{},win=wind
         if (!(host?.width > 0 && host.height > 0)) { release(el); return false; }
         if (!wallpaper) { reason = 'unsupported-background-layout'; release(el); return false; }
         const rimFilter = layoutPlane?.(item.plane, el, host, bleed, item.rim, item.rimGeometry, clip) || '';
-        const position = `${wallpaper.x - host.left + bleed}px ${wallpaper.y - host.top + bleed}px`;
+        // A scrolling message can keep its wallpaper texture in a compositor layer.
+        // The old background-position path remains the default fallback.
+        const position = compositorScroll
+            ? `${wallpaper.x + bleed}px ${wallpaper.y + bleed}px`
+            : `${wallpaper.x - host.left + bleed}px ${wallpaper.y - host.top + bleed}px`;
+        const transform = compositorScroll ? `translate3d(${-host.left}px,${-host.top}px,0)` : '';
         const key = [wallpaper.image, wallpaper.size, wallpaper.repeat, wallpaper.filter, item.filter, rimFilter].join('|');
         if (item.key !== key) {
             item.key = key;
@@ -68,6 +73,11 @@ export function createIOSWallpaperRefraction({background,onReady=()=>{},win=wind
             };
             draw(item.plane, item.filter);
             if (item.rim) draw(item.rim, rimFilter);
+        }
+        if (compositorScroll && item.transform !== transform) {
+            item.transform = transform;
+            item.plane.style.transform = transform;
+            if (item.rim) item.rim.style.transform = transform;
         }
         if (item.position !== position) {
             item.position = position;
