@@ -41,7 +41,7 @@ window.__ilgLoaded = new URL('.', import.meta.url).pathname;
 let studioUI = null;
 let flickerCapture = null, flickerReport = null;
 const MODULE = 'iosLiquidGlass';
-const BUILD_VERSION = '2.0.10-test.43-topinfo.27';
+const BUILD_VERSION = '2.0.10-test.43-topinfo.25';
 const MAX_INNER_GLASS_BLUR = 16;
 const ENGINE_NAMES = Object.freeze({performance:'御风性能引擎',refraction:'棱光折射引擎'});
 const NS = 'http://www.w3.org/2000/svg';
@@ -773,7 +773,6 @@ const supportsFilter = value => { try { return CSS.supports('backdrop-filter', v
 const canFull = !isIOS && !!window.chrome && !/Firefox\//.test(ua) && supportsFilter('blur(1px)');
 const androidHost = !isIOS && /Android/i.test(ua);
 const mobilePerformance = androidHost || isIOS;
-const ttAndroid = androidHost && window.__TAURITAVERN_HOST__?.platform === 'android';
 const ttMobile = !!window.__TAURITAVERN_HOST__ && mobilePerformance;
 const fontActivity = { loadingCycles: 0, loadedFaces: 0, failedFaces: 0 };
 for (const type of ['loading', 'loadingdone', 'loadingerror']) document.fonts?.addEventListener(type, event => {
@@ -854,16 +853,12 @@ function trackable(el) {
     return (!popup || isNativePopup(popup) && !popupOwnsStyle(popup)) && !(el.id === 'world_popup' && inDrawer(el));
 }
 const MES_SEL = '.mes:not(.smallSysMes)';
-const BULK_CARD_THRESHOLD = ttAndroid ? 8 : mobilePerformance ? 32 : 64;
 
 const root = document.documentElement;
 const composerTools = createComposerTools({root, attachLens: el => track(el, 'bar'), detachLens: untrack, moveLens: () => lensWallpaper.follow()});
 const lightScope = createLightScope(root);
 const webGlass = createLiquidGlassWeb();
-const reflections = createGlassReflections({
-    stableInput: ttMobile && androidHost,
-    asyncMessages: ttAndroid,
-});
+const reflections = createGlassReflections({ stableInput: ttMobile && androidHost });
 const lighting = createGlassLighting({
     onPoint(point) {
         lightScope.update(point);
@@ -890,6 +885,7 @@ svg.style.cssText = isIOS
 svg.innerHTML = '<defs></defs>';
 // Keep mutable filter definitions outside body: TT's body:has() selectors
 // otherwise invalidate the entire chat when an input filter changes size.
+const ttAndroid = androidHost && window.__TAURITAVERN_HOST__?.platform === 'android';
 const separateInputCore = ttAndroid && supportsFilter('url(#ilg-lens) url(#ilg-core)');
 (ttAndroid ? document.documentElement : document.body).appendChild(svg);
 const defs = svg.firstChild;
@@ -1005,8 +1001,8 @@ const items = new Map();
 const visibleItems = new Set();
 const cache = new Map();
 let uid = 0;
-function radiusOf(el, w, h, style = getComputedStyle(el)) {
-    const r = style.borderTopLeftRadius || '0';
+function radiusOf(el, w, h) {
+    const r = getComputedStyle(el).borderTopLeftRadius || '0';
     let v = parseFloat(r) || 0;
     if (r.includes('%')) v = v / 100 * Math.min(w, h);
     return Math.min(v, w / 2, h / 2);
@@ -1145,17 +1141,6 @@ for (const type of ['compositionstart', 'compositionupdate', 'compositionend']) 
     queueInputMaterial(e.target);
 }, true);
 document.addEventListener('focusin', e => { if (e.target.id === 'send_textarea') queueInputMaterial(e.target); });
-if (ttAndroid) {
-    const beginComposerInteraction = event => {
-        if (S.enabled && event.target.id === 'send_textarea') ttPerformance.markInputActivity();
-    };
-    document.addEventListener('pointerdown', beginComposerInteraction, { capture: true, passive: true });
-    document.addEventListener('contextmenu', beginComposerInteraction, { capture: true, passive: true });
-    document.addEventListener('selectionchange', () => {
-        const input = document.activeElement;
-        if (S.enabled && input?.id === 'send_textarea' && input.selectionStart !== input.selectionEnd) ttPerformance.markInputActivity();
-    });
-}
 document.addEventListener('focusout', e => {
     if (ttMobile && e.target.id === 'send_textarea' && inputCompositionText) {
         inputCompositionText = '';
@@ -1370,8 +1355,8 @@ function messageSurface(el, it, geo) {
 }
 
 // 先量后写：一批表面一起量完尺寸和圆角再统一写样式。边量边写时，每量一个都要让浏览器把整页样式重算一遍（长聊天滚动卡顿的主因）。
-function messageGeometry(el, w, h, style) {
-    const geo = { w, h, r: w && h ? radiusOf(el, w, h, style) : 0 };
+function messageGeometry(el, w, h) {
+    const geo = { w, h, r: w && h ? radiusOf(el, w, h) : 0 };
     if (S.bubbleStyle !== 'double' || w <= 0 || h <= 0) return geo;
     // The viewport class still reflects the previous size. messageSurface chooses
     // the bounded or compact plane using the new dimensions in this same paint.
@@ -1389,7 +1374,6 @@ function paintMany(list, reason, measured = null) {
         const it = items.get(el);
         if (!it) continue;
         if (!el.isConnected || !trackable(el)) { untrack(el); continue; }
-        if (it.mountPending) continue;
         if (it.kind === 'panel' || it.kind === 'clearPanel') syncAdaptedPanel(el, it);
         jobs.push(el);
     }
@@ -1675,47 +1659,26 @@ let mesLateTimer = 0;
 const flushMesLate = () => { mesLateTimer = 0; const list = [...mesLate]; mesLate.clear(); if (list.length) paintMany(list, 'stream'); };
 const ro = new ResizeObserver(entries => {
     const now = [], measured = new Map();
-    let mounts, viewport;
     const streaming = document.body.dataset.generating === 'true';
     const deferred = streaming ? new Set() : null;
     // Read before messageRendering changes containment. ResizeObserver already
     // supplies border dimensions, so reading offsetWidth again would force layout.
     for (const e of entries) {
-        const item = items.get(e.target);
-        if (streaming && item?.kind === 'mes' && !item.mountPending
+        if (streaming && items.get(e.target)?.kind === 'mes'
             && (!ttMobile || e.target.matches('.last_mes, :last-child') || e.target.querySelector(':scope > .ilg-tt-stream'))) {
             deferred.add(e.target);
             continue;
         }
         const box = e.borderBoxSize?.length === 1 ? e.borderBoxSize[0] : null;
-        const style = (box || item?.mountPending) && getComputedStyle(e.target);
-        if (item?.mountPending) {
-            viewport ??= chatEl.getBoundingClientRect();
-            mounts ??= new Map();
-            mounts.set(e.target, { visible: nearMessageViewport(e.target.getBoundingClientRect(), viewport), static: style.position === 'static' });
-        }
-        if (box && style.writingMode === 'horizontal-tb') {
+        if (box && getComputedStyle(e.target).writingMode === 'horizontal-tb') {
             const w = Math.round(box.inlineSize), h = Math.round(box.blockSize);
-            measured.set(e.target, messageGeometry(e.target, w, h, style));
+            measured.set(e.target, messageGeometry(e.target, w, h));
         } else measured.set(e.target, measure(e.target));
     }
     for (const e of entries) {
         messageRendering.resize(e.target, e.contentRect.height, e.contentRect.width);
         if (deferred?.has(e.target)) { mesLate.add(e.target); continue; }
         const item = items.get(e.target);
-        const mount = mounts?.get(e.target);
-        if (mount && item) {
-            item.mountPending = false;
-            setMessageVisibility(e.target, item, mount.visible);
-            if (mount.static) positionSurface(e.target, item);
-        }
-        if (item?.firstResize) {
-            item.firstResize = false;
-            const box = measured.get(e.target), prior = item.lastBox;
-            if (prior && box.w === prior.w && box.h === prior.h
-                && box.r === prior.r && box.bubbleReading === prior.bubbleReading
-                && !e.target.classList.contains('ilg-bounded-editor')) continue;
-        }
         // ResizeObserver reports each mount, keyboard resize and containment
         // change. A fully painted, unchanged offscreen box needs no second pass.
         if (ttMobile && item?.lastBox && !item.visible) {
@@ -1756,7 +1719,10 @@ const io = new IntersectionObserver(entries => {
             if (text && cardDirty.delete(text)) enteringCards.push(text);
         }
         if (!it || it.visible === e.isIntersecting) continue;
-        setMessageVisibility(e.target, it, e.isIntersecting);
+        it.visible = e.isIntersecting;
+        if (stableEdit) e.target.classList.toggle('ilg-avatar-near', it.visible);
+        if (it.visible) visibleItems.add(e.target);
+        else visibleItems.delete(e.target);
         changed.push(e.target);
     }
     if (enteringCards.length) classifyQueuedCards(enteringCards, 'intersection', changed);
@@ -1773,12 +1739,6 @@ function nearMessageViewport(rect, viewport) {
     return rect.width > 0 && rect.height > 0 && viewport.width > 0 && viewport.height > 0
         && rect.bottom > viewport.top - 200 && rect.top < viewport.bottom + 200
         && rect.right > viewport.left && rect.left < viewport.right;
-}
-function setMessageVisibility(el, it, visible) {
-    it.visible = visible;
-    if (stableEdit) el.classList.toggle('ilg-avatar-near', visible);
-    if (visible) visibleItems.add(el);
-    else visibleItems.delete(el);
 }
 function registerSurface(el, kind, visible) {
     const it = { id: `ilg-f${++uid}`, kind, visible };
@@ -1807,8 +1767,7 @@ function observeSurface(el, it) {
     }
     ro.observe(el);
     if (it.kind === 'mes') {
-        it.firstResize = ttAndroid;
-        if (stableEdit && !it.mountPending) el.classList.toggle('ilg-avatar-near', it.visible);
+        if (stableEdit) el.classList.toggle('ilg-avatar-near', it.visible);
         messageRendering.track(el); io.observe(el);
         flickerCapture?.messagePaints('mount', 1);
     }
@@ -1841,15 +1800,6 @@ function trackMessages(elements) {
         return;
     }
     const states = list.map(el => registerSurface(el, 'mes', false));
-    if (ttAndroid && list.length >= BULK_CARD_THRESHOLD) {
-        // Let prose and host markers settle before layout. ResizeObserver gives
-        // us the first border boxes and still completes the glass before paint.
-        list.forEach((el, i) => {
-            states[i].mountPending = true;
-            observeSurface(el, states[i]);
-        });
-        return;
-    }
     const staticRows = list.map(el => getComputedStyle(el).position === 'static');
     list.forEach((el, i) => { if (staticRows[i]) positionSurface(el, states[i]); });
     const viewport = document.getElementById('chat').getBoundingClientRect();
@@ -3908,7 +3858,6 @@ function captureBadge() {
     badge.querySelector('[data-action="close"]').addEventListener('click',()=>badge.remove());document.body.append(badge);return badge;
 }
 const interactionDiagnostics=createInteractionDiagnostics({snapshot:viewportDiagnostic,
-    extensionPath: window.__ilgLoaded, deferScrollSnapshots: ttAndroid,
     onInputPhase(phase) {
         inputComparison = phase;
         syncInputComparison();
@@ -4697,19 +4646,9 @@ function inputActionTones(bar, lumAt) {
 // 合并滚动与流式输出的采样；最后一次请求仍会补采，先读完所有表面再更新样式。
 const ADAPT_INTERVAL = 100;
 let adaptRaf = 0, adaptTimer = 0, adaptLast = -Infinity, adaptInputOnly = false;
-let adaptScrollUntil = 0;
-function ttChatIdleDelay() {
-    if (!ttAndroid) return 0;
-    return Math.max(adaptScrollUntil - performance.now(), ttPerformance.inputDelay());
-}
 // 滚动时 100ms 采一次；流式输出合并补采。按钮只量可见项，所有采样完成后再批量写入。
 function scheduleAdapt(interval, inputOnly = false) {
     if (!S.enabled) return;
-    // Hit testing and iframe style resolution can force a layout. Android TT
-    // keeps its last resolved ink during inertia, then samples the settled scene.
-    if (interval?.type === 'scroll' && ttAndroid) {
-        adaptScrollUntil = performance.now() + 120;
-    }
     if (adaptRaf || adaptTimer) {
         // Scroll, viewport and settings requests must still refresh every bar.
         if (!inputOnly) adaptInputOnly = false;
@@ -4724,11 +4663,6 @@ function scheduleAdapt(interval, inputOnly = false) {
         adaptRaf = requestAnimationFrame(() => {
             adaptRaf = 0;
             if (!S.enabled) return;
-            const quiet = ttChatIdleDelay();
-            if (quiet > 0) {
-                adaptTimer = setTimeout(queue, quiet);
-                return;
-            }
             adaptLast = performance.now();
             const bars = adaptInputOnly ? [] : S.islands && islands.length ? islands : [document.getElementById('top-bar')];
             const input = document.querySelector(PILL_SEL);
@@ -4751,7 +4685,7 @@ function scheduleAdapt(interval, inputOnly = false) {
             }
         });
     };
-    const delay = Math.max(adaptLast + gap - performance.now(), ttChatIdleDelay());
+    const delay = Math.max(0, gap - (performance.now() - adaptLast));
     if (delay) adaptTimer = setTimeout(queue, delay);
     else queue();
 }
@@ -4776,7 +4710,6 @@ floorChip.addEventListener('click', () => {
     if (c) c.scrollTo({ top: c.scrollHeight, behavior: 'smooth' });
 });
 let floorRaf = 0;
-let floorMountPending = false;
 function infoBarBottom() {
     const bar = document.getElementById('extensionTopBar');
     if (bar?.parentElement?.id !== 'sheld') return 0;
@@ -4835,13 +4768,6 @@ function visibleFloor() {
 }
 function paintFloor() {
     floorRaf = 0;
-    if (floorMountPending) {
-        // Let the browser lay out the newly inserted history before the number
-        // chip asks for rectangles. The first normal scroll still updates it.
-        floorMountPending = false;
-        scheduleFloor();
-        return;
-    }
     const bar = document.getElementById('top-bar');
     if (!bar) return;
     if (floorChip.parentElement !== bar) bar.appendChild(floorChip);
@@ -4864,13 +4790,7 @@ function scheduleFloor() { if (!floorRaf) floorRaf = requestAnimationFrame(paint
 chatEl.addEventListener('scroll', () => { scheduleFloor(); flashFloor(); }, { passive: true });
 // 只看楼层增删和编号变化。以前连正文里的每个字也一起盯着，流式输出时每帧都要重新量一遍全部楼层（电脑上一次可达 2 秒）。
 // 正文变长不会改变“最上面是第几楼”；真要变，滚动事件会补上。
-const markFloors = (records = []) => {
-    if (ttAndroid && records.reduce((count, record) => count + record.addedNodes.length, 0) >= BULK_CARD_THRESHOLD) {
-        floorMountPending = true;
-    }
-    floorDirty = true;
-    scheduleFloor();
-};
+const markFloors = () => { floorDirty = true; scheduleFloor(); };
 new MutationObserver(markFloors).observe(chatEl, { childList: true });
 new MutationObserver(markFloors).observe(chatEl, { subtree: true, attributes: true, attributeFilter: ['mesid'] });
 
@@ -5564,7 +5484,8 @@ function queueCardsNative(all) {
     }, 200);
 }
 
-const CARD_BATCH = ttAndroid ? 3 : mobilePerformance ? 6 : 12;
+const CARD_BATCH = mobilePerformance ? 6 : 12;
+const BULK_CARD_THRESHOLD = mobilePerformance ? 32 : 64;
 let cardFrame = 0, bulkCards = false;
 
 function hasBulkCardWork() { return bulkCards || cardDirty.size >= BULK_CARD_THRESHOLD; }
@@ -5585,7 +5506,6 @@ function flushCardWork() {
     if (!S.enabled) { cardDirty.clear(); bulkCards = false; return; }
     bulkCards = useNvwaMountExperiment() && hasBulkCardWork();
     const near = [], away = [];
-    const idleDelay = bulkCards ? ttChatIdleDelay() : 0;
     // In TT the intersection observer also promotes each newly visible row.
     // Pick those rows from the small visible set instead of walking the
     // entire remaining history again on each frame.
@@ -5598,7 +5518,6 @@ function flushCardWork() {
         }
     }
     for (const text of cardDirty) {
-        if (idleDelay) break;
         if (ttMobile && bulkCards && near.length + away.length >= CARD_BATCH) break;
         if (!chatEl.contains(text)) { cardDirty.delete(text); continue; }
         if (ttMobile && bulkCards) {
@@ -5610,7 +5529,7 @@ function flushCardWork() {
     for (const text of batch) cardDirty.delete(text);
     if (batch.length) classifyQueuedCards(batch);
     if (!cardDirty.size) { bulkCards = false; return; }
-    if ((idleDelay && !near.length) || document.hidden) cardTimer = setTimeout(flushCardWork, Math.max(idleDelay, 32));
+    if (document.hidden) cardTimer = setTimeout(flushCardWork, 32);
     else cardFrame = requestAnimationFrame(flushCardWork);
 }
 

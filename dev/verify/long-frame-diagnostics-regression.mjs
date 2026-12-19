@@ -14,40 +14,4 @@ const result=capture.stop(),stats=result.longAnimationFrames;
 assert.equal(result.scenario,'menus');assert.deepEqual(result.coverage.missing,[]);assert(stats.supported);assert.equal(stats.count,52);assert.equal(stats.maxMs,120);assert.equal(stats.slowest.length,8);assert(stats.slowest.every(e=>e.scripts.length<=4));assert(stats.sources.length<=24);assert(stats.droppedScriptSamples>0);assert(stats.sources.some(s=>s.owner==='nvwa'&&s.module==='ios-liquid-glass/index.js'));assert(stats.sources.some(s=>s.owner==='sillytavern'));assert(stats.slowest.some(e=>e.scripts.some(s=>s.owner==='third-party')));assert.equal(result.events.optionsClicks,1);assert.equal(result.events.extensionMenuClicks,1);assert(result.timeline.some(e=>e.type==='options-click'));assert(result.timeline.some(e=>e.type==='extensions-menu-click'));assert(result.windows.some(w=>w.longAnimationFrames.count>0));
 assert(!/PRIVATE|https:|local\.test|external\.test/.test(JSON.stringify(result)),'No full URLs, selectors, function text or query values may survive');assert.equal(disconnects,1);assert.equal(doc.count()+win.count()+frames.size+timers.size,0);capture.start();capture.destroy();assert.equal(disconnects,2);assert.equal(capture.report(),null);
 delete win.PerformanceObserver;capture.start();const fallback=capture.stop();assert.equal(fallback.longAnimationFrames.supported,false);assert.equal(fallback.longAnimationFrames.count,0);assert.equal(doc.count()+win.count()+frames.size+timers.size,0);
-
-let snapshots = 0;
-const ttCapture = createInteractionDiagnostics({
-    win, doc, extensionPath:'/scripts/extensions/third-party/test/', deferScrollSnapshots:true,
-    snapshot() { snapshots++; return {}; },
-});
-win.PerformanceObserver = class {
-    static supportedEntryTypes = ['long-animation-frame'];
-    constructor(callback) { this.callback = callback; observers.push(this); }
-    observe() {}
-    takeRecords() { return []; }
-    disconnect() {}
-};
-const started = time;
-assert(ttCapture.start());
-time = started + 980;
-doc.emit('scroll', {target:{id:'chat'}});
-function nextFrame(at) {
-    time = at;
-    const queued = [...frames.values()];
-    frames.clear();
-    queued.forEach(fn => fn(at));
-}
-nextFrame(started + 1000);
-assert.equal(snapshots, 1, 'Sampling geometry must not force layout during a TT scroll');
-nextFrame(started + 2000);
-assert.equal(snapshots, 2, 'Sampling geometry resumes after a TT scroll settles');
-observers.at(-1).callback({getEntries: () => [{ startTime: started + 400, duration: 60, scripts: [
-    script('https://local.test/scripts/extensions/third-party/test/index.js?PRIVATE=1'),
-    script('https://local.test/scripts/extensions/third-party/test2/index.js'),
-]}]});
-const ttReport = ttCapture.stop();
-assert.equal(ttReport.events.chatScrolls, 1, 'Scroll counts continue during deferred snapshots');
-assert(ttReport.longAnimationFrames.sources.some(s => s.owner === 'nvwa' && s.module === 'nvwa/index.js'));
-assert(ttReport.longAnimationFrames.sources.some(s => s.owner === 'third-party' && s.module === 'test2/index.js'));
-assert(!JSON.stringify(ttReport).includes('PRIVATE'));
 console.log(JSON.stringify({passed:true,manualOnly:true,sourceClassification:true,drainsPendingRecords:true,boundedSourcesAndScripts:true,privateValuesOmitted:true,menuMarkers:true,unsupportedFallback:true,cleanup:true}));

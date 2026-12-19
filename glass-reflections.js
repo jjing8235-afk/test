@@ -24,7 +24,7 @@ function roundedReflection(width,height,radius,dpr=window.devicePixelRatio||1) {
     const url=canvas.toDataURL('image/png');canvas.width=canvas.height=0;
     return rememberReflection(key,url,cw*ch);
 }
-export function createGlassReflections({ stableInput = false, asyncMessages = false } = {}) {
+export function createGlassReflections({ stableInput = false } = {}) {
     const inputMaps = new WeakMap();
     const known = new Set(), motion = matchMedia('(prefers-reduced-motion: reduce)');
     let enabled = false, active = null;
@@ -92,9 +92,8 @@ export function createGlassReflections({ stableInput = false, asyncMessages = fa
             wanted.set(el,key);known.add(el);
             const item=cache.get(key);
             if(item){cache.delete(key);cache.set(key,item);apply(el,key,item.url);return;}
-            const asyncSurface = el.matches('#options .options-content, #extensionsMenu, #qr--bar, dialog.popup.ilg-adapted')
-                || (asyncMessages && el.classList.contains('mes'));
-            if(asyncSurface&&width*height>=16000){
+            const overlay=el.matches('#options .options-content, #extensionsMenu, #qr--bar, dialog.popup.ilg-adapted');
+            if(overlay&&width*height>=16000){
                 let entry=jobs.get(key);
                 if(!entry){entry={job:{kind:'reflection',key,width,height,radius,dpr},clients:new Set()};jobs.set(key,entry);}
                 entry.clients.add(el);background.prepare();pump();return;

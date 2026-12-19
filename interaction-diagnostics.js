@@ -17,8 +17,7 @@ const cleanDetails = details => {
     if (/^(?:inventory|asset|upload)-http-\d{3}$|^(?:inventory-shape|asset-empty|verification-missing|request-timeout|request-failed|refresh-unavailable|chat-background-locked|native-api-unavailable|background-not-applied|native-selection-failed)$/.test(details?.code || '')) out.code = details.code;
     return out;
 };
-export function createInteractionDiagnostics({snapshot=()=>({}),onInputPhase=()=>{},hasFocusedDraft=()=>false,onFinish=()=>{},onProgress=()=>{},durationMs=15000,
-    extensionPath='', deferScrollSnapshots=false, win=window,doc=document}={}) {
+export function createInteractionDiagnostics({snapshot=()=>({}),onInputPhase=()=>{},hasFocusedDraft=()=>false,onFinish=()=>{},onProgress=()=>{},durationMs=15000,win=window,doc=document}={}) {
     const limit = Math.max(1000, Math.min(15000, Number(durationMs)||15000));
     let active=null, last=null, raf=0, timer=0, observers=[];
     const now = () => win.performance.now();
@@ -97,12 +96,7 @@ export function createInteractionDiagnostics({snapshot=()=>({}),onInputPhase=()=
         try {
             const origin=win.location?.origin,source=new URL(raw,origin);
             if (!origin || source.origin!==origin) return {owner:'external',module:''};
-            const pathname=source.pathname;
-            if (extensionPath.length > 1 && extensionPath.endsWith('/') && pathname.startsWith(extensionPath)) {
-                const module = pathname.slice(extensionPath.length);
-                if (/^[\w.-]{1,96}\.m?js$/.test(module)) return {owner:'nvwa',module:'nvwa/'+module};
-            }
-            const match=/^\/scripts\/extensions\/third-party\/([\w-]{1,64})\/(?:[\w.-]+\/)*([\w.-]{1,96}\.m?js)$/.exec(pathname);
+            const pathname=source.pathname,match=/^\/scripts\/extensions\/third-party\/([\w-]{1,64})\/(?:[\w.-]+\/)*([\w.-]{1,96}\.m?js)$/.exec(pathname);
             if(match)return {owner:match[1]==='ios-liquid-glass'?'nvwa':'third-party',module:match[1]+'/'+match[2]};
             if(pathname==='/script.js'||/^\/(?:scripts|lib)\/(?:[\w.-]+\/)*[\w.-]{1,96}\.m?js$/.test(pathname))return {owner:'sillytavern',module:pathname.slice(1).slice(-120)};
         } catch { /* Opaque or invalid script identifiers remain unattributed. */ }
@@ -194,13 +188,9 @@ export function createInteractionDiagnostics({snapshot=()=>({}),onInputPhase=()=
         }}
         if(data.comparison) compareInput(data,data.previous===null?0:t-data.previous);
         data.previous=t;
-        // Full snapshots read live geometry. Keep frame and event timing active
-        // while TT scrolls, taking geometry before and after the gesture.
-        if(!data.comparison && data.scenario !== 'typing' && elapsed(data)>=data.nextCheckpoint){
-            if (!deferScrollSnapshots || now() >= data.scrollUntil) checkpoint();
-            data.nextCheckpoint=(Math.floor(elapsed(data)/1000)+1)*1000;
-            notify(onProgress,{elapsedMs:elapsed(data),remainingMs:Math.max(0,limit-elapsed(data))});
-        }
+        // Full snapshots read live geometry and can themselves delay the IME.
+        // Timing windows and viewport counters still run throughout typing.
+        if(!data.comparison && data.scenario !== 'typing' && elapsed(data)>=data.nextCheckpoint){checkpoint();data.nextCheckpoint=(Math.floor(elapsed(data)/1000)+1)*1000;notify(onProgress,{elapsedMs:elapsed(data),remainingMs:Math.max(0,limit-elapsed(data))});}
         raf=win.requestAnimationFrame(frame);
     }
     const focused=e=>{if(e.target?.id==='send_textarea'){count('composerFocuses');if(active)active.focused=true;record('composer-focus');}viewport();};
@@ -208,12 +198,7 @@ export function createInteractionDiagnostics({snapshot=()=>({}),onInputPhase=()=
     const pointerDown=e=>{if(active&&e.target?.closest?.('#ilg-ball')){finishDrag('replaced');active.drag={id:e.pointerId,startMs:elapsed(active),moves:0};count('ballDrags');record('ball-drag-start');}};
     const pointerMove=e=>{if(active?.drag&&active.drag.id===e.pointerId){active.drag.moves++;count('ballMoves');}};
     const pointerUp=e=>{if(active?.drag&&active.drag.id===e.pointerId)finishDrag(e.type==='pointercancel'?'cancel':'up');};
-    const scroll=e=>{
-        if (!active || e.target?.id!=='chat') return;
-        if (!active.events.chatScrolls) record('chat-scroll');
-        if (deferScrollSnapshots) active.scrollUntil = now() + 180;
-        count('chatScrolls');
-    };
+    const scroll=e=>{if(e.target?.id==='chat'){if(active&&!active.events.chatScrolls)record('chat-scroll');count('chatScrolls');}};
     const input=e=>{
         if (!active || e.target?.id !== 'send_textarea') return;
         if (!active.events.composerInputs) record('composer-input');
@@ -253,7 +238,7 @@ export function createInteractionDiagnostics({snapshot=()=>({}),onInputPhase=()=
     return {
         start({scenario='general'}={}) {
             if(active||doc.hidden)return false;
-            last=null;active={scenario:SCENARIOS.includes(scenario)?scenario:'general',started:now(),previous:null,nextCheckpoint:1000,scrollUntil:0,frames:0,sum:0,max:0,hist:new Uint32Array(256),over34:0,over50:0,over100:0,drag:null,drags:[],droppedDrags:0,focused:false,composing:false,
+            last=null;active={scenario:SCENARIOS.includes(scenario)?scenario:'general',started:now(),previous:null,nextCheckpoint:1000,frames:0,sum:0,max:0,hist:new Uint32Array(256),over34:0,over50:0,over100:0,drag:null,drags:[],droppedDrags:0,focused:false,composing:false,
                 longTaskSupport:false,longCount:0,longMax:0,longAnimationFrames:{supported:false,count:0,maxMs:0,totalBlockingMs:0,totalScriptMs:0,attributedForcedLayoutMs:0,sources:[],slowest:[],droppedScriptSamples:0,droppedSourceSamples:0},inputTiming:{supported:false,thresholdMs:40,count:0,maxDelayMs:0,maxDurationMs:0,slowest:[],composerMenus:[],composerEdits:[]},viewportRange:{},events:{...EVENTS},windows:[],stalls:[],timeline:[],droppedMarkers:0,appearanceAttempts:0,wallpaperAttempts:0,checkpoints:[],snapshotCostMs:0};
             if(active.scenario==='inputGlass') {
                 active.comparison=['original','light','original'].map(mode=>({mode,samples:0,totalMs:0,over34ms:0}));

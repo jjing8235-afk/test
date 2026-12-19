@@ -33,23 +33,5 @@ const engine=create();try{
  assert.equal(canvases.length,prior,'Do not rasterize an offscreen cache miss');
  engine.release(cached);
  assert.equal(cached.style.getPropertyValue('--ilg-reflection-map'),'');
- const tt = create({asyncMessages:true});
- try {
-    tt.setEnabled(true);
-    const ttWorker = workers.at(-1), row = element(false), recycled = element(false);
-    row.classList.add('mes');
-    recycled.classList.add('mes');
-    const mainRasters = canvases.length;
-    tt.paint(row,340,201,22);
-    tt.paint(recycled,340,201,22);
-    assert.equal(canvases.length,mainRasters,'TT message entry must not rasterize on the main thread');
-    ttWorker.ready();
-    await wait();
-    assert.equal(ttWorker.messages.length,1,'TT rows with the same shape share a worker job');
-    tt.release(recycled);
-    ttWorker.finish();
-    assert(row.classList.contains('ilg-reflection'));
-    assert(!recycled.classList.contains('ilg-reflection'));
- } finally { tt.setEnabled(false); }
  console.log(JSON.stringify({passed:true,stableDesktopMessageRim:true,startupWithoutMainRaster:true,deduplication:true,staleSize:true,cacheReuse:true,detachedAndReleased:true,disableLateResult:true,queuedDprFallback:true}));
 }finally{engine.setEnabled(false);globalThis.Worker=previous;}

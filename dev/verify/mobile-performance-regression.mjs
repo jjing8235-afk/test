@@ -31,14 +31,12 @@ function surface(name) {
 }
 const bar = surface('bar'), pill = surface('pill'), settings = { enabled: true, islands: false };
 let luminance = 0.9;
-let inputBusyUntil = 0;
 const adapt = source.slice(source.indexOf('function backdropPassesThreshold('), source.indexOf("chatEl.addEventListener('scroll', scheduleAdapt"));
 const adaptEnv = {
-    S: settings, islands: [], PILL_SEL: '#pill', lightBg: false, ttAndroid: false,
+    S: settings, islands: [], PILL_SEL: '#pill', lightBg: false,
     isTopSurface:()=>false,readWallpaperBackdrop:()=>null,applyTopTone(){},topIconTones:()=>[],
     document: { getElementById: id => id==='ilg-floor'?null:bar, querySelector: () => pill, body: { dataset: {} } },
     createBackdropSampler: () => () => { samples++; return luminance; }, performance: { now: () => now },
-    ttPerformance: { inputDelay: () => Math.max(0, inputBusyUntil - now) },
     requestAnimationFrame: fn => later(fn, 16), setTimeout: later,
 };
 const schedule = vm.runInNewContext(adapt + ';scheduleAdapt', adaptEnv);
@@ -63,25 +61,6 @@ adaptEnv.lightBg = true; luminance = 0.1; schedule(); advance(2200);
 assert(island.classes.has('ilg-over-dark') && !island.classes.has('ilg-over-light'));
 assert(!icon.classes.has('ilg-icon-over-light'), 'Island icons must reset when background brightness changes');
 passed.push('100ms coalescing, trailing sample, disable/re-enable, islands, both tones and read-before-write ordering');
-
-adaptEnv.ttAndroid = true;
-const beforeTTScroll = samples;
-for (let t = 2220; t <= 2700; t += 16) {
-    advance(t);
-    schedule({type: 'scroll'});
-}
-advance(2800);
-assert.equal(samples, beforeTTScroll, 'Android TT must keep hit testing out of active scrolling');
-advance(2900);
-assert(samples > beforeTTScroll, 'Android TT must sample the final backdrop after scrolling');
-passed.push('Android TT defers adaptive ink while scrolling and refreshes when settled');
-const beforeSelection = samples;
-inputBusyUntil = 3100;
-schedule(undefined, true);
-advance(3050);
-assert.equal(samples, beforeSelection, 'Backdrop sampling stays out of native text selection');
-advance(3140);
-assert(samples > beforeSelection, 'Backdrop sampling resumes when native interaction is quiet');
 
 // A match optimized by interval bounds must equal the original full mean,
 // including unknown samples, hysteresis thresholds, and exact ties.
@@ -127,7 +106,7 @@ const floorCode = source.slice(floorStart, source.indexOf('function paintFloor()
 // 楼层表现在由两个窄监听维护：只看 #chat 的直接增删和 mesid 属性变化（正文流式输出不再触发重建）。
 const floorObserver = source.slice(source.indexOf('const markFloors = '), source.indexOf("new MutationObserver(markFloors).observe(chatEl, { subtree: true")) +
     "new MutationObserver(muts => { if (muts.some(m => m.target === chatEl || m.type === 'attributes' || [...m.addedNodes].some(n => n.nodeType === 1 && n.matches('.mes')))) markFloors(); }).observe(chatEl, {});";
-const lookup = vm.runInNewContext(floorCode + '\n' + floorObserver + ';visibleFloor', {ttMobile:false,ttAndroid:false,
+const lookup = vm.runInNewContext(floorCode + '\n' + floorObserver + ';visibleFloor', {ttMobile:false,
     chatEl: chat, document: { getElementById: id => id === 'chat' ? chat : { getBoundingClientRect: () => ({ bottom: 43 }) } },
     MutationObserver: class { constructor(fn) { mutation = fn; } observe() {} },
     scheduleFloor() {}, dockOn: () => false, floorChip: { hidden: true },

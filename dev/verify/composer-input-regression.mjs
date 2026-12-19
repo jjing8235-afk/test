@@ -7,7 +7,7 @@ const start = source.indexOf('let inputMaterialReadable =');
 const end = source.indexOf('function surfaceBlur(',start);
 assert(start>0 && end>start);
 for (const ttMobile of [true,false]) {
-    const listeners = {}, frames = [], paints = [], activity = [], bar = {};
+    const listeners = {}, frames = [], paints = [], bar = {};
     const target = {id:'send_textarea',value:''};
     let shown = false;
     const document = {
@@ -16,8 +16,7 @@ for (const ttMobile of [true,false]) {
     };
     const S = {enabled:true,composerLayout:'split'};
     vm.runInNewContext(source.slice(start,end),{
-        S,document,ttMobile,ttAndroid:ttMobile,items:new Map([[bar,{}]]),scheduleAdapt(){},
-        ttPerformance:{markInputActivity(duration) { activity.push(duration); }},
+        S,document,ttMobile,items:new Map([[bar,{}]]),scheduleAdapt(){},
         root:{classList:{contains:()=>shown,toggle:(_,v)=>{shown=v;}}},
         requestAnimationFrame:fn=>frames.push(fn),paint:()=>paints.push(shown),
     });
@@ -25,7 +24,6 @@ for (const ttMobile of [true,false]) {
     const flush=()=>{assert(frames.length<=1);frames.splice(0).forEach(fn=>fn());};
     fire('compositionstart');fire('compositionupdate','ni');flush();
     assert(shown);
-    assert.deepEqual(activity, [220, 220]);
     fire('compositionend');target.value='你';fire('input');
     if(ttMobile)assert.deepEqual(paints,[true]);
     flush();assert(shown);
@@ -34,16 +32,6 @@ for (const ttMobile of [true,false]) {
     if(ttMobile)assert.deepEqual(paints,[true]);
     target.value=' \n';fire('input');flush();assert(!shown);
     if(ttMobile){
-        const beforeSelection = activity.length;
-        document.activeElement = target;
-        target.selectionStart = target.selectionEnd = 0;
-        fire('selectionchange');
-        assert.equal(activity.length, beforeSelection);
-        target.selectionEnd = 1;
-        fire('selectionchange');
-        fire('contextmenu');
-        assert.equal(activity.length, beforeSelection + 2);
-        assert.equal(frames.length, 0, 'Native selection keeps the composer material unchanged');
         assert.deepEqual(paints,[true,false]);
         fire('compositionupdate','x');fire('focusout');flush();assert(!shown);
         target.value='新草稿';fire('input');S.enabled=false;flush();
@@ -61,8 +49,7 @@ console.log('Composer composition, replacement, deletion and disable passed');
     const bar = { isConnected: true, style: { backdropFilter: 'var(--ilg-active-input-filter)' },
         classList: { toggle(key, on) { assert.equal(key, 'ilg-control-readable'); readable = on; } } };
     const ctx = {
-        S: {enabled:true, composerLayout:'split'}, ttMobile: true, ttAndroid: true, items: new Map([[bar,item]]),
-        ttPerformance:{markInputActivity() {}},
+        S: {enabled:true, composerLayout:'split'}, ttMobile: true, items: new Map([[bar,item]]),
         root: {classList: {contains: () => false, toggle() {}}},
         document: { getElementById: id => id === target.id ? target : bar, addEventListener(type, fn) {listeners[type]=fn;} },
         requestAnimationFrame: fn => frames.push(fn),
