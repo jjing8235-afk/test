@@ -7,7 +7,7 @@ const start = source.indexOf('let inputMaterialReadable =');
 const end = source.indexOf('function surfaceBlur(',start);
 assert(start>0 && end>start);
 for (const ttMobile of [true,false]) {
-    const listeners = {}, frames = [], paints = [], bar = {};
+    const listeners = {}, frames = [], paints = [], activity = [], bar = {};
     const target = {id:'send_textarea',value:''};
     let shown = false;
     const document = {
@@ -17,6 +17,7 @@ for (const ttMobile of [true,false]) {
     const S = {enabled:true,composerLayout:'split'};
     vm.runInNewContext(source.slice(start,end),{
         S,document,ttMobile,items:new Map([[bar,{}]]),scheduleAdapt(){},
+        ttPerformance:{markInputActivity(duration) { activity.push(duration); }},
         root:{classList:{contains:()=>shown,toggle:(_,v)=>{shown=v;}}},
         requestAnimationFrame:fn=>frames.push(fn),paint:()=>paints.push(shown),
     });
@@ -24,6 +25,7 @@ for (const ttMobile of [true,false]) {
     const flush=()=>{assert(frames.length<=1);frames.splice(0).forEach(fn=>fn());};
     fire('compositionstart');fire('compositionupdate','ni');flush();
     assert(shown);
+    assert.deepEqual(activity, [220, 220]);
     fire('compositionend');target.value='你';fire('input');
     if(ttMobile)assert.deepEqual(paints,[true]);
     flush();assert(shown);
@@ -50,6 +52,7 @@ console.log('Composer composition, replacement, deletion and disable passed');
         classList: { toggle(key, on) { assert.equal(key, 'ilg-control-readable'); readable = on; } } };
     const ctx = {
         S: {enabled:true, composerLayout:'split'}, ttMobile: true, items: new Map([[bar,item]]),
+        ttPerformance:{markInputActivity() {}},
         root: {classList: {contains: () => false, toggle() {}}},
         document: { getElementById: id => id === target.id ? target : bar, addEventListener(type, fn) {listeners[type]=fn;} },
         requestAnimationFrame: fn => frames.push(fn),

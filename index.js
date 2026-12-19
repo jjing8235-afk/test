@@ -41,7 +41,7 @@ window.__ilgLoaded = new URL('.', import.meta.url).pathname;
 let studioUI = null;
 let flickerCapture = null, flickerReport = null;
 const MODULE = 'iosLiquidGlass';
-const BUILD_VERSION = '2.0.10-test.43-topinfo.25';
+const BUILD_VERSION = '2.0.10-test.43-topinfo.26';
 const MAX_INNER_GLASS_BLUR = 16;
 const ENGINE_NAMES = Object.freeze({performance:'御风性能引擎',refraction:'棱光折射引擎'});
 const NS = 'http://www.w3.org/2000/svg';
@@ -773,6 +773,7 @@ const supportsFilter = value => { try { return CSS.supports('backdrop-filter', v
 const canFull = !isIOS && !!window.chrome && !/Firefox\//.test(ua) && supportsFilter('blur(1px)');
 const androidHost = !isIOS && /Android/i.test(ua);
 const mobilePerformance = androidHost || isIOS;
+const ttAndroid = androidHost && window.__TAURITAVERN_HOST__?.platform === 'android';
 const ttMobile = !!window.__TAURITAVERN_HOST__ && mobilePerformance;
 const fontActivity = { loadingCycles: 0, loadedFaces: 0, failedFaces: 0 };
 for (const type of ['loading', 'loadingdone', 'loadingerror']) document.fonts?.addEventListener(type, event => {
@@ -858,7 +859,10 @@ const root = document.documentElement;
 const composerTools = createComposerTools({root, attachLens: el => track(el, 'bar'), detachLens: untrack, moveLens: () => lensWallpaper.follow()});
 const lightScope = createLightScope(root);
 const webGlass = createLiquidGlassWeb();
-const reflections = createGlassReflections({ stableInput: ttMobile && androidHost });
+const reflections = createGlassReflections({
+    stableInput: ttMobile && androidHost,
+    asyncMessages: ttAndroid,
+});
 const lighting = createGlassLighting({
     onPoint(point) {
         lightScope.update(point);
@@ -885,7 +889,6 @@ svg.style.cssText = isIOS
 svg.innerHTML = '<defs></defs>';
 // Keep mutable filter definitions outside body: TT's body:has() selectors
 // otherwise invalidate the entire chat when an input filter changes size.
-const ttAndroid = androidHost && window.__TAURITAVERN_HOST__?.platform === 'android';
 const separateInputCore = ttAndroid && supportsFilter('url(#ilg-lens) url(#ilg-core)');
 (ttAndroid ? document.documentElement : document.body).appendChild(svg);
 const defs = svg.firstChild;
@@ -1679,6 +1682,13 @@ const ro = new ResizeObserver(entries => {
         messageRendering.resize(e.target, e.contentRect.height, e.contentRect.width);
         if (deferred?.has(e.target)) { mesLate.add(e.target); continue; }
         const item = items.get(e.target);
+        if (item?.firstResize) {
+            item.firstResize = false;
+            const box = measured.get(e.target), prior = item.lastBox;
+            if (prior && box.w === prior.w && box.h === prior.h
+                && box.r === prior.r && box.bubbleReading === prior.bubbleReading
+                && !e.target.classList.contains('ilg-bounded-editor')) continue;
+        }
         // ResizeObserver reports each mount, keyboard resize and containment
         // change. A fully painted, unchanged offscreen box needs no second pass.
         if (ttMobile && item?.lastBox && !item.visible) {
@@ -1767,6 +1777,7 @@ function observeSurface(el, it) {
     }
     ro.observe(el);
     if (it.kind === 'mes') {
+        it.firstResize = ttAndroid;
         if (stableEdit) el.classList.toggle('ilg-avatar-near', it.visible);
         messageRendering.track(el); io.observe(el);
         flickerCapture?.messagePaints('mount', 1);
@@ -3858,6 +3869,7 @@ function captureBadge() {
     badge.querySelector('[data-action="close"]').addEventListener('click',()=>badge.remove());document.body.append(badge);return badge;
 }
 const interactionDiagnostics=createInteractionDiagnostics({snapshot:viewportDiagnostic,
+    extensionPath: window.__ilgLoaded, deferScrollSnapshots: ttAndroid,
     onInputPhase(phase) {
         inputComparison = phase;
         syncInputComparison();
@@ -4646,9 +4658,15 @@ function inputActionTones(bar, lumAt) {
 // 合并滚动与流式输出的采样；最后一次请求仍会补采，先读完所有表面再更新样式。
 const ADAPT_INTERVAL = 100;
 let adaptRaf = 0, adaptTimer = 0, adaptLast = -Infinity, adaptInputOnly = false;
+let adaptScrollUntil = 0;
 // 滚动时 100ms 采一次；流式输出合并补采。按钮只量可见项，所有采样完成后再批量写入。
 function scheduleAdapt(interval, inputOnly = false) {
     if (!S.enabled) return;
+    // Hit testing and iframe style resolution can force a layout. Android TT
+    // keeps its last resolved ink during inertia, then samples the settled scene.
+    if (interval?.type === 'scroll' && ttAndroid) {
+        adaptScrollUntil = performance.now() + 120;
+    }
     if (adaptRaf || adaptTimer) {
         // Scroll, viewport and settings requests must still refresh every bar.
         if (!inputOnly) adaptInputOnly = false;
@@ -4663,6 +4681,11 @@ function scheduleAdapt(interval, inputOnly = false) {
         adaptRaf = requestAnimationFrame(() => {
             adaptRaf = 0;
             if (!S.enabled) return;
+            const quiet = adaptScrollUntil - performance.now();
+            if (quiet > 0) {
+                adaptTimer = setTimeout(queue, quiet);
+                return;
+            }
             adaptLast = performance.now();
             const bars = adaptInputOnly ? [] : S.islands && islands.length ? islands : [document.getElementById('top-bar')];
             const input = document.querySelector(PILL_SEL);
@@ -4685,7 +4708,7 @@ function scheduleAdapt(interval, inputOnly = false) {
             }
         });
     };
-    const delay = Math.max(0, gap - (performance.now() - adaptLast));
+    const delay = Math.max(0, Math.max(adaptLast + gap, adaptScrollUntil) - performance.now());
     if (delay) adaptTimer = setTimeout(queue, delay);
     else queue();
 }
@@ -4710,6 +4733,7 @@ floorChip.addEventListener('click', () => {
     if (c) c.scrollTo({ top: c.scrollHeight, behavior: 'smooth' });
 });
 let floorRaf = 0;
+let floorMountPending = false;
 function infoBarBottom() {
     const bar = document.getElementById('extensionTopBar');
     if (bar?.parentElement?.id !== 'sheld') return 0;
@@ -4768,6 +4792,13 @@ function visibleFloor() {
 }
 function paintFloor() {
     floorRaf = 0;
+    if (floorMountPending) {
+        // Let the browser lay out the newly inserted history before the number
+        // chip asks for rectangles. The first normal scroll still updates it.
+        floorMountPending = false;
+        scheduleFloor();
+        return;
+    }
     const bar = document.getElementById('top-bar');
     if (!bar) return;
     if (floorChip.parentElement !== bar) bar.appendChild(floorChip);
@@ -4790,7 +4821,13 @@ function scheduleFloor() { if (!floorRaf) floorRaf = requestAnimationFrame(paint
 chatEl.addEventListener('scroll', () => { scheduleFloor(); flashFloor(); }, { passive: true });
 // 只看楼层增删和编号变化。以前连正文里的每个字也一起盯着，流式输出时每帧都要重新量一遍全部楼层（电脑上一次可达 2 秒）。
 // 正文变长不会改变“最上面是第几楼”；真要变，滚动事件会补上。
-const markFloors = () => { floorDirty = true; scheduleFloor(); };
+const markFloors = (records = []) => {
+    if (ttAndroid && records.reduce((count, record) => count + record.addedNodes.length, 0) >= BULK_CARD_THRESHOLD) {
+        floorMountPending = true;
+    }
+    floorDirty = true;
+    scheduleFloor();
+};
 new MutationObserver(markFloors).observe(chatEl, { childList: true });
 new MutationObserver(markFloors).observe(chatEl, { subtree: true, attributes: true, attributeFilter: ['mesid'] });
 
@@ -5484,8 +5521,8 @@ function queueCardsNative(all) {
     }, 200);
 }
 
-const CARD_BATCH = mobilePerformance ? 6 : 12;
-const BULK_CARD_THRESHOLD = mobilePerformance ? 32 : 64;
+const CARD_BATCH = ttAndroid ? 3 : mobilePerformance ? 6 : 12;
+const BULK_CARD_THRESHOLD = ttAndroid ? 8 : mobilePerformance ? 32 : 64;
 let cardFrame = 0, bulkCards = false;
 
 function hasBulkCardWork() { return bulkCards || cardDirty.size >= BULK_CARD_THRESHOLD; }
