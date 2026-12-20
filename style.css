@@ -4118,10 +4118,10 @@ html.ilg.ilg-bubble-double body.bubblechat:not(.no-blur,.waifuMode) #chat .ilg-m
     background-image: linear-gradient(90deg,rgba(240,250,255,.48),rgba(216,235,250,.20) 8px,rgba(202,224,245,.12) 17px,transparent 29px,transparent calc(100% - 24px),rgba(13,23,37,.20) calc(100% - 7px),rgba(244,248,255,.33));
 }
 /* Leave the stronger painted fallback for wallpaper slices without a physical rim. */
-html.ilg.ilg-bubble-double body.bubblechat #chat .ilg-message-wallpaper-host:has(> .ilg-message-wallpaper-rim:not([hidden])) {
+html.ilg.ilg-bubble-double body.bubblechat #chat .ilg-message-wallpaper-host:has(> .ilg-message-wallpaper-rim:not(.ilg-rim-off)) {
     --ilg-wallpaper-core-min: max(3.5px, var(--ilg-bubble-inner-blur, 0px));
 }
-html.ilg.ilg-bubble-double body.bubblechat:not(.no-blur,.waifuMode) #chat .ilg-message-bounded-glass .ilg-message-clip > .ilg-message-wallpaper-host:has(> .ilg-message-wallpaper-rim:not([hidden]))::after {
+html.ilg.ilg-bubble-double body.bubblechat:not(.no-blur,.waifuMode) #chat .ilg-message-bounded-glass .ilg-message-clip > .ilg-message-wallpaper-host:has(> .ilg-message-wallpaper-rim:not(.ilg-rim-off))::after {
     background-image: linear-gradient(90deg, rgba(244,250,255,.18), transparent 6px, transparent calc(100% - 5px), rgba(244,250,255,.08));
 }
 html.ilg body:is(.no-blur, .waifuMode) #chat .ilg-message-wallpaper-host > :is(.ilg-message-wallpaper-plane, .ilg-message-wallpaper-rim),
@@ -5445,7 +5445,7 @@ html.ilg.ilg-kb-open body #ilg-ball { visibility: hidden; }
 
     /* Guarded rows get real borders instead of full-row masks, and no second full-row blur. */
     html.ilg:where(.ilg-bubble-double) body.bubblechat:not(.waifuMode, .no-blur) #chat > .mes.ilg-glass:where(:not(.smallSysMes, [is_system="true"], [data-nvwa-style="author"], .ilg-card-renderer:not(.ilg-inline-card), .ilg-content-overlay)).ilg-message-viewport { --ilg-bubble-inner-filter: none; }
-    html.ilg:where(.ilg-bubble-double) body.bubblechat:not(.waifuMode, .no-blur) #chat > .mes.ilg-message-bounded-glass:has(> .ilg-message-clip > .ilg-message-glass > .ilg-message-wallpaper-rim:not([hidden]))::after {
+    html.ilg:where(.ilg-bubble-double) body.bubblechat:not(.waifuMode, .no-blur) #chat > .mes.ilg-message-bounded-glass:has(> .ilg-message-clip > .ilg-message-glass > .ilg-message-wallpaper-rim:not(.ilg-rim-off))::after {
         box-shadow: inset 0 1px 1px rgba(255,255,255,.25), inset 0 -1px .5px rgba(255,255,255,.08);
     }
     @media (min-width: 600px) {
@@ -6646,6 +6646,10 @@ html.ilg.ilg-tt-android :is(#nonQRFormItems, #ilg-composer-input-glass):is(.ilg-
 }
 html.ilg.ilg-tt-android :is(#nonQRFormItems, #ilg-composer-input-glass):is(.ilg-web-glass, .ilg-phys).ilg-control-readable {
     --ilg-active-input-filter: var(--ilg-draft-filter);
+}
+
+html.ilg.ilg-tt-android :is(#nonQRFormItems, #ilg-composer-input-glass).ilg-phys.ilg-control-readable.ilg-draft-second {
+    --ilg-active-input-filter: var(--ilg-second-filter);
 }
 
 /* Opt-in on TT Android. Only the text-bearing glass uses native blur.

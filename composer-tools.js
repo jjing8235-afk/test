@@ -10,7 +10,17 @@ export function createComposerTools({root, attachLens, detachLens, moveLens}) {
     const trigger=kind=>kind==='chat'?plus:kind==='tools'?wand:doc.getElementById('ilg-qr-toggle');
     const visible=kind=>kind==='quick'?root.classList.contains('ilg-qr-open')&&!!menu(kind):!!menu(kind)&&menu(kind).style.display!=='none'&&!menu(kind).hidden;
     const available=kind=>!!menu(kind)&&!!trigger(kind)&&(kind!=='quick'||root.classList.contains('ilg-qrfold'));
-    const observer=new MutationObserver(refresh);
+    // Host positioning changes inline styles repeatedly, and typing changes
+    // root classes. Only pane visibility and availability affect the tabs.
+    let menuState;
+    function currentState() {
+        return panes.map(kind => ({panel:menu(kind), open:visible(kind), enabled:available(kind)}));
+    }
+    const observer = new MutationObserver(() => {
+        const next = currentState();
+        if (next.some(({panel,open,enabled}, i) => panel !== menuState[i].panel
+            || open !== menuState[i].open || enabled !== menuState[i].enabled)) refresh(next);
+    });
     const toolObserver=new MutationObserver(()=>{if(!rowsFrame)rowsFrame=win.requestAnimationFrame(()=>{rowsFrame=0;if(enabled&&visible('tools'))classifyTools();});});
     const author=el=>!!el.closest('[data-nvwa-style="author"],#catgod-oracle-qrbar');
     const simpleRow=el=>el.matches('.list-group-item')&&!author(el)&&!el.querySelector('input,select,textarea,button,iframe,details,svg,img,video,canvas,[contenteditable="true"],[role="dialog"],[data-nvwa-style="author"]')&&!/background|font|color|border|padding|position|filter/i.test(el.getAttribute('style')||'');
@@ -28,13 +38,25 @@ export function createComposerTools({root, attachLens, detachLens, moveLens}) {
         for(const el of ownedRows)if(!rows.has(el))el.classList.remove('ilg-tool-row','ilg-tool-wide');
         for(const el of ownedGroups)if(!groups.has(el))el.classList.remove('ilg-tool-group');
         ownedRows.clear();ownedGroups.clear();
-        for(const el of groups){el.classList.add('ilg-tool-group');ownedGroups.add(el);}
-        for(const el of rows){el.classList.add('ilg-tool-row');const length=[...(el.textContent||'').trim()].reduce((n,c)=>n+(/[⺀-鿿]/u.test(c)?1:.55),0);el.classList.toggle('ilg-tool-wide',length>13);ownedRows.add(el);}
+        for(const el of groups){el.classList.toggle('ilg-tool-group',true);ownedGroups.add(el);}
+        for(const el of rows){el.classList.toggle('ilg-tool-row',true);const length=[...(el.textContent||'').trim()].reduce((n,c)=>n+(/[⺀-鿿]/u.test(c)?1:.55),0);el.classList.toggle('ilg-tool-wide',length>13);ownedRows.add(el);}
     }
     function finishAnimations(){const jq=win.jQuery;if(typeof jq==='function')for(const kind of ['chat','tools'])jq(menu(kind)).stop?.(true,true);}
     function nativeClick(kind){const button=trigger(kind);if(!button)return;routing=true;try{button.click();}finally{routing=false;}}
     function focusLauncher(){plus?.focus({preventScroll:true});}
-    function updateBar(el,bar){const active=el.id==='extensionsMenu'?'tools':el.id==='qr--bar'?'quick':'chat';for(const b of bar.querySelectorAll('[role="tab"]')){const selected=b.dataset.pane===active;b.setAttribute('aria-selected',String(selected));b.tabIndex=selected?0:-1;b.disabled=!available(b.dataset.pane);b.title=b.disabled?'当前没有可用的'+labels[b.dataset.pane]+'入口':'';}}
+    function updateBar(el, bar) {
+        const active = el.id === 'extensionsMenu' ? 'tools' : el.id === 'qr--bar' ? 'quick' : 'chat';
+        for (const button of bar.querySelectorAll('[role="tab"]')) {
+            const kind = button.dataset.pane;
+            const selected = kind === active, disabled = !available(kind);
+            const index = selected ? 0 : -1;
+            const title = disabled ? '当前没有可用的' + labels[kind] + '入口' : '';
+            if (button.getAttribute('aria-selected') !== String(selected)) button.setAttribute('aria-selected', String(selected));
+            if (button.tabIndex !== index) button.tabIndex = index;
+            if (button.disabled !== disabled) button.disabled = disabled;
+            if (button.title !== title) button.title = title;
+        }
+    }
     const motionAllowed = () => !reduceMotion.matches && !doc.body.classList.contains('reduced-motion');
     function cancelTabSlide(){
         tabSlide?.animation.cancel();
@@ -249,11 +271,12 @@ export function createComposerTools({root, attachLens, detachLens, moveLens}) {
         }
         return {panel, input, reset, refreshEntries, release};
     }
-    function refresh(){
+    function refresh(state = currentState()) {
         if (quickSearch && (!visible('quick') || quickSearch.panel !== menu('quick'))) {
             quickSearch.release(); quickSearch = null;
         }
         if(!enabled||!plus)return;
+        menuState = state;
         if(tabSlide&&!visible(tabSlide.kind))cancelTabSlide();
         for(const kind of panes)menu(kind)?.classList.toggle('ilg-composer-open',visible(kind));
         const expanded=panes.some(visible);if(plus.getAttribute('aria-expanded')!==String(expanded))plus.setAttribute('aria-expanded',String(expanded));
@@ -276,7 +299,7 @@ export function createComposerTools({root, attachLens, detachLens, moveLens}) {
         pane=kind;focusLauncher();if(!visible(kind))nativeClick(kind);finishAnimations();
         const el=content(kind);
         // Opening a QR pane already synchronizes the live button index via setQrOpen.
-        if(el && (kind !== 'quick' || quickSearch?.panel !== el)) decorate(el);
+        if (el && (bars.get(el)?.parentElement !== el || (kind === 'quick' && quickSearch?.panel !== el))) decorate(el);
         refresh();
         if(from&&visible(kind))animateTabSlide(from,kind);
         if(focus)focusFrame=win.requestAnimationFrame(()=>{focusFrame=0;bars.get(content(kind))?.querySelector('[aria-selected="true"]')?.focus({preventScroll:true});});

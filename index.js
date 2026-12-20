@@ -1,7 +1,7 @@
 /* NVWA 液态玻璃 · 边缘折射引擎 + 悬浮布局 + 设置面板
    完整折射依赖 backdrop-filter: url(#svg)；安卓 WebView 按能力自动选择兼容路径，iOS 实验独立保留，其他环境降级
    折射引擎有两套：新版物理折射（glass2.js，实验台 v2 移植）和旧版（本文件里的 makeMap / buildFilter） */
-import { getMaps, clearMaps, physicalFilter, resizePhysicalFilter } from './glass2.js';
+import { getMaps, clearMaps, mapCacheStatus, setMapCacheBoost, physicalFilter, resizePhysicalFilter } from './glass2.js';
 import { controlCoreFilter } from './control-material.js';
 import { makeOrb } from './orb.js';
 import { createIOSWallpaperRefraction } from './ios-wallpaper-refraction.js';
@@ -9,7 +9,7 @@ import { createBundledWallpapers, wallpaperInventory } from './bundled-wallpaper
 import { largeWebViewMessage } from './surface-policy.js';
 import { createInteractionDiagnostics } from './interaction-diagnostics.js';
 import { armFlickerCapture, takeFlickerArm, createFlickerCapture, filterFamily } from './flicker-diagnostics.js';
-import { ttBoundedChat, externalScrollControl } from './chat-compat.js';
+import { ttBoundedChat, externalScrollControl, ttChatSurfaceStatus } from './chat-compat.js';
 import { positionFixed } from './fixed-position.js';
 import { createMessageRendering } from './message-rendering.js';
 import { createHostInteractionState } from './host-interaction-state.js';
@@ -41,7 +41,7 @@ window.__ilgLoaded = new URL('.', import.meta.url).pathname;
 let studioUI = null;
 let flickerCapture = null, flickerReport = null;
 const MODULE = 'iosLiquidGlass';
-const BUILD_VERSION = '2.0.10-test.43-topinfo.30';
+const BUILD_VERSION = '2.0.10-test.43-topinfo.31';
 const MAX_INNER_GLASS_BLUR = 16;
 const ENGINE_NAMES = Object.freeze({performance:'御风性能引擎',refraction:'棱光折射引擎'});
 const NS = 'http://www.w3.org/2000/svg';
@@ -625,7 +625,7 @@ const DEFAULTS = {
     enabled: true, float: true, islands: true, fold: true, topShortcut1: '', topShortcut2: '', qrFold: true, composerLayout: 'split', home: true, toneBtn: true, homeName: 'NVWA 用户', icons: true, refract: true, refractMes: true, font: true, tone: 'time', dayStart: 7, dayEnd: 19, avatar: 'line', orb: true, panelRead: true, dock: false, floatBall: true, ballSnap: true, ballFuse: true, ballSide: 'right', ballY: 0.62, ballFx: 0.92, ballFy: 0.6, ballDock: false,
     webPreset: 'clear', mobileTilt: false, glassStyle: 'original', engine: 'physical', follow: true, pLight: 135, customTextTone: 'auto', customWallpaper: '', dayWallpaper: '', nightWallpaper: '', previousToneWall: '', readingStyle: 'warm', proseLeading: 0, proseInset: 0, typography: null,
     unifyToasts: false,
-    labDepthScan: false, labPostMount: false, labCardLayout: false, ttLightInput: false, ttFastScroll: true,
+    labDepthScan: false, labPostMount: false, labCardLayout: false, ttLightInput: false, ttFastScroll: true, ttMaxPerformance: false,
     // 自然弧度没写的参数（厚度、折射率等，只给物理折射截面用）沿用清透立体的
     ...PRESETS.depth[1], ...PRESETS.natural[1],
     scale: 95, bevel: 30, curve: 2.2, aberration: 8,
@@ -667,6 +667,7 @@ const TOGGLES = [
     ['labDepthScan', '减少楼层与角色标签扫描'],
     ['labPostMount', '分批处理玻璃卡片'],
     ['labCardLayout', '合并键盘控件查询'],
+    ['ttMaxPerformance', '安卓 TT · 性能拉满'],
     ['ttLightInput', '输入框轻量玻璃'],
     ['ttFastScroll', '双层气泡快速滚动时暂缓新楼层折射，停下后恢复'],
     ['enabled', '启用液态玻璃美化'],
@@ -856,7 +857,7 @@ function trackable(el) {
 const MES_SEL = '.mes:not(.smallSysMes)';
 
 const root = document.documentElement;
-const composerTools = createComposerTools({root, attachLens: el => track(el, 'bar'), detachLens: untrack, moveLens: () => lensWallpaper.follow()});
+const composerTools = createComposerTools({root, attachLens: trackTabLens, detachLens: untrack, moveLens: () => lensWallpaper.follow()});
 const lightScope = createLightScope(root);
 const webGlass = createLiquidGlassWeb();
 const reflections = createGlassReflections({ stableInput: ttMobile && androidHost });
@@ -888,11 +889,12 @@ svg.innerHTML = '<defs></defs>';
 // otherwise invalidate the entire chat when an input filter changes size.
 const ttAndroid = androidHost && window.__TAURITAVERN_HOST__?.platform === 'android';
 const scrollGlass = ttPerformance.createScrollGlass({
-    enabled: () => ttAndroid && S.enabled && S.ttFastScroll && S.refract && S.refractMes && canRefract()
+    enabled: () => ttAndroid && S.enabled && (S.ttFastScroll || maxPerformance()) && S.refract && S.refractMes && canRefract()
         && S.engine === 'physical' && S.glassStyle === 'original' && S.bubbleStyle === 'double'
         && !document.body.classList.contains('no-blur'),
     restore: rows => paintMany(rows, 'scroll-settled'),
 });
+function maxPerformance() { return ttAndroid && S.enabled && S.ttMaxPerformance === true; }
 const separateInputCore = ttAndroid && supportsFilter('url(#ilg-lens) url(#ilg-core)');
 (ttAndroid ? document.documentElement : document.body).appendChild(svg);
 const defs = svg.firstChild;
@@ -1105,6 +1107,20 @@ function selectInputSlot(it, draft) {
     }
     it.draft = draft;
 }
+// Keep the last two measured draft heights. Reusing the complete SVG trees
+// avoids rebuilding the lens and mask on every newline/backspace pair.
+// buildPhysical still checks the map, optics and radius on every selection.
+function selectDraftHeight(it, w, h) {
+    const previous = it.physical;
+    if (!previous?.splitCore || previous.w !== w || previous.h === h) return;
+    const next = it.spareDraft || {id: it.id + '-resize'};
+    it.spareDraft = {id: it.id, filter: it.filter, inputCore: it.inputCore, physical: previous};
+    it.id = next.id;
+    it.filter = next.filter;
+    it.inputCore = next.inputCore;
+    it.physical = next.physical;
+    it.secondHeight = !it.secondHeight;
+}
 function syncInputMaterial(repaint = true) {
     const value = document.getElementById('send_textarea')?.value || '';
     const next = /\S/.test(value) || /\S/.test(inputCompositionText);
@@ -1122,14 +1138,21 @@ function syncInputMaterial(repaint = true) {
     // Any normal paint (resize, settings, engine or layout) invalidates the pair.
     if (it.inputPair && bar.isConnected) {
         selectInputSlot(it, next);
+        it.renderPath = next && it.nativeDraft ? 'native-input' : 'physical';
         bar.classList.toggle('ilg-control-readable', next);
         return;
     }
     const box = it.inputBox;
-    const reuseBox = box && it.visible && it.renderPath === 'physical' && bar.isConnected;
+    const wasNative = it.renderPath === 'native-input';
+    const reuseBox = box && it.visible && (it.renderPath === 'physical' || wasNative) && bar.isConnected;
     paint(bar, reuseBox ? box : undefined);
-    if (reuseBox && it.physical && it.otherInput?.physical && it.renderPath === 'physical'
-        && bar.style.backdropFilter === 'var(--ilg-active-input-filter)') it.inputPair = true;
+    if (!reuseBox || bar.style.backdropFilter !== 'var(--ilg-active-input-filter)') return;
+    if (it.renderPath === 'native-input' && it.otherInput?.physical) {
+        it.nativeDraft = it.inputPair = true;
+    } else if (it.renderPath === 'physical' && it.physical && (wasNative || it.otherInput?.physical)) {
+        it.nativeDraft = wasNative;
+        it.inputPair = true;
+    }
 }
 // 发送清空、恢复草稿与粘贴都走同一个 input 入口；只在空 / 有文字切换时重建材质。
 document.addEventListener('input', e => {
@@ -1416,7 +1439,11 @@ function paint(el, geo) {
                 if (it.followMaterial) lensWallpaper.release(el);
                 reflections.release(el); webGlass.release(el);
                 it.filter?.remove(); it.filter = null; it.physical = null;
-                el.style.backdropFilter = ''; el.style.webkitBackdropFilter = '';
+                // The hidden TT fold menu only uses native blur. Keeping this
+                // value avoids two whole-chat style invalidations per toggle.
+                if (!(ttAndroid && el.id === 'ilg-fold-menu' && it.renderPath === 'blur')) {
+                    el.style.backdropFilter = ''; el.style.webkitBackdropFilter = '';
+                }
                 setPhys(el, it, false); it.renderPath = 'hidden';
             }
             return;
@@ -1618,14 +1645,27 @@ function paint(el, geo) {
     }
     if (canRefract() && !isIOS) surface.style.webkitBackdropFilter = '';
     if (phys) {
+        // The light-input rule replaces the entire SVG backdrop. Skip both
+        // its raster work and its tree mutations while that rule applies.
+        if (composerInput && ttAndroid && it.draft && document.getElementById('form_sheld')?.classList.contains('ilg-tt-light-input')) {
+            it.renderPath = 'native-input';
+            return;
+        }
         it.renderPath = 'physical';
+        if (composerInput && separateInputCore && it.draft) selectDraftHeight(it, w, h);
         buildPhysical(it, el, w, h, r, lensBlur);
         if(sampleLens)lensWallpaper.paint(el, `url(#${it.id})`);
         // TT's original material uses the same two persistent input slots
         // as the Web material, but its SVG references belong to this engine.
         const value = `url(#${it.id})` + (it.physical?.splitCore ? ` url(#${it.inputCore.id})` : reading);
         if (composerInput && ttAndroid) {
-            const key = it.draft ? '--ilg-draft-filter' : '--ilg-empty-filter';
+            if (it.physical?.splitCore && !it.spareDraft && !surface.style.getPropertyValue('--ilg-second-filter')) {
+                // Bind both references together so the first wrap only flips a class.
+                const id = it.id + '-resize';
+                surface.style.setProperty('--ilg-second-filter', 'url(#' + id + ') url(#' + id + '-core)');
+            }
+            if (it.draft) surface.classList.toggle('ilg-draft-second', !!it.secondHeight);
+            const key = !it.draft ? '--ilg-empty-filter' : it.secondHeight ? '--ilg-second-filter' : '--ilg-draft-filter';
             if (surface.style.getPropertyValue(key) !== value) surface.style.setProperty(key, value);
             if (surface.style.backdropFilter !== 'var(--ilg-active-input-filter)') {
                 surface.style.backdropFilter = 'var(--ilg-active-input-filter)';
@@ -1782,6 +1822,14 @@ function observeSurface(el, it) {
         flickerCapture?.messagePaints('mount', 1);
     }
 }
+function trackTabLens(el) {
+    if (!ttAndroid) return track(el, 'bar');
+    if (items.has(el) || !trackable(el)) return;
+    // The lens already has absolute positioning. Its first ResizeObserver
+    // entry supplies geometry before paint, after the host positions the menu.
+    const it = registerSurface(el, 'bar', false);
+    observeSurface(el, it);
+}
 function track(el, kind) {
     if (items.has(el) || !trackable(el)) return;
     const viewport = kind === 'mes' ? document.getElementById('chat')?.getBoundingClientRect() : null;
@@ -1795,10 +1843,12 @@ function glassBatchAvailable() {
     return S.enabled && (mobilePerformance || (S.engine === 'physical' && S.refract && S.refractMes && canRefract()
         && S.glassStyle !== 'liquid-web'));
 }
-function useNvwaMountExperiment() { return S.labPostMount === true && glassBatchAvailable(); }
+function useNvwaMountExperiment() { return (S.labPostMount === true || maxPerformance()) && glassBatchAvailable(); }
 function useChatLayoutOptimization() { return S.enabled && S.labCardLayout === true; }
 function syncChatHostPerformance() {
-    syncHostPerformance(S.enabled && S.labDepthScan === true, useChatLayoutOptimization(), S.enabled && ttMobile);
+    const boost = maxPerformance();
+    setMapCacheBoost(boost);
+    syncHostPerformance(boost || (S.enabled && S.labDepthScan === true), boost || useChatLayoutOptimization(), S.enabled && ttMobile);
 }
 
 function trackMessages(elements) {
@@ -1850,6 +1900,8 @@ function untrack(el) {
     it.filter?.remove();
     if (it.warmFrame) window.cancelIdleCallback(it.warmFrame);
     it.inputCore?.filter?.remove();
+    it.spareDraft?.filter?.remove();
+    it.spareDraft?.inputCore?.filter?.remove();
     it.otherInput?.filter?.remove();
     it.otherInput?.webFilter?.remove();
     if (it.backdrop) {
@@ -1863,6 +1915,8 @@ function untrack(el) {
     el.classList.remove('ilg-glass', 'ilg-sheen', 'ilg-clear', 'ilg-phys', 'ilg-adapted', 'ilg-message-backdrop', 'ilg-message-viewport', 'ilg-ios-classic-clip', 'ilg-message-bounded-glass', 'ilg-bounded-hit', 'ilg-control-surface', 'ilg-control-readable', 'ilg-css-surface', 'ilg-composer-liquid', 'ilg-stable-composer');
     el.classList.remove('ilg-bounded-editor', 'ilg-avatar-near', 'ilg-preset-glass', 'ilg-follow-material', 'ilg-lens-refracts-labels');
     if (it.draft !== undefined) {
+        el.classList.remove('ilg-draft-second');
+        el.style.removeProperty('--ilg-second-filter');
         el.style.removeProperty('--ilg-draft-filter');
         el.style.removeProperty('--ilg-empty-filter');
     }
@@ -3657,6 +3711,9 @@ const form = document.getElementById('form_sheld');
 const chatEl = document.getElementById('chat');
 if (ttAndroid) {
     chatEl.addEventListener('scroll', () => scrollGlass.scroll(chatEl), { passive: true });
+    for (const type of ['touchstart', 'touchend', 'touchcancel']) {
+        chatEl.addEventListener(type, scrollGlass.touch, { passive: true, capture: true });
+    }
 }
 const messageActions = createMessageActions(chatEl);
 const messageRendering = createMessageRendering(chatEl, {
@@ -3837,6 +3894,7 @@ function viewportDiagnostic() {
     return{layout:{width:innerWidth,height:innerHeight,dpr:devicePixelRatio},visual:vv?{width:vv.width,height:vv.height,offsetTop:vv.offsetTop,offsetLeft:vv.offsetLeft,scale:vv.scale}:null,
         composerFocused:document.activeElement===document.getElementById('send_textarea'),keyboard:keyboard.status(),chat:{scrollTop:chatEl.scrollTop,scrollHeight:chatEl.scrollHeight,clientHeight:chatEl.clientHeight,readingAnchor:readingAnchor.status()},composer:rect('nonQRFormItems'),form:rect('form_sheld'),ball:{shown:S.enabled&&S.floatBall,keyboardHidden:root.classList.contains('ilg-kb-open'),rect:rect('ilg-ball')},
         rendering:{iosCompatible:iosMaterialActive(),engineRequested:S.engine,largeWebViewMessages:large,largeAndroidMessages:large,boundedMessageBackdrops:bounded,messageWallpaper:messageWallpaper.status(),paths,surfaces},
+        scrollGlass:ttAndroid ? scrollGlass.status() : undefined,
         typography:{mode:!S.enabled||!S.font?'host':androidHost?'system':'unified',status:document.fonts?.status||'unavailable',...fontActivity},
         appearance:{requested:S.tone,actual:appearanceMode(),lightThumbnail:!!wallThumb('light'),darkThumbnail:!!wallThumb('dark'),customThumbnail:!!customWallThumb(),chatBackgroundLocked:chatBgLocked(),lastAction:lastAppearanceAction},
         wallpapers:bundledWallpapers.status(),wallpaperRefraction:iosWallpaper.status(),ttPerformance:ttPerformance.status(),workers:{reflections:reflections.status(),ball:((({mode,reason,suspended,pending,failures})=>({mode,reason,suspended,pending,failures}))(ballGlass.status()))},lighting:lighting.status(),captureNote:'Frame intervals describe page callbacks, not display flicker detection'};
@@ -3844,8 +3902,17 @@ function viewportDiagnostic() {
 // The comparison is temporary. It never writes the saved preference.
 let inputComparison = null;
 function syncInputComparison() {
-    const light = inputComparison === null ? S.ttLightInput === true : inputComparison === 'light';
-    document.getElementById('form_sheld')?.classList.toggle('ilg-tt-light-input', ttAndroid && S.enabled && light);
+    const light = inputComparison === null ? (maxPerformance() || S.ttLightInput === true) : inputComparison === 'light';
+    const form = document.getElementById('form_sheld');
+    const active = ttAndroid && S.enabled && light;
+    if (!form || form.classList.contains('ilg-tt-light-input') === active) return;
+    form.classList.toggle('ilg-tt-light-input', active);
+    // A switch or the end of a comparison may need a full-size lens immediately.
+    const bar = document.getElementById(S.composerLayout === 'split' ? 'ilg-composer-input-glass' : 'nonQRFormItems');
+    const item = items.get(bar);
+    if (!item) return;
+    item.inputPair = false;
+    if (S.enabled && item.renderPath === 'native-input') paint(bar);
 }
 const CAPTURE_SCENARIOS = {
     ...(ttAndroid ? {inputGlass:['输入框玻璃对照', ['开始后马上点输入框，输入几个字，保持键盘打开。', '输入框聚焦且有字后，剩余时间均分为原版、轻量、原版三段。请让文字留在框里，不要发送、删除或滚动。', '结束时自动恢复设置，点击“导出诊断”查看记录。']]} : {}),
@@ -3890,7 +3957,7 @@ const interactionDiagnostics=createInteractionDiagnostics({snapshot:viewportDiag
     const text=reason+'（实际 '+(result.durationMs/1000).toFixed(1)+' 秒）。'+(missing?'未记录到：'+result.coverage.missing.map(key=>labels[key]||key).join('、')+'。建议按上方步骤重新采集；如果已复现问题，也可导出这次结果。':'点击屏幕提示条的“导出诊断”，把下载的 TXT 文件发回即可。');
     const scenario=document.getElementById('ilg-capture-scenario');if(scenario)scenario.disabled=false;
     const lightSwitch=document.getElementById('ilg-opt-ttLightInput');
-    if(lightSwitch) lightSwitch.disabled=false;
+    if(lightSwitch) lightSwitch.disabled=maxPerformance();
     const status=document.getElementById('ilg-capture-state');if(status)status.textContent=text;
     const button=document.getElementById('ilg-capture-start');if(button)button.textContent='重新采集 15 秒';
     const badge=captureBadge();badge.querySelector('span').textContent=missing?'采集结束 · 有未测操作':'采集结束';
@@ -4011,7 +4078,9 @@ function iosTrialReport() {
         '折射引擎: ' + ENGINE_NAMES.refraction,
         '界面轮廓计算: ' + JSON.stringify(reflections.status()),
         '消息渲染: ' + JSON.stringify(messageRendering.status()),
-        '聊天优化: ' + JSON.stringify({ttLightInput:ttAndroid && S.ttLightInput===true,scrollGlass:ttAndroid && scrollGlass.status(),bridge:getHostPerformanceCapabilities(), batch:useNvwaMountExperiment(),
+        ...(ttMobile ? ['TT 聊天虚拟化: ' + JSON.stringify(ttChatSurfaceStatus(chatEl))] : []),
+        '物理折射贴图缓存: ' + JSON.stringify(mapCacheStatus()),
+        '聊天优化: ' + JSON.stringify({ttMaxPerformance:maxPerformance(),ttLightInput:ttAndroid && (maxPerformance() || S.ttLightInput===true),scrollGlass:ttAndroid && scrollGlass.status(),bridge:getHostPerformanceCapabilities(), batch:useNvwaMountExperiment(),
             ttStreamStyles:ttStreamStyles ?? null, activeStreams:ttStreamParents.size}),
         '悬浮球计算: ' + JSON.stringify((({mode, reason, suspended, active, pending, workerFrames, syncFrames, coalesced, failures, cacheEntries}) => ({mode, reason, suspended, active, pending, workerFrames, syncFrames, coalesced, failures, cacheEntries}))(ballGlass.status())),
         '配套壁纸恢复: ' + JSON.stringify(bundledWallpapers.status()),
@@ -4331,8 +4400,14 @@ function buildPanel() {
         document.getElementById('ilg-opt-compatibilityMode').value = S.compatibilityMode === 'blur' ? 'blur' : 'auto';
         document.getElementById('ilg-compat-hint').textContent = compatibilityHint();
         document.getElementById('ilg-status').textContent = statusText();
-        document.getElementById('ilg-opt-ttLightInput').closest('label').hidden = !ttAndroid;
-        document.getElementById('ilg-opt-ttFastScroll').closest('label').hidden = !ttAndroid;
+        const boost = maxPerformance();
+        for (const key of ['ttMaxPerformance','ttLightInput','ttFastScroll']) {
+            const control = document.getElementById('ilg-opt-' + key);
+            control.closest('label').hidden = !ttAndroid;
+            if (key === 'ttMaxPerformance') continue;
+            control.disabled = boost || (key === 'ttLightInput' && inputComparison !== null);
+            if (boost) control.checked = true;
+        }
         const hostPerformance = getHostPerformanceCapabilities();
         const availability = {
             labDepthScan: S.enabled && (hostPerformance.depthScan || hostPerformance.messageTags),
@@ -4341,8 +4416,9 @@ function buildPanel() {
         };
         for (const [key, available] of Object.entries(availability)) {
             const control = document.getElementById(`ilg-opt-${key}`);
-            control.disabled = !available;
-            control.closest('label').classList.toggle('ilg-row-off', !available);
+            control.disabled = !available || boost;
+            if (boost) control.checked = !!available;
+            control.closest('label').classList.toggle('ilg-row-off', control.disabled);
             control.setAttribute('aria-describedby', 'ilg-performance-status');
         }
         const availableScans = [hostPerformance.depthScan && '楼层', hostPerformance.messageTags && '角色标签',
@@ -4458,6 +4534,14 @@ function buildPanel() {
         S[k] = e.target.checked;
         if (PERFORMANCE_TOGGLES.has(k)) {
             syncChatHostPerformance();
+            ctx.saveSettingsDebounced();
+            return;
+        }
+        if (k === 'ttMaxPerformance') {
+            syncChatHostPerformance();
+            syncInputComparison();
+            scrollGlass.settle();
+            sync();
             ctx.saveSettingsDebounced();
             return;
         }

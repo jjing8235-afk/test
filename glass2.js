@@ -149,7 +149,26 @@ function buildTiles(r, bez, L, dpr, normals) {
 // 只有启用光照或厚度阴影时才需要法线贴图；位移贴图始终保持原精度。
 const needsNormals = o => o.specular > 0 || o.edgeShade > 0 || o.fresnel > 0 || o.caustic > 0;
 const cache = new Map();
-let cachedChars = 0;
+let maxEntries = 80, maxChars = 4194304;
+let cachedChars = 0, hits = 0, misses = 0, evictions = 0, oversized = 0;
+// Encoded URL lengths do not include decoded textures or GPU allocations.
+export function mapCacheStatus() {
+    return {entries:cache.size, encodedChars:cachedChars, maxEntries, maxChars, hits, misses, evictions, oversized};
+}
+// Maximum occupancy, never preallocated. Shrinking the budget keeps hot maps.
+export function setMapCacheBoost(enabled) {
+    maxEntries = enabled ? 256 : 80;
+    maxChars = enabled ? 16777216 : 4194304;
+    trimMaps(0, 0);
+}
+function trimMaps(entries, chars) {
+    while (cache.size && (cache.size + entries > maxEntries || cachedChars + chars > maxChars)) {
+        const first = cache.keys().next().value;
+        cachedChars -= mapChars(cache.get(first));
+        cache.delete(first);
+        evictions++;
+    }
+}
 const mapChars = m => (m.full ? [m.full] : Object.values(m.tiles)).reduce((n, p) => n + p.d.length + (p.n?.length || 0), 0);
 export function getMaps(w, h, r, o) {
     // 弧面最宽占短边的 30%（放大镜截面 40%），小玻璃中间留出平坦区；厚度同比缩小，边缘的“坡度”和大玻璃一致
@@ -161,20 +180,22 @@ export function getMaps(w, h, r, o) {
     const key = [tiled ? 'T' : `${w}x${h}`, Math.round(r), o.profile, bez, thick, o.ior, mag, dpr, normals].join('|');
     let m = cache.get(key);
     if (!m) {
+        misses++;
         const L = lut(o.profile, bez, thick, o.ior, mag);
         m = tiled ? buildTiles(Math.round(r), bez, L, dpr, normals) : buildFull(w, h, r, bez, L, dpr, normals);
         const chars = mapChars(m);
-        if (chars <= 4194304) {
-            while (cache.size && (cache.size >= 80 || cachedChars + chars > 4194304)) {
-                const first = cache.keys().next().value; cachedChars -= mapChars(cache.get(first)); cache.delete(first);
-            }
+        if (chars <= maxChars) {
+            trimMaps(1, chars);
             cache.set(key, m); cachedChars += chars;
-        }
+        } else oversized++;
     }
-    else { cache.delete(key); cache.set(key, m); }
+    else { hits++; cache.delete(key); cache.set(key, m); }
     return m;
 }
-export function clearMaps() { cache.clear(); cachedChars = 0; }
+export function clearMaps() {
+    cache.clear();
+    cachedChars = hits = misses = evictions = oversized = 0;
+}
 
 // 光源方向 → 颜色矩阵：输出白色，透明度 = 法线 · 光源方向（sign=-1 时取对面那条反光）。0=右，90=上，135=左上
 export function lightRow(deg, sign) {

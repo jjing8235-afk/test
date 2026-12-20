@@ -86,7 +86,12 @@ export function createIOSWallpaperRefraction({background,onReady=()=>{},win=wind
             item.plane.style.backgroundPosition = position;
             if (item.rim) item.rim.style.backgroundPosition = position;
         }
-        if (item.rim && item.rim.hidden !== !rimFilter) item.rim.hidden = !rimFilter;
+        // Keep [hidden] out of :has() selectors. Otherwise even hiding an
+        // unrelated native menu can invalidate every visible chat row.
+        if (item.rim && item.rim.hidden !== !rimFilter) {
+            item.rim.hidden = !rimFilter;
+            item.rim.classList.toggle('ilg-rim-off', !rimFilter);
+        }
         reason = 'ready';
         return true;
     }

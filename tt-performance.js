@@ -61,15 +61,30 @@ export function createTTPerformanceEngine({ isBusy = () => false } = {}) {
 function createScrollGlass({ enabled, restore }) {
     const waiting = new Set();
     let last = -Infinity, position = 0, timer = 0, deferred = 0, restored = 0;
+    let touching = false, batches = 0;
+    // WebView may deliver scroll events in bursts. A short gap while dragging
+    // isn't a release. Keep a safety timeout for interrupted touch sequences.
+    function schedule() {
+        clearTimeout(timer);
+        timer = setTimeout(settle, touching ? 800 : 220);
+    }
+    function touch(event) {
+        touching = event.type !== 'touchcancel' && event.targetTouches.length > 0;
+        if (timer) schedule();
+    }
     function settle() {
         clearTimeout(timer);
         timer = 0;
+        touching = false;
         last = -Infinity;
         if (!waiting.size) return;
         const rows = [...waiting].filter(el => el.isConnected);
         waiting.clear();
         restored += rows.length;
-        if (rows.length) restore(rows);
+        if (rows.length) {
+            batches++;
+            restore(rows);
+        }
     }
     function scroll(chat) {
         if (!enabled()) return;
@@ -80,8 +95,7 @@ function createScrollGlass({ enabled, restore }) {
             last = t;
             if (elapsed > 100 || distance < Math.max(8, elapsed * 0.75)) return;
         }
-        clearTimeout(timer);
-        timer = setTimeout(settle, 110);
+        schedule();
     }
     function defer(el, item) {
         if (!item.visible && waiting.delete(el)) return item.renderPath === 'blur';
@@ -91,6 +105,6 @@ function createScrollGlass({ enabled, restore }) {
         deferred++;
         return true;
     }
-    return { scroll, settle, defer, release: el => waiting.delete(el),
-        status: () => ({ enabled: !!enabled(), pending: waiting.size, deferred, restored }) };
+    return { scroll, touch, settle, defer, release: el => waiting.delete(el),
+        status: () => ({ enabled: !!enabled(), active: !!timer, touching, pending: waiting.size, deferred, restored, batches }) };
 }
