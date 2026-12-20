@@ -48,10 +48,49 @@ export function createTTPerformanceEngine({ isBusy = () => false } = {}) {
     };
     void connectLayout();
     return {
-        markInputActivity,
+        markInputActivity, createScrollGlass,
         canRunBackgroundWork: backgroundAllowed,
         requestBackground,
         status: () => ({ hostLayout, inputBusy: Math.max(0, Math.round(busyUntil - now())), inputBursts, idleQueued, idleStarted, idleSkipped, layout: lastLayout }),
         destroy() { try { unsubscribe?.(); } catch {} unsubscribe = null; busyUntil = 0; },
     };
+}
+
+// Two samples distinguish a fling from a single anchor correction. Once in
+// motion, don't read scrollTop again until the next gesture.
+function createScrollGlass({ enabled, restore }) {
+    const waiting = new Set();
+    let last = -Infinity, position = 0, timer = 0, deferred = 0, restored = 0;
+    function settle() {
+        clearTimeout(timer);
+        timer = 0;
+        last = -Infinity;
+        if (!waiting.size) return;
+        const rows = [...waiting].filter(el => el.isConnected);
+        waiting.clear();
+        restored += rows.length;
+        if (rows.length) restore(rows);
+    }
+    function scroll(chat) {
+        if (!enabled()) return;
+        if (!timer) {
+            const t = now(), elapsed = t - last, y = chat.scrollTop;
+            const distance = Math.abs(y - position);
+            position = y;
+            last = t;
+            if (elapsed > 100 || distance < Math.max(8, elapsed * 0.75)) return;
+        }
+        clearTimeout(timer);
+        timer = setTimeout(settle, 110);
+    }
+    function defer(el, item) {
+        if (!item.visible && waiting.delete(el)) return item.renderPath === 'blur';
+        if (!timer || !item.visible || !item.bubbleReading || item.renderPath !== 'blur'
+            || item.largeWebView || !enabled() || el.querySelector('.edit_textarea')) return false;
+        waiting.add(el);
+        deferred++;
+        return true;
+    }
+    return { scroll, settle, defer, release: el => waiting.delete(el),
+        status: () => ({ enabled: !!enabled(), pending: waiting.size, deferred, restored }) };
 }

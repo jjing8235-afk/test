@@ -56,7 +56,11 @@ try{
    for(const top of [0,1200,2400]){
     await page.locator('#chat').evaluate((el,top)=>{el.scrollTop=top},top);await page.waitForTimeout(80);
     const frame=await page.evaluate(()=>__ttReadingProbe.surface('#large-message'));
-    check('foldable-'+width+'-'+top,width<600?frame.backdropRect.height===frame.rect.height:frame.backdropRect.height<=717&&frame.backdropRect.top<=Math.max(frame.rect.top,frame.chatRect.top)+2&&frame.backdropRect.bottom>=Math.min(frame.rect.bottom,frame.chatRect.bottom)-2,frame);
+    // Double bubbles use one clipped sticky viewport on both displays.
+    const { backdropRect: plane, rect: row, chatRect: chat } = frame;
+    check('foldable-'+width+'-'+top, frame.clipCount === 1 && plane.height <= 717
+        && plane.top <= Math.max(row.top, chat.top) + 2 && plane.bottom >= Math.min(row.bottom, chat.bottom) - 2
+        && plane.left <= Math.max(row.left, chat.left) + 2 && plane.right >= Math.min(row.right, chat.right) - 2, frame);
    }
   }
  }

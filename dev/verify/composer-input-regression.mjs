@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import vm from 'node:vm';
+import { createTTPerformanceEngine } from '../../tt-performance.js';
+const ttPerformance = createTTPerformanceEngine();
 
 const source = fs.readFileSync(new URL('../../index.js',import.meta.url),'utf8');
 const start = source.indexOf('let inputMaterialReadable =');
@@ -16,7 +18,7 @@ for (const ttMobile of [true,false]) {
     };
     const S = {enabled:true,composerLayout:'split'};
     vm.runInNewContext(source.slice(start,end),{
-        S,document,ttMobile,items:new Map([[bar,{}]]),scheduleAdapt(){},
+        S,document,ttMobile,ttPerformance,items:new Map([[bar,{}]]),scheduleAdapt(){},
         root:{classList:{contains:()=>shown,toggle:(_,v)=>{shown=v;}}},
         requestAnimationFrame:fn=>frames.push(fn),paint:()=>paints.push(shown),
     });
@@ -49,7 +51,7 @@ console.log('Composer composition, replacement, deletion and disable passed');
     const bar = { isConnected: true, style: { backdropFilter: 'var(--ilg-active-input-filter)' },
         classList: { toggle(key, on) { assert.equal(key, 'ilg-control-readable'); readable = on; } } };
     const ctx = {
-        S: {enabled:true, composerLayout:'split'}, ttMobile: true, items: new Map([[bar,item]]),
+        S: {enabled:true, composerLayout:'split'}, ttMobile: true, ttPerformance, items: new Map([[bar,item]]),
         root: {classList: {contains: () => false, toggle() {}}},
         document: { getElementById: id => id === target.id ? target : bar, addEventListener(type, fn) {listeners[type]=fn;} },
         requestAnimationFrame: fn => frames.push(fn),

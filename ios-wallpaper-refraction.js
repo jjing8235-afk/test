@@ -77,7 +77,9 @@ export function createIOSWallpaperRefraction({background,onReady=()=>{},win=wind
         if (compositorScroll && item.transform !== transform) {
             item.transform = transform;
             item.plane.style.transform = transform;
-            if (item.rim) item.rim.style.transform = transform;
+            // A stationary rim can rasterize with its parent. Forcing a separate
+            // 3D layer makes Chromium composite the full RGB filter every frame.
+            if (item.rim) item.rim.style.transform = `translate(${-host.left}px,${-host.top}px)`;
         }
         if (item.position !== position) {
             item.position = position;
@@ -129,7 +131,7 @@ export function createIOSWallpaperRefraction({background,onReady=()=>{},win=wind
                 const rim=doc.createElement('div');rim.className=rimClass;rim.setAttribute('aria-hidden','true');
                 rim.style.inset=`-${bleed}px`;
                 rim.style.setProperty('--ilg-wallpaper-bleed',`${bleed}px`);
-                item.plane.after(rim);item.rim=rim;item.key=null;item.position=null;
+                item.plane.after(rim);item.rim=rim;item.key=null;item.position=null;item.transform=null;
             }else if(!rimGeometry)releaseRim(item);
             item.filter=filter;item.rimGeometry=rimGeometry;
             const ok = update(measure(el, item), measureWallpaper(src));

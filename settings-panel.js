@@ -91,7 +91,7 @@ export function createSettingsPanel({host, content, appearance, typography, vers
  const status=['ilg-status','ilg-opt-themeStatus'].map(id=>staging.querySelector('#'+id));
  disclosure('diagnostics',engines.performance||'基础效果与性能',[opt('refract'),opt('refractMes'),opt('engine'),opt('icons'),opt('float'),opt('font')],'优先响应交互，复用玻璃资源；基础效果和回退选项也可在这里调整。');
  card('diagnostics','通知兼容',[opt('unifyToasts')]);
- card('diagnostics','聊天性能实验',[opt('ttLightInput'),opt('labDepthScan'),opt('labPostMount'),opt('labCardLayout')],staging.querySelector('#ilg-performance-status'));
+ card('diagnostics','聊天性能实验',[opt('ttFastScroll'),opt('ttLightInput'),opt('labDepthScan'),opt('labPostMount'),opt('labCardLayout')],staging.querySelector('#ilg-performance-status'));
  card('diagnostics','当前状态',status);
  card('diagnostics','环境适配',[staging.querySelector('#ilg-ios-material-setting'),opt('iosSvgTrial')]);
  const reportWrap=staging.querySelector('#ilg-opt-iosReportWrap'),cardReport=block('ilg-card-report-copy');

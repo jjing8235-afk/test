@@ -4084,7 +4084,7 @@ html.ilg body.bubblechat #chat :is(.ilg-message-wallpaper-plane, .ilg-message-wa
     position: absolute;
     pointer-events: none;
 }
-html.ilg.ilg-tt-android body.bubblechat #chat :is(.ilg-message-wallpaper-plane, .ilg-message-wallpaper-rim) {
+html.ilg.ilg-tt-android body.bubblechat #chat .ilg-message-wallpaper-plane {
     will-change: transform;
 }
 /* A compact TT editor fits in a single plane. Keep its crop independent

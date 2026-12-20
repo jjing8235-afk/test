@@ -41,7 +41,7 @@ window.__ilgLoaded = new URL('.', import.meta.url).pathname;
 let studioUI = null;
 let flickerCapture = null, flickerReport = null;
 const MODULE = 'iosLiquidGlass';
-const BUILD_VERSION = '2.0.10-test.43-topinfo.25';
+const BUILD_VERSION = '2.0.10-test.43-topinfo.30';
 const MAX_INNER_GLASS_BLUR = 16;
 const ENGINE_NAMES = Object.freeze({performance:'御风性能引擎',refraction:'棱光折射引擎'});
 const NS = 'http://www.w3.org/2000/svg';
@@ -625,7 +625,7 @@ const DEFAULTS = {
     enabled: true, float: true, islands: true, fold: true, topShortcut1: '', topShortcut2: '', qrFold: true, composerLayout: 'split', home: true, toneBtn: true, homeName: 'NVWA 用户', icons: true, refract: true, refractMes: true, font: true, tone: 'time', dayStart: 7, dayEnd: 19, avatar: 'line', orb: true, panelRead: true, dock: false, floatBall: true, ballSnap: true, ballFuse: true, ballSide: 'right', ballY: 0.62, ballFx: 0.92, ballFy: 0.6, ballDock: false,
     webPreset: 'clear', mobileTilt: false, glassStyle: 'original', engine: 'physical', follow: true, pLight: 135, customTextTone: 'auto', customWallpaper: '', dayWallpaper: '', nightWallpaper: '', previousToneWall: '', readingStyle: 'warm', proseLeading: 0, proseInset: 0, typography: null,
     unifyToasts: false,
-    labDepthScan: false, labPostMount: false, labCardLayout: false, ttLightInput: false,
+    labDepthScan: false, labPostMount: false, labCardLayout: false, ttLightInput: false, ttFastScroll: true,
     // 自然弧度没写的参数（厚度、折射率等，只给物理折射截面用）沿用清透立体的
     ...PRESETS.depth[1], ...PRESETS.natural[1],
     scale: 95, bevel: 30, curve: 2.2, aberration: 8,
@@ -668,6 +668,7 @@ const TOGGLES = [
     ['labPostMount', '分批处理玻璃卡片'],
     ['labCardLayout', '合并键盘控件查询'],
     ['ttLightInput', '输入框轻量玻璃'],
+    ['ttFastScroll', '双层气泡快速滚动时暂缓新楼层折射，停下后恢复'],
     ['enabled', '启用液态玻璃美化'],
     ['float', '顶栏和输入框悬浮在聊天内容上方'],
     ['icons', 'iOS 风格图标'],
@@ -886,6 +887,12 @@ svg.innerHTML = '<defs></defs>';
 // Keep mutable filter definitions outside body: TT's body:has() selectors
 // otherwise invalidate the entire chat when an input filter changes size.
 const ttAndroid = androidHost && window.__TAURITAVERN_HOST__?.platform === 'android';
+const scrollGlass = ttPerformance.createScrollGlass({
+    enabled: () => ttAndroid && S.enabled && S.ttFastScroll && S.refract && S.refractMes && canRefract()
+        && S.engine === 'physical' && S.glassStyle === 'original' && S.bubbleStyle === 'double'
+        && !document.body.classList.contains('no-blur'),
+    restore: rows => paintMany(rows, 'scroll-settled'),
+});
 const separateInputCore = ttAndroid && supportsFilter('url(#ilg-lens) url(#ilg-core)');
 (ttAndroid ? document.documentElement : document.body).appendChild(svg);
 const defs = svg.firstChild;
@@ -1723,6 +1730,9 @@ const io = new IntersectionObserver(entries => {
         if (stableEdit) e.target.classList.toggle('ilg-avatar-near', it.visible);
         if (it.visible) visibleItems.add(e.target);
         else visibleItems.delete(e.target);
+        // Offscreen double bubbles already have their normal CSS backdrop.
+        // Keep it while passing through, without touching the row's inline style.
+        if (ttAndroid && scrollGlass.defer(e.target, it)) continue;
         changed.push(e.target);
     }
     if (enteringCards.length) classifyQueuedCards(enteringCards, 'intersection', changed);
@@ -1824,6 +1834,7 @@ function trackMessages(elements) {
 }
 
 function untrack(el) {
+    if (ttAndroid) scrollGlass.release(el);
     lensWallpaper.release(el);
     composerTools.release(el);
     releaseTrayHeading(el);
@@ -1882,7 +1893,11 @@ function scan() {
 let ballRefresh = null;
 function repaintAll() { paintMany([...items.keys()], 'global'); ballRefresh?.(); }
 function repaintVisible(reason) { paintMany([...visibleItems], reason); ballRefresh?.(); }
-function clearAll() { [...items.keys()].forEach(untrack); cache.clear(); clearMaps(); }
+function clearAll() {
+    [...items.keys()].forEach(untrack);
+    scrollGlass.settle();
+    cache.clear(); clearMaps();
+}
 
 // 顶栏分组悬浮岛：图标按功能分三组，每组后面画一块独立的玻璃。图标和抽屉面板都不动，抽屉是按整个图标区定位的
 const holder = document.getElementById('top-settings-holder');
@@ -3640,6 +3655,9 @@ function applyRoot() {
 // 输入框高度变化时同步底部留白；仅在扩展启用且宿主允许自动滚动时保持贴底
 const form = document.getElementById('form_sheld');
 const chatEl = document.getElementById('chat');
+if (ttAndroid) {
+    chatEl.addEventListener('scroll', () => scrollGlass.scroll(chatEl), { passive: true });
+}
 const messageActions = createMessageActions(chatEl);
 const messageRendering = createMessageRendering(chatEl, {
     onReset(el) { if (items.has(el)) { ro.unobserve(el); ro.observe(el); } },
@@ -3993,7 +4011,7 @@ function iosTrialReport() {
         '折射引擎: ' + ENGINE_NAMES.refraction,
         '界面轮廓计算: ' + JSON.stringify(reflections.status()),
         '消息渲染: ' + JSON.stringify(messageRendering.status()),
-        '聊天优化: ' + JSON.stringify({ttLightInput:ttAndroid && S.ttLightInput===true,bridge:getHostPerformanceCapabilities(), batch:useNvwaMountExperiment(),
+        '聊天优化: ' + JSON.stringify({ttLightInput:ttAndroid && S.ttLightInput===true,scrollGlass:ttAndroid && scrollGlass.status(),bridge:getHostPerformanceCapabilities(), batch:useNvwaMountExperiment(),
             ttStreamStyles:ttStreamStyles ?? null, activeStreams:ttStreamParents.size}),
         '悬浮球计算: ' + JSON.stringify((({mode, reason, suspended, active, pending, workerFrames, syncFrames, coalesced, failures, cacheEntries}) => ({mode, reason, suspended, active, pending, workerFrames, syncFrames, coalesced, failures, cacheEntries}))(ballGlass.status())),
         '配套壁纸恢复: ' + JSON.stringify(bundledWallpapers.status()),
@@ -4314,6 +4332,7 @@ function buildPanel() {
         document.getElementById('ilg-compat-hint').textContent = compatibilityHint();
         document.getElementById('ilg-status').textContent = statusText();
         document.getElementById('ilg-opt-ttLightInput').closest('label').hidden = !ttAndroid;
+        document.getElementById('ilg-opt-ttFastScroll').closest('label').hidden = !ttAndroid;
         const hostPerformance = getHostPerformanceCapabilities();
         const availability = {
             labDepthScan: S.enabled && (hostPerformance.depthScan || hostPerformance.messageTags),
@@ -4439,6 +4458,11 @@ function buildPanel() {
         S[k] = e.target.checked;
         if (PERFORMANCE_TOGGLES.has(k)) {
             syncChatHostPerformance();
+            ctx.saveSettingsDebounced();
+            return;
+        }
+        if (k === 'ttFastScroll') {
+            scrollGlass.settle();
             ctx.saveSettingsDebounced();
             return;
         }
