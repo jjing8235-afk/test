@@ -29,6 +29,16 @@ Object.assign(context,{
   queueMicrotask:fn=>microtasks.push(fn),onViewportChange:fn=>{viewportChanged=fn;return ()=>{};},
 });
 vm.runInNewContext('globalThis.controller=createReadingAnchor({chat,enabled:()=>true,stableEdit:true});',context);
+// Android tablet: a 51px top inset disappears with the chat already at scrollTop 0.
+chat.scrollTop=0;
+const firstRow=chat.children[0], bounds=firstRow.getBoundingClientRect;
+firstRow.getBoundingClientRect=()=>({top:51,bottom:351});
+context.controller.capture();
+firstRow.getBoundingClientRect=bounds;
+for(let i=0;i<32;i++) context.controller.restore();
+assert.equal(chat.scrollTop,0);
+assert.equal(context.controller.status().restores,0,'Do not repeatedly write an unreachable position');
+assert.equal(context.controller.anchor,null);
 const row=chat.children[4];
 Object.assign(row,{parentElement:chat,matches:()=>false});
 chat.getBoundingClientRect=()=>({top:0,bottom:chat.clientHeight});

@@ -144,5 +144,20 @@ await page.locator('.ilg-composer-tabs:visible [data-pane="chat"]').focus();awai
 await page.locator('.ilg-composer-tabs:visible [data-pane="tools"]').click();await page.locator('#third-party').click();check('Original third-party action fires once',await page.evaluate(()=>__calls===1));
 await page.evaluate(()=>{__ui.setEnabled(false);window.jQuery=undefined;window.$=undefined;__ui.setEnabled(true);});await page.locator('#options_button').click();check('TT native launcher works without jQuery',await page.locator('#extensionsMenu').isVisible());
 await page.keyboard.press('Escape');check('Escape returns focus to plus',await page.locator('#options_button').evaluate(e=>document.activeElement===e));
+await page.evaluate(()=>__ui.setEnabled(true,true));
+for(const [id,kind] of [['options_button','chat'],['extensionsMenuButton','tools'],['ilg-qr-toggle','quick'],['options_button','chat']]){
+ const trigger=page.locator('#'+id);
+ check('Classic trigger visible: '+kind, await trigger.isVisible());
+ await trigger.click();
+ const selected=page.locator('.ilg-composer-tabs:visible [aria-selected="true"]');
+ check('Classic opens one shared tray: '+kind, await selected.count()===1 && await selected.getAttribute('data-pane')===kind);
+}
+await page.locator('.ilg-composer-tabs:visible [data-pane="tools"]').click();
+await page.keyboard.press('Escape');
+check('Escape focuses the classic tools button',await page.locator('#extensionsMenuButton').evaluate(el=>document.activeElement===el));
+await page.evaluate(()=>{__ui.setEnabled(true);__ui.setEnabled(true,true);});
+await page.locator('#extensionsMenuButton').click();
+await page.locator('#third-party').click();
+check('Classic switch preserves the original handler once',await page.evaluate(()=>__calls===2));
 await page.evaluate(()=>__ui.setEnabled(false));check('Disable removes owned tabs and plugin layout classes',await page.locator('.ilg-composer-tabs,.ilg-tool-row,.ilg-tool-group,.ilg-composer-open').count()===0);check('No browser errors',errors.length===0);
 const result={passed:true,engine,checks,ttSource:tt,scope:'Actual pinned TT menu controller in an isolated browser, not a physical TT device'};if(process.env.NVWA_RESULT_FILE)await fs.writeFile(process.env.NVWA_RESULT_FILE,JSON.stringify(result,null,2));console.log(JSON.stringify(result,null,2));}finally{await browser?.close();await new Promise(r=>server.close(r));}

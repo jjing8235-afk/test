@@ -41,7 +41,7 @@ window.__ilgLoaded = new URL('.', import.meta.url).pathname;
 let studioUI = null;
 let flickerCapture = null, flickerReport = null;
 const MODULE = 'iosLiquidGlass';
-const BUILD_VERSION = '2.0.10-test.43-topinfo.32';
+const BUILD_VERSION = '2.0.10-test.43-topinfo.33';
 const MAX_INNER_GLASS_BLUR = 16;
 const ENGINE_NAMES = Object.freeze({performance:'御风性能引擎',refraction:'棱光折射引擎'});
 const NS = 'http://www.w3.org/2000/svg';
@@ -895,9 +895,12 @@ const scrollGlass = ttPerformance.createScrollGlass({
     restore: rows => paintMany(rows, 'scroll-settled'),
 });
 function maxPerformance() { return ttAndroid && S.enabled && S.ttMaxPerformance === true; }
+// Share the saved .32 switch with browser ST. Keep other TT hosts unchanged.
+const browserST = !window.__TAURITAVERN_HOST__;
+const singlePassAvailable = browserST || ttAndroid;
 // Keep the preset intact. A nonzero spread turns one displacement into three.
 function physicalSpread(value = S.pAberration) {
-    return ttAndroid && S.glassStyle === 'original' && !S.ttDispersion ? 0 : value;
+    return singlePassAvailable && S.glassStyle === 'original' && !S.ttDispersion ? 0 : value;
 }
 const separateInputCore = ttAndroid && supportsFilter('url(#ilg-lens) url(#ilg-core)');
 (ttAndroid ? document.documentElement : document.body).appendChild(svg);
@@ -1478,7 +1481,7 @@ function paint(el, geo) {
     const adapted = it.kind === 'clearPanel';
     const tabLens = el.classList.contains('ilg-composer-lens-glass');
     const wasFollowing = it.followMaterial;
-    const mergedTools = composer && root.classList.contains('ilg-merged-tools');
+    const mergedTools = composer && root.classList.contains('ilg-tool-panels');
     it.followMaterial = adapted || tabLens || mergedTools;
     el.classList.toggle('ilg-follow-material', it.followMaterial);
     const cssMode = cssGlassActive();
@@ -1938,8 +1941,25 @@ function untrack(el) {
 function scan() {
     if (!S.enabled) return;
     const inputSurfaces = S.composerLayout === 'split' ? '#nonQRFormItems > .ilg-composer-glass' : PILL_SEL;
-    document.querySelectorAll(S.islands ? inputSurfaces : '#top-bar, ' + inputSurfaces).forEach(el => track(el, 'bar'));
-    document.querySelectorAll(PANEL_SEL).forEach(el => track(el, 'panel'));
+    const bars = document.querySelectorAll(S.islands ? inputSurfaces : '#top-bar, ' + inputSurfaces);
+    const panels = document.querySelectorAll(PANEL_SEL);
+    if (browserST) {
+        // Register drawers together so class changes do not force layout between measurements.
+        const added = [];
+        for (const [nodes,kind] of [[bars,'bar'],[panels,'panel']]) {
+            for (const el of nodes) {
+                if (items.has(el) || !trackable(el)) continue;
+                const it = registerSurface(el, kind, true);
+                observeSurface(el, it);
+                added.push(el);
+            }
+        }
+        added.filter(el => getComputedStyle(el).position === 'static').forEach(el => positionSurface(el, items.get(el)));
+        if (added.length) paintMany(added, 'initial-surfaces');
+    } else {
+        bars.forEach(el => track(el, 'bar'));
+        panels.forEach(el => track(el, 'panel'));
+    }
     const bubble = document.body.classList.contains('bubblechat');
     const messages = document.querySelectorAll(`#chat ${MES_SEL}`);
     if (bubble) trackMessages(messages);
@@ -2607,7 +2627,7 @@ function syncToneBtn() {
     toneIcon.title = label;
     toneIcon.setAttribute('aria-label', label);
     if (toneIcon.dataset.mode !== mode) { toneIcon.dataset.mode = mode; toneIcon.innerHTML = appearanceSvg(mode); }
-    syncAppearancePanel();
+    if (!browserST || document.getElementById('ilg-studio')?.open) syncAppearancePanel();
 }
 function closeAppearancePanel(focus = false) { studioUI?.close(focus); }
 
@@ -2615,7 +2635,7 @@ function closeAppearancePanel(focus = false) { studioUI?.close(focus); }
 // 按钮本身和 data-preset / aria-pressed 不变，点击和“当前是哪档”的判断照旧。
 const PRESET_NOTES = {
     natural: ['自然弧度', '边缘只放大，不扭曲'], ultra: ['超清透', '最薄的边，几乎看不见'], depth: ['清透立体', '清透，带一点厚度'],
-    thin: ['轻薄', '折射轻，玻璃更薄'], standard: ['标准', '中等折射和厚度'], thick: ['厚玻璃', '更厚，边缘更明显'], extreme: ['夸张', ttAndroid ? '最强折射，弧度明显' : '最强折射和色散'],
+    thin: ['轻薄', '折射轻，玻璃更薄'], standard: ['标准', '中等折射和厚度'], thick: ['厚玻璃', '更厚，边缘更明显'], extreme: ['夸张', singlePassAvailable ? '最强折射，弧度明显' : '最强折射和色散'],
 };
 function presetCards() {
     // 放大镜截面没有厚度参数，用弧面宽度折一个；放大倍数折成折射强度
@@ -2953,7 +2973,7 @@ function applyBall() {
     ['form_sheld', 'top-bar', 'extensionTopBar', 'extensionConnectionProfiles'].forEach(id => { const el = document.getElementById(id); if (el) ballRO.observe(el); });
     restoreBall();
 }
-function openAppearancePanel() { closeFoldMenu(); syncAppearancePanel(); studioUI?.open('glass'); }
+function openAppearancePanel() { closeFoldMenu(); ensurePanel(); studioUI?.open('glass'); }
 function applyToneBtn() {
     if (!S.enabled || !S.toneBtn) { toneBtn.remove(); return; }
     const before = document.getElementById('persona-management-button');
@@ -3221,7 +3241,7 @@ function setQrOpen(open) {
 }
 qrToggle.addEventListener('click', () => setQrOpen(!root.classList.contains('ilg-qr-open')));
 qrToggle.addEventListener('keydown', e => {
-    if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setQrOpen(!root.classList.contains('ilg-qr-open')); }
+    if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); qrToggle.click(); }
     if (e.key === 'Escape') setQrOpen(false);
 });
 
@@ -3656,7 +3676,8 @@ function applyRoot() {
     root.classList.toggle('ilg-tt-android', S.enabled && ttPlatform === 'android');
     root.classList.toggle('ilg-webview-edit', S.enabled && stableEdit);
     S.composerLayout = normalizeComposerLayout(S.composerLayout);
-    composerTools.setEnabled(S.enabled && S.composerLayout !== 'classic');
+    applyQrFold();
+    composerTools.setEnabled(S.enabled, S.composerLayout === 'classic');
     syncComposerLayout({root, enabled:S.enabled, layout:S.composerLayout, release:untrack});
     root.classList.toggle('ilg-clear-optics', S.enabled);
     root.classList.toggle('ilg-css-glass', cssGlassActive());
@@ -3687,7 +3708,6 @@ function applyRoot() {
     applySurfaceSettings();
     applyToneBtn();
     applyFold();
-    applyQrFold();
     syncHome();
     queueThink();
     requestAnimationFrame(scheduleFloor);
@@ -3786,8 +3806,8 @@ new MutationObserver(muts => {
 // visible surface mid-transition also rebinds the live Android backdrop filters.
 const materialClasses = ['bubblechat', 'no-blur', 'waifuMode', 'movingUI', 'noShadows', 'reduced-motion',
     'documentstyle', 'big-avatars', 'square-avatars', 'rounded-avatars', 'hideChatAvatars'];
-const androidMaterialState = () => materialClasses.filter(name => document.body.classList.contains(name)).join(' ');
-let bodyMaterial = androidHost && androidMaterialState();
+const materialState = () => materialClasses.filter(name => document.body.classList.contains(name)).join(' ');
+let bodyMaterial = materialState();
 let bodyBubbleMode = document.body.classList.contains('bubblechat');
 new MutationObserver(muts => {
     const bubble = document.body.classList.contains('bubblechat');
@@ -3808,8 +3828,8 @@ new MutationObserver(muts => {
             n.querySelectorAll?.('.ilg-glass').forEach(untrack);
         });
     }
-    if (rescan && androidHost) {
-        const next = androidMaterialState();
+    if (rescan && (androidHost || browserST)) {
+        const next = materialState();
         if (next === bodyMaterial && !bubbleChanged) return;
         bodyMaterial = next;
     }
@@ -4284,7 +4304,7 @@ function buildPanel() {
     });
     wrap.querySelector('.inline-drawer-content').append(createFlickerControls(), captureControls);
     typographyStudio.ui.addEventListener('ilg-type-applied', () => { bookmarkNotice = ''; undoAppearance = null; syncSavedAppearance(); });
-    studioUI = createSettingsPanel({ host, content: wrap, appearance: appearancePanel, typography: typographyStudio.ui, version: BUILD_VERSION, settings: S, engines: ENGINE_NAMES, wallPicker, wallStatus, refreshWallPicker });
+    studioUI = createSettingsPanel({ host, content: wrap, appearance: appearancePanel, typography: typographyStudio.ui, version: BUILD_VERSION, settings: S, engines: ENGINE_NAMES, wallPicker, wallStatus, refreshWallPicker, beforeOpen: syncAppearancePanel });
     updateCaptureInstructions();
 
     document.getElementById('ilg-opt-iosReportCopy').textContent = '导出兼容诊断 TXT';
@@ -4368,10 +4388,10 @@ function buildPanel() {
     });
     const dispersion = document.getElementById('ilg-opt-ttDispersion');
     const syncDispersion = () => {
-        dispersion.closest('label').hidden = !ttAndroid;
+        dispersion.closest('label').hidden = !singlePassAvailable;
         dispersion.checked = !!S.ttDispersion;
         const slider = document.getElementById('ilg-opt-pAberration');
-        slider.closest('.ilg-row').hidden = S.engine !== 'physical' || (ttAndroid && !dispersion.checked);
+        slider.closest('.ilg-row').hidden = S.engine !== 'physical' || (singlePassAvailable && !dispersion.checked);
     };
     dispersion.addEventListener('change', () => {
         S.ttDispersion = dispersion.checked;
@@ -5062,8 +5082,12 @@ window.addEventListener('resize', hideRangeValue);
 document.addEventListener('visibilitychange', () => { if (document.hidden) hideRangeValue(); });
 // 酒馆读预设时是直接改 value（不发 input 事件），所以打开抽屉、切预设之后再统一刷一遍
 document.addEventListener('click', e => { if (e.target.closest?.('.drawer-toggle, .inline-drawer-toggle') && ownsHostControl(e.target)) requestAnimationFrame(paintRanges); }, true);
+let rangeRefreshTimer;
 ['APP_READY', 'SETTINGS_LOADED', 'OAI_PRESET_CHANGED_AFTER', 'PRESET_CHANGED'].forEach(t => {
-    if (ctx.eventTypes[t]) ctx.eventSource.on(ctx.eventTypes[t], () => setTimeout(paintRanges, 50));
+    if (ctx.eventTypes[t]) ctx.eventSource.on(ctx.eventTypes[t], () => {
+        clearTimeout(rangeRefreshTimer);
+        rangeRefreshTimer = setTimeout(paintRanges, 50);
+    });
 });
 
 // 思考小球：三种“模型在想”的时刻都换成一颗转动的点阵球
@@ -5740,19 +5764,25 @@ if (worldInfoEl) new MutationObserver(markEmptyWorldPickers).observe(worldInfoEl
 markEmptyWorldPickers();
 ctx.eventSource.on(ctx.eventTypes.APP_READY, markEmptyWorldPickers);
 
-buildPanel();
-refreshCompanionTheme();
+function ensurePanel() {
+    if (!studioUI) buildPanel();
+}
+if (browserST && ctx.eventTypes.APP_INITIALIZED) {
+    // Leave parsing the settings dialog out of ST's extension activation task.
+    // It must be ready before the loading screen disappears, even without idle time.
+    ctx.eventSource.on(ctx.eventTypes.APP_INITIALIZED, ensurePanel);
+    if (window.requestIdleCallback) window.requestIdleCallback(ensurePanel, {timeout: 250});
+} else ensurePanel();
 /* ---------- 角色卡上的「世界书」小标 ----------
    酒馆的角色列表不带世界书信息，但每个角色可以在 data.extensions.world 里绑一本。
    这里按头像文件名跟 ctx.characters 对上，把世界书名补在简介下面；列表重排 / 翻页时跟着重新贴。 */
-function characterOfRow(row) {
+function characterOfRow(row, list, avatars) {
     const img = row.querySelector('.avatar img');
     const src = img?.getAttribute('src') || '';
     let file = src.split('/').pop()?.split('?')[0] || '';
     try { file = decodeURIComponent(file); } catch { /* 文件名里有怪字符就按原样比 */ }
-    const list = ctx.characters || [];
     if (file) {
-        const hit = list.find(c => c.avatar === file);
+        const hit = avatars.get(file);
         if (hit) return hit;
     }
     const chid = Number(row.dataset?.chid ?? row.getAttribute('chid'));
@@ -5760,8 +5790,14 @@ function characterOfRow(row) {
 }
 function tagWorlds() {
     if (!S.enabled) return;
-    document.querySelectorAll('#rm_print_characters_block .character_select').forEach(row => {
-        const world = characterOfRow(row)?.data?.extensions?.world || '';
+    const rows = document.querySelectorAll('#rm_print_characters_block .character_select');
+    if (!rows.length) return;
+    const list = ctx.characters || [], avatars = new Map();
+    for (const character of list) {
+        if (character?.avatar && !avatars.has(character.avatar)) avatars.set(character.avatar, character);
+    }
+    rows.forEach(row => {
+        const world = characterOfRow(row, list, avatars)?.data?.extensions?.world || '';
         const cont = row.querySelector(':scope > .character_select_container');
         if (!cont) return;
         const chip = cont.querySelector(':scope > .ilg-world');
@@ -5788,16 +5824,48 @@ function watchCharList() {
     const block = document.getElementById('rm_print_characters_block');
     if (!block || block.dataset.ilgWorlds === '1') return;
     block.dataset.ilgWorlds = '1';
-    new MutationObserver(queueWorlds).observe(block, { childList: true, subtree: true });
+    new MutationObserver(records => {
+        if (worldRaf) return;
+        for (const record of records) {
+            if (record.target.closest('.ilg-world')) continue;
+            if ([...record.addedNodes, ...record.removedNodes].some(n => !n.classList?.contains('ilg-world'))) {
+                queueWorlds();
+                break;
+            }
+        }
+    }).observe(block, { childList: true, subtree: true });
     queueWorlds();
 }
 watchCharList();
 ctx.eventSource.on(ctx.eventTypes.APP_READY, watchCharList);
 
 if (takeFlickerArm(window) && S.enabled) startFlickerCapture();
-applyRoot();
-paintRanges();
-ctx.eventSource.on(ctx.eventTypes.APP_READY, applyRoot);
+if (browserST) {
+    // ST removes this splash itself after initialization. Never dismiss a busy loader.
+    if (S.enabled) document.querySelector('#loader.splash-screen')?.classList.add('ilg-startup');
+    // Let the host continue loading data before the first layout and map raster.
+    let pending = requestAnimationFrame(() => { pending = 0; applyRoot(); });
+    ctx.eventSource.on(ctx.eventTypes.APP_READY, () => {
+        ensurePanel();
+        if (pending) {
+            cancelAnimationFrame(pending);
+            pending = 0;
+            applyRoot();
+        } else if (S.enabled) {
+            applyFold();
+            applyQrFold();
+            composerTools.setEnabled(true, S.composerLayout === 'classic');
+            syncInputMaterial();
+            syncHome();
+            scan();
+            scheduleIslandLayout();
+        }
+    });
+} else {
+    applyRoot();
+    paintRanges();
+    ctx.eventSource.on(ctx.eventTypes.APP_READY, applyRoot);
+}
 ctx.eventSource.on(ctx.eventTypes.CHAT_CHANGED, () => {
     messageActions.close();
     flickerCapture?.chatChanged();

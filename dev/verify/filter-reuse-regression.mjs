@@ -62,8 +62,8 @@ assert.deepEqual(rect(4), [0,0,0,0]);
 passed.push('A bounded long-row filter retains actual corners and never stretches sides beyond the viewport');
 
 const spreadSource = source.match(/function physicalSpread\([^]*?\n\}/)[0];
-function spreadFor(ttAndroid, glassStyle, ttDispersion) {
-    return vm.runInNewContext(spreadSource + '\nphysicalSpread', {ttAndroid, S:{glassStyle,ttDispersion,pAberration:4}});
+function spreadFor(singlePassAvailable, glassStyle, ttDispersion) {
+    return vm.runInNewContext(spreadSource + '\nphysicalSpread', {singlePassAvailable, S:{glassStyle,ttDispersion,pAberration:4}});
 }
 const single = spreadFor(true, 'original', false);
 assert.equal(single(), 0);
@@ -73,7 +73,7 @@ for (const spread of [spreadFor(true,'original',true), spreadFor(false,'original
     assert.equal(spread(.15), .15);
     assert.equal(spread(0), 0);
 }
-passed.push('Single displacement defaults only to Android TT original glass and leaves saved values untouched');
+passed.push('Single displacement defaults to browser ST and Android TT original glass and leaves saved values untouched');
 
 const body = source.match(/function buildPhysical\(it, el, w, h, r, blur = surfaceBlur\(it, el\)\) \{([\s\S]*?)\n\}/)?.[1];
 assert(body);
@@ -90,7 +90,7 @@ const build = vm.runInNewContext(surfaceBlur + '\n(function(it,el,w,h,r,blur=sur
     ARC_ONLY: { specular: 0, sharp: 4, edgeShade: 0, fresnel: 0, caustic: 0 },
     S: settings, KIND: { panel: { blur: () => 8, k: 0.7, bezelK: 1.1, thickK: 1.5 } },
     getMaps: (_w,_h,_r,options) => {lastOptions=options;return currentMap;}, lightAngle: () => angle, lightRow: () => 'matrix',
-    separateInputCore: true, physicalSpread: vm.runInNewContext(spreadSource + "\nphysicalSpread", {ttAndroid:false, S:settings}),
+    separateInputCore: true, physicalSpread: vm.runInNewContext(spreadSource + "\nphysicalSpread", {singlePassAvailable:false, S:settings}),
     controlCoreFilter: (src, w, h, r, blur) => [src, w, h, r, blur].join(':'),
     physicalFilter(_maps, o) { builds++; return o.controlCore ? 'lens+core' : 'lens'; },
     resizePhysicalFilter() { sizes++; },

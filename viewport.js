@@ -154,18 +154,16 @@ export function createReadingAnchor({ chat, enabled, stableEdit = false, iosView
         const top = chat.getBoundingClientRect().top;
         const drift = anchor.el.getBoundingClientRect().top - top - anchor.offset;
         if (Math.abs(drift) < 1) return;
-        let delta = drift;
-        if (iosViewport) {
-            // Keyboard padding can vanish while a reading point is still pending.
-            // Don't replay an unreachable offset on every resize or image load.
-            const current = chat.scrollTop, max = Math.max(0, chat.scrollHeight - chat.clientHeight);
-            const target = Math.max(0, Math.min(max, current + drift));
-            delta = target - current;
-            if (Math.abs(delta - drift) >= 1) anchor = null;
-            if (Math.abs(delta) < 1) return;
-        }
+        // Rotation and keyboard padding can move a saved reading point outside
+        // the scroll range. Retire it instead of retrying on each resize.
+        const current = chat.scrollTop;
+        const target = drift < 0 ? Math.max(0, current + drift)
+            : Math.min(Math.max(0, chat.scrollHeight - chat.clientHeight), current + drift);
+        const delta = target - current;
+        if (Math.abs(delta - drift) >= 1) anchor = null;
+        if (Math.abs(delta) < 1) return;
         restoring = true; restores++; lastRestoreDelta = delta;
-        chat.scrollTop += delta;
+        chat.scrollTop = target;
         if (releaseFrame) cancelAnimationFrame(releaseFrame);
         releaseFrame = requestAnimationFrame(() => { releaseFrame = 0; restoring = false; });
     };

@@ -43,7 +43,7 @@ try{
  check('recorded-size-uses-css-fallback',large.rect.height>=3000&&!large.style.includes('url(')&&!large.filterExists&&!(await page.locator('#large-message').evaluate(el=>el.classList.contains('ilg-reflection'))),large);
  const small=await page.evaluate(()=>__ttReadingProbe.surface('#small-message'));check('ordinary-message-retains-physical-material',small.path==='physical'&&small.hasFilter,small);
  for(const selector of ['#ilg-composer-plus-glass','#ilg-composer-input-glass']){const control=await page.evaluate(selector=>__ttReadingProbe.surface(selector),selector);check('control-material-'+selector,control.path==='physical'&&control.hasFilter,control);}
- if(process.env.NVWA_ANDROID_HOST!=='native' && !process.env.NVWA_BASELINE_INDEX){
+ if(!process.env.NVWA_BASELINE_INDEX){
   const optics = await page.evaluate(async () => {
    const toggle = document.querySelector('#ilg-opt-ttDispersion');
    const slider = document.querySelector('#ilg-opt-pAberration');
@@ -70,8 +70,10 @@ try{
    toggle.click(); await settle();
    return {standard,before,rgb,shown,draft,reduced,back,restored,stored:slider.value};
   });
-  check('tt-standard-single-displacement', optics.standard && optics.shown && optics.before.every((a,i)=>a.length===1 && +a[0]>0 && optics.rgb[i].length===3 && optics.rgb[i][1]===a[0]), optics);
-  check('tt-dispersion-preserves-bend-and-draft', optics.draft.every((a,i)=>a.length===3 && optics.reduced[i].length===1 && a[1]===optics.reduced[i][0]) && String(optics.before)===String(optics.back) && optics.stored==='4' && String(optics.rgb)===String(optics.restored), optics);
+  check('standard-single-displacement', optics.standard && optics.shown && optics.before.every((a,i)=>a.length===1 && +a[0]>0 && optics.rgb[i].length===3 && optics.rgb[i][1]===a[0]), optics);
+  check('dispersion-preserves-bend-and-draft', optics.draft.every((a,i)=>a.length===3 && optics.reduced[i].length===1 && a[1]===optics.reduced[i][0]) && String(optics.before)===String(optics.back) && optics.stored==='4' && String(optics.rgb)===String(optics.restored), optics);
+ }
+ if(process.env.NVWA_ANDROID_HOST!=='native' && !process.env.NVWA_BASELINE_INDEX){
   const boost = await page.evaluate(async () => {
    const input = document.querySelector('#send_textarea'), plane = document.querySelector('#ilg-composer-input-glass');
    const toggle = document.querySelector('#ilg-opt-ttMaxPerformance');
