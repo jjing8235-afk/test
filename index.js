@@ -41,7 +41,7 @@ window.__ilgLoaded = new URL('.', import.meta.url).pathname;
 let studioUI = null;
 let flickerCapture = null, flickerReport = null;
 const MODULE = 'iosLiquidGlass';
-const BUILD_VERSION = '2.0.10-test.43-topinfo.31';
+const BUILD_VERSION = '2.0.10-test.43-topinfo.32';
 const MAX_INNER_GLASS_BLUR = 16;
 const ENGINE_NAMES = Object.freeze({performance:'御风性能引擎',refraction:'棱光折射引擎'});
 const NS = 'http://www.w3.org/2000/svg';
@@ -625,7 +625,7 @@ const DEFAULTS = {
     enabled: true, float: true, islands: true, fold: true, topShortcut1: '', topShortcut2: '', qrFold: true, composerLayout: 'split', home: true, toneBtn: true, homeName: 'NVWA 用户', icons: true, refract: true, refractMes: true, font: true, tone: 'time', dayStart: 7, dayEnd: 19, avatar: 'line', orb: true, panelRead: true, dock: false, floatBall: true, ballSnap: true, ballFuse: true, ballSide: 'right', ballY: 0.62, ballFx: 0.92, ballFy: 0.6, ballDock: false,
     webPreset: 'clear', mobileTilt: false, glassStyle: 'original', engine: 'physical', follow: true, pLight: 135, customTextTone: 'auto', customWallpaper: '', dayWallpaper: '', nightWallpaper: '', previousToneWall: '', readingStyle: 'warm', proseLeading: 0, proseInset: 0, typography: null,
     unifyToasts: false,
-    labDepthScan: false, labPostMount: false, labCardLayout: false, ttLightInput: false, ttFastScroll: true, ttMaxPerformance: false,
+    labDepthScan: false, labPostMount: false, labCardLayout: false, ttLightInput: false, ttFastScroll: true, ttMaxPerformance: false, ttDispersion: false,
     // 自然弧度没写的参数（厚度、折射率等，只给物理折射截面用）沿用清透立体的
     ...PRESETS.depth[1], ...PRESETS.natural[1],
     scale: 95, bevel: 30, curve: 2.2, aberration: 8,
@@ -895,6 +895,10 @@ const scrollGlass = ttPerformance.createScrollGlass({
     restore: rows => paintMany(rows, 'scroll-settled'),
 });
 function maxPerformance() { return ttAndroid && S.enabled && S.ttMaxPerformance === true; }
+// Keep the preset intact. A nonzero spread turns one displacement into three.
+function physicalSpread(value = S.pAberration) {
+    return ttAndroid && S.glassStyle === 'original' && !S.ttDispersion ? 0 : value;
+}
 const separateInputCore = ttAndroid && supportsFilter('url(#ilg-lens) url(#ilg-core)');
 (ttAndroid ? document.documentElement : document.body).appendChild(svg);
 const defs = svg.firstChild;
@@ -1201,7 +1205,7 @@ function buildPhysical(it, el, w, h, r, blur = surfaceBlur(it, el)) {
         controlCore: control, controlRadius: r, controlBlur: inputGlass(el) ? 3 : 5.5,
         // 中心遮罩随尺寸变化，不能只复用九宫格边缘的尺寸更新。
         controlGeometry: control ? [w, h, r].join(':') : '',
-        strength: S.pStrength * kind.k * (foldedMenuSurface(el) ? .82 : 1), aberration: S.pAberration, blur,
+        strength: S.pStrength * kind.k * (foldedMenuSurface(el) ? .82 : 1), aberration: physicalSpread(), blur,
         saturate: S.pSaturate, brightness: S.pBrightness, contrast: S.pContrast,
         // 只留弧度：滤镜里不画高光、边缘反光、厚度阴影和聚光。法线贴图和光照节点因此不再生成，GPU 也少算几层。
         ...ARC_ONLY,
@@ -1209,14 +1213,13 @@ function buildPhysical(it, el, w, h, r, blur = surfaceBlur(it, el)) {
     // Compact clear lens for composer sheets, using the existing physical map cache.
     if (it.kind === 'panel' && !it.followMaterial && composerGlassSurface(el)) Object.assign(o, {
         profile: 'lens', ior: 1.45, magnify: 1.35, bezel: Math.min(14, r * .65),
-        thickness: 28, strength: .9, aberration: .15, blur: 6,
+        thickness: 28, strength: .9, aberration: physicalSpread(.15), blur: 6,
         saturate: 1.15, brightness: 1.02, contrast: 1,
     });
     // Give the blur and the sharp rim the already refracted image as their
     // common input. A single SVG graph can evaluate the lens for both branches.
     const splitCore = control && it.draft === true && separateInputCore;
-    // The Android TT composer samples the page backdrop. Preserve all three
-    // displacements, including the empty state shown when deleting the last word.
+    // The TT composer can use opaque channel blending when dispersion is enabled.
     if (it.draft !== undefined && it.kind === 'bar' && ttAndroid && S.glassStyle === 'original'
         && o.aberration > 0) o.opaqueInput = true;
     if (splitCore) {
@@ -1529,7 +1532,7 @@ function paint(el, geo) {
                 const options = {
                     ...ARC_ONLY, profile: S.profile, ior: S.pIor, magnify: S.pMagnify,
                     bezel: Math.min(40, Math.max(2, S.pBezel * KIND.bar.bezelK)), thickness: Math.min(60, S.pThickness * KIND.bar.thickK),
-                    strength: S.pStrength * KIND.bar.k, aberration: Math.min(6, S.pAberration), blur: Math.min(1.5, KIND.bar.blur()),
+                    strength: S.pStrength * KIND.bar.k, aberration: Math.min(6, physicalSpread()), blur: Math.min(1.5, KIND.bar.blur()),
                     saturate: S.pSaturate, brightness: S.pBrightness, contrast: S.pContrast,
                 };
                 rim = { id: it.id + '-rim', radius: r, options, key: JSON.stringify(options) };
@@ -2612,7 +2615,7 @@ function closeAppearancePanel(focus = false) { studioUI?.close(focus); }
 // 按钮本身和 data-preset / aria-pressed 不变，点击和“当前是哪档”的判断照旧。
 const PRESET_NOTES = {
     natural: ['自然弧度', '边缘只放大，不扭曲'], ultra: ['超清透', '最薄的边，几乎看不见'], depth: ['清透立体', '清透，带一点厚度'],
-    thin: ['轻薄', '折射轻，玻璃更薄'], standard: ['标准', '中等折射和厚度'], thick: ['厚玻璃', '更厚，边缘更明显'], extreme: ['夸张', '最强折射和色散'],
+    thin: ['轻薄', '折射轻，玻璃更薄'], standard: ['标准', '中等折射和厚度'], thick: ['厚玻璃', '更厚，边缘更明显'], extreme: ['夸张', ttAndroid ? '最强折射，弧度明显' : '最强折射和色散'],
 };
 function presetCards() {
     // 放大镜截面没有厚度参数，用弧面宽度折一个；放大倍数折成折射强度
@@ -2766,7 +2769,7 @@ function ballSdfOn() {
 function ballMaterial() {
     const R0 = ballSize() / 2, web = webStyleEnabled();
     const key = [web ? 'w' : 'p', R0, web ? normalizeWebPreset(S.webPreset)
-        : [S.profile, S.pIor, S.pMagnify, S.pBezel, S.pThickness, S.pStrength, S.pAberration, S.barBlur, S.pSaturate, S.pBrightness, S.pContrast].join(',')].join('|');
+        : [S.profile, S.pIor, S.pMagnify, S.pBezel, S.pThickness, S.pStrength, physicalSpread(), S.barBlur, S.pSaturate, S.pBrightness, S.pContrast].join(',')].join('|');
     if (ballMat?.key === key) return ballMat;
     if (web) {
         const preset = normalizeWebPreset(S.webPreset);
@@ -2775,7 +2778,7 @@ function ballMaterial() {
         const k = KIND.bar;
         ballMat = { key, kind: 'phys', R0, angle: S.pLight, o: {
             profile: S.profile, ior: S.pIor, magnify: S.pMagnify, bezel: S.pBezel * k.bezelK, thickness: S.pThickness * k.thickK,
-            strength: S.pStrength * k.k, aberration: S.pAberration, blur: k.blur(), saturate: S.pSaturate, brightness: S.pBrightness, contrast: S.pContrast, ...ARC_ONLY } };
+            strength: S.pStrength * k.k, aberration: physicalSpread(), blur: k.blur(), saturate: S.pSaturate, brightness: S.pBrightness, contrast: S.pContrast, ...ARC_ONLY } };
     }
     return ballMat;
 }
@@ -4087,7 +4090,7 @@ function iosTrialReport() {
         '视口与键盘: ' + JSON.stringify(viewportDiagnostic()),
         '短时交互采集: ' + JSON.stringify(interactionDiagnostics.report()),
         '控件材质: ' + S.glassStyle,
-        ...(S.glassStyle === 'original' && S.engine === 'physical' ? ['映卿参数: ' + JSON.stringify({profile:S.profile,bezel:S.pBezel,strength:S.pStrength,aberration:S.pAberration,barBlur:S.barBlur})] : []),
+        ...(S.glassStyle === 'original' && S.engine === 'physical' ? ['映卿参数: ' + JSON.stringify({profile:S.profile,bezel:S.pBezel,strength:S.pStrength,aberration:S.pAberration,effectiveAberration:physicalSpread(),barBlur:S.barBlur})] : []),
         'Web 预设: ' + WEB_PRESETS[S.webPreset].label,
         '状态: ' + statusText(),
         '消息玻璃: ' + (document.body.classList.contains('bubblechat') ? '按气泡消息及背景设置绘制' : '未使用气泡样式；不影响顶栏和输入框'),
@@ -4208,6 +4211,7 @@ function buildPanel() {
     <div data-engine="physical">
       <div class="ilg-sub">一键预设（从清到重，点完再用下面的滑块细调）</div>
       <div class="ilg-presets">${presetCards()}</div>
+      <label class="checkbox_label" for="ilg-opt-ttDispersion" hidden><input type="checkbox" id="ilg-opt-ttDispersion"><span>三色折射</span></label>
       <div class="ilg-row"><label for="ilg-opt-profile"><span>边缘截面</span></label>
         <select id="ilg-opt-profile" class="text_pole">
           <option value="lens">放大镜（边缘只放大，不扭曲）</option>
@@ -4362,6 +4366,19 @@ function buildPanel() {
         syncBubbleBlur();
         ctx.saveSettingsDebounced();
     });
+    const dispersion = document.getElementById('ilg-opt-ttDispersion');
+    const syncDispersion = () => {
+        dispersion.closest('label').hidden = !ttAndroid;
+        dispersion.checked = !!S.ttDispersion;
+        const slider = document.getElementById('ilg-opt-pAberration');
+        slider.closest('.ilg-row').hidden = S.engine !== 'physical' || (ttAndroid && !dispersion.checked);
+    };
+    dispersion.addEventListener('change', () => {
+        S.ttDispersion = dispersion.checked;
+        syncDispersion();
+        queueGlassSettings();
+        ctx.saveSettingsDebounced();
+    });
     const sync = () => {
         syncBubbleBackground();
         syncChatFont();
@@ -4391,6 +4408,7 @@ function buildPanel() {
         wrap.querySelectorAll('[data-profile]').forEach(n => {
             if (n.dataset.profile !== (S.profile === 'lens' ? 'lens' : 'snell')) n.hidden = true;
         });
+        syncDispersion();
         markPresets();
         const iosControl = document.getElementById('ilg-opt-iosSvgTrial');
         iosControl.closest('label').hidden = !isIOS;

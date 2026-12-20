@@ -229,8 +229,8 @@ for (const mode of ['glass', 'transparent']) {
 const physical = bodyOf('buildPhysical');
 const settings = { chatBackground: 'glass', mesBlur: 3, profile: 'lens' };
 const builds = [];
-const build = vm.runInNewContext(bodyOf('surfaceBlur') + '\n' + physical + '\n buildPhysical', {
-    S: settings,
+const build = vm.runInNewContext(bodyOf('physicalSpread') + '\n' + bodyOf('surfaceBlur') + '\n' + physical + '\n buildPhysical', {
+    S: settings, ttAndroid:false,
     KIND: { mes: { blur: () => settings.mesBlur, bezelK: 1, thickK: 1, k: 1 }, bar: { blur: () => 1, bezelK: 1, thickK: 1, k: 1 } },
     ARC_ONLY: {}, HOST_MENU_SEL: '#options', inputGlass: () => false, composerGlassSurface: () => false,
     getMaps: () => ({}), lightAngle: () => 135, controlReadable: () => false, foldedMenuSurface: () => false,

@@ -44,6 +44,34 @@ try{
  const small=await page.evaluate(()=>__ttReadingProbe.surface('#small-message'));check('ordinary-message-retains-physical-material',small.path==='physical'&&small.hasFilter,small);
  for(const selector of ['#ilg-composer-plus-glass','#ilg-composer-input-glass']){const control=await page.evaluate(selector=>__ttReadingProbe.surface(selector),selector);check('control-material-'+selector,control.path==='physical'&&control.hasFilter,control);}
  if(process.env.NVWA_ANDROID_HOST!=='native' && !process.env.NVWA_BASELINE_INDEX){
+  const optics = await page.evaluate(async () => {
+   const toggle = document.querySelector('#ilg-opt-ttDispersion');
+   const slider = document.querySelector('#ilg-opt-pAberration');
+   const input = document.querySelector('#send_textarea'), first = input.value;
+   const settle = async () => {for (let i=0;i<5;i++) await new Promise(requestAnimationFrame);};
+   const sample = () => ['#small-message','#ilg-composer-input-glass','#ilg-composer-plus-glass'].map(selector => {
+    const {id} = __ttReadingProbe.surface(selector);
+    return [...document.getElementById(id).querySelectorAll('feDisplacementMap')].map(node=>node.getAttribute('scale'));
+   });
+   const standard = !toggle.checked && !toggle.closest('label').hidden && slider.closest('.ilg-row').hidden
+    && !document.querySelector('#ilg-opt-ttMaxPerformance').checked;
+   const before = sample();
+   toggle.click();
+   slider.value = '4'; slider.dispatchEvent(new Event('input',{bubbles:true})); await settle();
+   const rgb = sample(), shown = !slider.closest('.ilg-row').hidden;
+   input.value = 'abc'; input.dispatchEvent(new Event('input',{bubbles:true})); await settle();
+   const draft = sample();
+   toggle.click(); await settle();
+   const reduced = sample();
+   input.value = first; input.dispatchEvent(new Event('input',{bubbles:true})); await settle();
+   const back = sample();
+   toggle.click(); await settle();
+   const restored = sample();
+   toggle.click(); await settle();
+   return {standard,before,rgb,shown,draft,reduced,back,restored,stored:slider.value};
+  });
+  check('tt-standard-single-displacement', optics.standard && optics.shown && optics.before.every((a,i)=>a.length===1 && +a[0]>0 && optics.rgb[i].length===3 && optics.rgb[i][1]===a[0]), optics);
+  check('tt-dispersion-preserves-bend-and-draft', optics.draft.every((a,i)=>a.length===3 && optics.reduced[i].length===1 && a[1]===optics.reduced[i][0]) && String(optics.before)===String(optics.back) && optics.stored==='4' && String(optics.rgb)===String(optics.restored), optics);
   const boost = await page.evaluate(async () => {
    const input = document.querySelector('#send_textarea'), plane = document.querySelector('#ilg-composer-input-glass');
    const toggle = document.querySelector('#ilg-opt-ttMaxPerformance');
