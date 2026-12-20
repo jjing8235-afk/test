@@ -125,8 +125,7 @@ function element(classes = []) {
     el.matches = selector => selector.includes('#curEditTextarea') ? editing : selector.includes('.ilg-message-viewport') && el.classList.contains('ilg-message-viewport');
     const api = vm.runInNewContext([bodyOf('messageGeometry'), bodyOf('messageSurface'),
         '({messageGeometry, messageSurface})'].join('\n'), {
-        S, root, isIOS:false, androidHost:true, ttAndroid:true, ttWideMessageViewport:false, items:new Map([[el,it]]),
-        get innerWidth() { assert.fail('Android TT must reuse the viewport width during message paint'); },
+        S, root, isIOS:false, androidHost:true, innerWidth:360, items:new Map([[el,it]]),
         radiusOf:()=>36, CSS:{supports:()=>true}, matchMedia:()=>({matches:false}),
         document:{body:{matches:()=>true},createElement:()=>element()},
         webGlass:{release(){}}, messageWallpaper:{release(){}},

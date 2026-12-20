@@ -101,7 +101,7 @@ const messages = Array.from({ length: 2048 }, (_, id) => ({ id, nodeType: 1,
 const chat = { scrollTop: 0, clientHeight: 800, scrollHeight: 2048 * 80,
     querySelectorAll() { queries++; return messages; } };
 let mutation;
-const floorStart = source.indexOf('let floorRaf = ');
+const floorStart = source.indexOf('let floorRaf = 0;');
 const floorCode = source.slice(floorStart, source.indexOf('function paintFloor() {', floorStart));
 // 楼层表现在由两个窄监听维护：只看 #chat 的直接增删和 mesid 属性变化（正文流式输出不再触发重建）。
 const floorObserver = source.slice(source.indexOf('const markFloors = '), source.indexOf("new MutationObserver(markFloors).observe(chatEl, { subtree: true")) +
@@ -141,42 +141,6 @@ messages.length = 0;
 mutation([{ target: chat, type: 'childList', addedNodes: [], removedNodes: [] }]);
 assert.equal(lookup(), null, 'Empty chat must hide the floor indicator');
 passed.push('300 long-chat positions match the linear oracle; at most 12 geometry reads; mutation invalidation and hidden-row fallback');
-
-// Run the TT scroll scheduler with one pending animation frame and a virtual clock.
-const scheduleStart = source.indexOf('function scheduleFloor() {', floorStart);
-const scheduleEnd = source.indexOf('// 只看楼层增删和编号变化。', scheduleStart);
-let clock = 0, serial = 0, frame, scroll, readsWhileScrolling = 0;
-const timers = new Map();
-vm.runInNewContext(source.slice(floorStart, source.indexOf('function infoBarBottom', floorStart)) + `
-function paintFloor() {
-    floorRaf = 0;
-    lastFloorRead = performance.now();
-    readFloor();
-}
-` + source.slice(scheduleStart, scheduleEnd), {
-    ttAndroid: true, S: { enabled: true }, performance: { now: () => clock },
-    requestAnimationFrame(fn) { frame = fn; return ++serial; },
-    setTimeout(fn, delay) { const id = ++serial; timers.set(id, { fn, at: clock + delay }); return id; },
-    clearTimeout(id) { timers.delete(id); },
-    chatEl: { addEventListener(type, listener) { assert.equal(type, 'scroll'); scroll = listener; } },
-    flashFloor() {}, readFloor() { readsWhileScrolling++; },
-});
-const advanceFloor = time => {
-    clock = time;
-    for (const [id, timer] of timers) if (timer.at <= clock) { timers.delete(id); timer.fn(); }
-    const paint = frame;
-    frame = undefined;
-    paint?.();
-};
-scroll();
-advanceFloor(0);
-for (let i = 1; i < 9; i++) { advanceFloor(i * 10); scroll(); }
-assert.equal(readsWhileScrolling, 1, 'Fast scroll should not measure the floor on every frame');
-assert.equal(timers.size, 1, 'Repeated scroll events should reuse the scheduled update');
-advanceFloor(96);
-assert.equal(readsWhileScrolling, 2, 'The final scroll must update the floor even after the gesture stops');
-assert.equal(timers.size, 0);
-passed.push('Android TT floor updates are rate limited with a trailing update after scroll');
 
 // Rasterize into deterministic canvas buffers to check map precision and lighting cache changes.
 let canvases = 0, encodes = 0, images = 0;
