@@ -56,30 +56,30 @@ export function createTTPerformanceEngine({ isBusy = () => false } = {}) {
     };
 }
 
-// Two samples distinguish a fling from a single anchor correction.
-function createScrollGlass({ enabled, restore, prioritize = rows => rows }) {
+// Two samples distinguish a fling from a single anchor correction. Once in
+// motion, don't read scrollTop again until the next gesture.
+function createScrollGlass({ enabled, restore }) {
     const waiting = new Set();
-    let last = -Infinity, lastFast = -Infinity, position = 0, timer = 0, frame = 0, deferred = 0, restored = 0;
+    let last = -Infinity, position = 0, timer = 0, frame = 0, deferred = 0, restored = 0;
     let touching = false, batches = 0;
+    // WebView may deliver scroll events in bursts. A short gap while dragging
+    // isn't a release. Keep a safety timeout for interrupted touch sequences.
     function schedule() {
         clearTimeout(timer);
-        // Small momentum steps must not restart the pause after the last fast step.
-        const wait = (touching ? 170 : 105) - (now() - lastFast);
-        timer = setTimeout(beginRestore, Math.max(0, wait));
+        cancelRestore();
+        timer = setTimeout(() => {
+            resetMotion();
+            if (waiting.size) frame = requestAnimationFrame(restoreFrame);
+        }, touching ? 800 : 220);
     }
     function touch(event) {
-        const down = event.type !== 'touchcancel' && event.targetTouches.length > 0;
-        if (touching === down) return;
-        touching = down;
+        touching = event.type !== 'touchcancel' && event.targetTouches.length > 0;
         if (timer) schedule();
     }
-    function beginRestore() {
+    function resetMotion() {
         timer = 0;
-        if (!waiting.size) return;
-        const rows = prioritize([...waiting].filter(row => row.isConnected));
-        waiting.clear();
-        for (const row of rows) waiting.add(row);
-        if (waiting.size) frame = requestAnimationFrame(restoreFrame);
+        touching = false;
+        last = -Infinity;
     }
     function cancelRestore() {
         if (frame) cancelAnimationFrame(frame);
@@ -107,21 +107,18 @@ function createScrollGlass({ enabled, restore, prioritize = rows => rows }) {
     function settle() {
         clearTimeout(timer);
         cancelRestore();
-        timer = 0;
-        touching = false;
-        last = lastFast = -Infinity;
+        resetMotion();
         flush(Infinity);
     }
     function scroll(chat) {
         if (!enabled()) return;
-        const y = chat.scrollTop;
-        if (y === position) return;
-        const t = now(), elapsed = t - last, distance = Math.abs(y - position);
-        position = y;
-        last = t;
-        if (elapsed > 100 || distance < Math.max(8, elapsed * 0.75)) return;
-        lastFast = t;
-        cancelRestore();
+        if (!timer) {
+            const t = now(), elapsed = t - last, y = chat.scrollTop;
+            const distance = Math.abs(y - position);
+            position = y;
+            last = t;
+            if (elapsed > 100 || distance < Math.max(8, elapsed * 0.75)) return;
+        }
         schedule();
     }
     function defer(el, item, path = item.renderPath) {
