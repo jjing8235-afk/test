@@ -99,23 +99,23 @@ html.ilg body.bubblechat #chat .mes {
 
 
 /* ---------- 酒馆原生通用弹窗：只换外壳和原生控件，不覆盖内容区 ---------- */
-html.ilg body dialog.popup.ilg-glass {
+html.ilg body dialog.popup:is(.ilg-glass, .ilg-message-delete-popup) {
     border-color: transparent;
     border-radius: 20px;
     background-color: var(--SmartThemeBlurTintColor);
     color: var(--SmartThemeBodyColor);
 }
-html.ilg body dialog.popup.ilg-glass > .popup-body {
+html.ilg body dialog.popup:is(.ilg-glass, .ilg-message-delete-popup) > .popup-body {
     min-width: 0;
     max-width: 100%;
 }
-html.ilg body dialog.popup.ilg-glass > .popup-body > .popup-controls {
+html.ilg body dialog.popup:is(.ilg-glass, .ilg-message-delete-popup) > .popup-body > .popup-controls {
     flex-wrap: wrap;
     gap: 10px;
     max-width: 100%;
     padding-bottom: 10px;
 }
-html.ilg body dialog.popup.ilg-glass > .popup-body > .popup-controls > .menu_button {
+html.ilg body dialog.popup:is(.ilg-glass, .ilg-message-delete-popup) > .popup-body > .popup-controls > .menu_button {
     min-height: 44px;
     padding: 10px 18px;
     border-radius: 12px;
@@ -123,7 +123,7 @@ html.ilg body dialog.popup.ilg-glass > .popup-body > .popup-controls > .menu_but
     overflow-wrap: anywhere;
 }
 /* 保留宿主确认按钮的红色语义，但浅色模式下也必须使用高对比白字。 */
-html.ilg body dialog.popup.ilg-glass > .popup-body > .popup-controls > .popup-button-ok {
+html.ilg body dialog.popup:is(.ilg-glass, .ilg-message-delete-popup) > .popup-body > .popup-controls > .popup-button-ok {
     color: #fff;
 }
 html.ilg body dialog.popup.ilg-glass > .popup-body > .popup-input {
@@ -131,13 +131,46 @@ html.ilg body dialog.popup.ilg-glass > .popup-body > .popup-input {
     background-color: var(--ilg-field);
     color: var(--SmartThemeBodyColor);
 }
-html.ilg body dialog.popup.ilg-glass[open]::backdrop {
+html.ilg body dialog.popup:is(.ilg-glass, .ilg-message-delete-popup)[open]::backdrop {
     backdrop-filter: none;
     -webkit-backdrop-filter: none;
     background-color: rgba(0, 0, 0, 0.28);
 }
-html.ilg.ilg-light body dialog.popup.ilg-glass[open]::backdrop {
+html.ilg.ilg-light body dialog.popup:is(.ilg-glass, .ilg-message-delete-popup)[open]::backdrop {
     background-color: rgba(30, 40, 70, 0.14);
+}
+
+/* Message deletion keeps its native modal and uses a static surface throughout the motion. */
+html.ilg body dialog.popup.ilg-message-delete-popup {
+    background-color: rgba(18, 20, 30, .96);
+    border-color: rgba(255, 255, 255, .14);
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+}
+html.ilg.ilg-light body dialog.popup.ilg-message-delete-popup {
+    background-color: rgba(248, 249, 252, .97);
+    border-color: rgba(25, 35, 55, .14);
+}
+html.ilg body dialog.popup.ilg-message-delete-popup[opening]:not([closing]) {
+    animation: ilg-message-confirm-in var(--popup-animation-speed, 125ms) ease-out;
+}
+html.ilg body dialog.popup.ilg-message-delete-popup[closing] {
+    animation: ilg-message-confirm-out var(--popup-animation-speed, 125ms) ease-in;
+}
+@keyframes ilg-message-confirm-in {
+    from { opacity: 0; transform: translateY(6px); }
+    to { opacity: 1; transform: none; }
+}
+@keyframes ilg-message-confirm-out {
+    from { opacity: 1; transform: none; }
+    to { opacity: 0; transform: translateY(4px); }
+}
+/* Complete the host's animationend lifecycle even when motion is reduced. */
+html.ilg body.reduced-motion dialog.popup.ilg-message-delete-popup {
+    --popup-animation-speed: 1ms;
+}
+@media (prefers-reduced-motion: reduce) {
+    html.ilg body dialog.popup.ilg-message-delete-popup { --popup-animation-speed: 1ms; }
 }
 
 /* ---------- 抽屉、弹窗、菜单：圆角 + 去硬边框，底色沿用主题 ---------- */
@@ -4084,9 +4117,6 @@ html.ilg body.bubblechat #chat :is(.ilg-message-wallpaper-plane, .ilg-message-wa
     position: absolute;
     pointer-events: none;
 }
-html.ilg.ilg-tt-android body.bubblechat #chat .ilg-message-wallpaper-plane {
-    will-change: transform;
-}
 /* A compact TT editor fits in a single plane. Keep its crop independent
    of the changing keyboard viewport, with the same optical settings. */
 html.ilg.ilg-tt-android body.bubblechat #chat .mes.ilg-message-viewport.ilg-bounded-editor > .ilg-message-clip > .ilg-message-glass {
@@ -5691,7 +5721,7 @@ html.ilg.ilg-tt-android.ilg-bubble-double.ilg-avline body.bubblechat:not(.waifuM
     will-change: transform;
 }
 
-/* The host still owns editing and focus. Only the controls entering the layout animate. */
+/* Animate the host editor and its controls as they enter the layout. */
 @media (prefers-reduced-motion: no-preference) and (not (forced-colors: active)) {
     html.ilg body:not(.reduced-motion) #chat > .mes:where(:not(.smallSysMes, [is_system="true"], [data-nvwa-style="author"])) > .mes_block:has(> .mes_text > textarea.edit_textarea) > .ch_name > .mes_edit_buttons,
     html.ilg body:not(.reduced-motion) #chat > .mes:where(:not(.smallSysMes, [is_system="true"], [data-nvwa-style="author"])) > .mes_block > .mes_text > textarea.edit_textarea {
@@ -6539,12 +6569,13 @@ html.ilg body #sheld > :is(#extensionTopBar, #extensionConnectionProfiles) {
     scrollbar-width: none;
 }
 html.ilg body.movingUI #sheld > #extensionTopBar { padding-right: 30px; }
-html.ilg.ilg-float body:not(.movingUI) #sheld > #extensionTopBar {
-    margin-top: calc(var(--topBarBlockSize) + 2 * var(--ilg-gap));
+html.ilg.ilg-float body:not(.movingUI) #sheld > #extensionTopBar:not([hidden]) {
+    margin-block-start: calc(var(--topBarBlockSize) + var(--ilg-gap) * 2);
 }
-html.ilg.ilg-float body #sheld > #extensionTopBar ~ #chat {
-    --ilg-chat-top-space: var(--ilg-gap);
-    padding-top: var(--ilg-chat-top-space);
+html.ilg.ilg-float body:not(.movingUI) #sheld:has(> #extensionTopBar:not([hidden])) > #chat {
+    --ilg-chat-top-space: 0px;
+    padding-top: 0;
+    scroll-padding-top: 0;
 }
 html.ilg body #sheld > #extensionTopBar > .right_menu_button {
     display: inline-flex;
@@ -6773,4 +6804,17 @@ html.ilg body #twintail-console-panel .ufi-font-pop {
         }
         html.ilg body #twintail-console-panel .ufi-view { overflow: visible; }
     }
+}
+
+/* Keep the add-on legible in the native WebView without a second live blur
+   layer while the host changes the viewport. Leave its controls and sidebar alone. */
+html.ilg.ilg-tt-mobile body #sheld > :is(#extensionTopBar, #extensionConnectionProfiles) {
+    background-color: rgba(26, 28, 39, .88);
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+}
+html.ilg.ilg-tt-mobile.ilg-light body #sheld > :is(#extensionTopBar, #extensionConnectionProfiles) {
+    --SmartThemeBodyColor: #1c1e26;
+    color: var(--SmartThemeBodyColor);
+    background-color: rgba(248, 249, 252, .91);
 }

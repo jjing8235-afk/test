@@ -41,7 +41,7 @@ window.__ilgLoaded = new URL('.', import.meta.url).pathname;
 let studioUI = null;
 let flickerCapture = null, flickerReport = null;
 const MODULE = 'iosLiquidGlass';
-const BUILD_VERSION = '2.0.10-test.43-topinfo.33';
+const BUILD_VERSION = '2.1.1-test.1';
 const MAX_INNER_GLASS_BLUR = 16;
 const ENGINE_NAMES = Object.freeze({performance:'御风性能引擎',refraction:'棱光折射引擎'});
 const NS = 'http://www.w3.org/2000/svg';
@@ -852,7 +852,8 @@ function syncAdaptedPanel(el, it) {
 }
 function trackable(el) {
     const popup = el.closest('dialog, .popup, [role="dialog"]:not(.ilg-recent)');
-    return (!popup || isNativePopup(popup) && !popupOwnsStyle(popup)) && !(el.id === 'world_popup' && inDrawer(el));
+    return (!popup || !popup.classList.contains('ilg-message-delete-popup') && isNativePopup(popup) && !popupOwnsStyle(popup))
+        && !(el.id === 'world_popup' && inDrawer(el));
 }
 const MES_SEL = '.mes:not(.smallSysMes)';
 
@@ -889,9 +890,9 @@ svg.innerHTML = '<defs></defs>';
 // otherwise invalidate the entire chat when an input filter changes size.
 const ttAndroid = androidHost && window.__TAURITAVERN_HOST__?.platform === 'android';
 const scrollGlass = ttPerformance.createScrollGlass({
-    enabled: () => ttAndroid && S.enabled && (S.ttFastScroll || maxPerformance()) && S.refract && S.refractMes && canRefract()
+    enabled: () => (browserST || ttAndroid && (S.ttFastScroll || maxPerformance())) && S.enabled && S.refract && S.refractMes && canRefract()
         && S.engine === 'physical' && S.glassStyle === 'original' && S.bubbleStyle === 'double'
-        && !document.body.classList.contains('no-blur'),
+        && !cssGlassActive() && !document.body.classList.contains('no-blur'),
     restore: rows => paintMany(rows, 'scroll-settled'),
 });
 function maxPerformance() { return ttAndroid && S.enabled && S.ttMaxPerformance === true; }
@@ -1009,7 +1010,7 @@ function layoutMessageCrop(plane, surface, rect, bleed, rim, geometry, clip) {
     return `url(#${id})`;
 }
 const messageWallpaper = createIOSWallpaperRefraction({background: visibleWallpaper, layoutPlane:layoutMessageCrop,
-    hostClass: 'ilg-message-wallpaper-host', planeClass: 'ilg-message-wallpaper-plane', rimClass: 'ilg-message-wallpaper-rim', bleed: 24, inheritSourceFilter: true, disposeRim: disposeMessageRim, compositorScroll: ttAndroid,
+    hostClass: 'ilg-message-wallpaper-host', planeClass: 'ilg-message-wallpaper-plane', rimClass: 'ilg-message-wallpaper-rim', bleed: 24, inheritSourceFilter: true, disposeRim: disposeMessageRim,
     onReady: () => requestAnimationFrame(() => paintMany([...visibleItems].filter(el => el.classList.contains('ilg-message-bounded-glass')), 'message-wallpaper')),
 });
 const items = new Map();
@@ -1475,6 +1476,7 @@ function paint(el, geo) {
         if (ttAndroid) it.inputBox = geo;
     }
     el.classList.toggle('ilg-control-readable', control && controlReadable(el));
+    const previousPath = it.renderPath;
     it.renderPath = 'pending'; it.fallbackReason = '';
     const composer = it.kind === 'panel' && composerGlassSurface(el);
     el.classList.toggle('ilg-composer-liquid', composer);
@@ -1629,7 +1631,8 @@ function paint(el, geo) {
             return;
         }
     }
-    const phys = refractAllowed(it) && S.engine === 'physical' && !guarded;
+    const holdMessage = it.bubbleReading && !guarded && scrollGlass.defer(el, it, previousPath || '');
+    const phys = holdMessage ? previousPath === 'physical' : refractAllowed(it) && S.engine === 'physical' && !guarded;
     if (guarded && refractAllowed(it)) {
         it.fallbackReason = stablePanel ? 'webview-panel' : it.largeWebView ? 'large-android-message' : 'android-message-editor';
         // Legacy displacement still allocates a full-size filtered surface. Release it as well.
@@ -1776,9 +1779,8 @@ const io = new IntersectionObserver(entries => {
         if (stableEdit) e.target.classList.toggle('ilg-avatar-near', it.visible);
         if (it.visible) visibleItems.add(e.target);
         else visibleItems.delete(e.target);
-        // Offscreen double bubbles already have their normal CSS backdrop.
-        // Keep it while passing through, without touching the row's inline style.
-        if (ttAndroid && scrollGlass.defer(e.target, it)) continue;
+        // Keep the mounted material through the fling, including on a reversal.
+        if (scrollGlass.defer(e.target, it)) continue;
         changed.push(e.target);
     }
     if (enteringCards.length) classifyQueuedCards(enteringCards, 'intersection', changed);
@@ -1890,7 +1892,7 @@ function trackMessages(elements) {
 }
 
 function untrack(el) {
-    if (ttAndroid) scrollGlass.release(el);
+    scrollGlass.release(el);
     lensWallpaper.release(el);
     composerTools.release(el);
     releaseTrayHeading(el);
@@ -3732,13 +3734,13 @@ function applyRoot() {
 // 输入框高度变化时同步底部留白；仅在扩展启用且宿主允许自动滚动时保持贴底
 const form = document.getElementById('form_sheld');
 const chatEl = document.getElementById('chat');
-if (ttAndroid) {
+if (browserST || ttAndroid) {
     chatEl.addEventListener('scroll', () => scrollGlass.scroll(chatEl), { passive: true });
     for (const type of ['touchstart', 'touchend', 'touchcancel']) {
         chatEl.addEventListener(type, scrollGlass.touch, { passive: true, capture: true });
     }
 }
-const messageActions = createMessageActions(chatEl);
+const messageActions = createMessageActions(chatEl, { enabled: () => S.enabled, touchEditor: mobilePerformance || stableEdit });
 const messageRendering = createMessageRendering(chatEl, {
     onReset(el) { if (items.has(el)) { ro.unobserve(el); ro.observe(el); } },
     onWidthFeedback(reason) { flickerCapture?.widthFeedback(reason); },
@@ -3819,7 +3821,12 @@ new MutationObserver(muts => {
         if (m.type === 'attributes') rescan = true;
         m.addedNodes.forEach(n => {
             if (n.nodeType !== 1) return;
-            if (n.matches?.(PANEL_SEL)) track(n, 'panel');
+            if (n.matches(PANEL_SEL)) {
+                const isConfirmation = n.matches(`${NATIVE_POPUP_SEL}[open]`) && ctx.Popup?.util?.popups?.some(popup =>
+                    popup.dlg === n && popup.type === ctx.POPUP_TYPE?.CONFIRM);
+                if (isConfirmation && messageActions.takeDeleteIntent()) n.classList.add('ilg-message-delete-popup');
+                else track(n, 'panel');
+            }
             if (n.id === 'toast-container') watchToasts(n);
         });
         m.removedNodes.forEach(n => {
@@ -3917,7 +3924,7 @@ function viewportDiagnostic() {
     return{layout:{width:innerWidth,height:innerHeight,dpr:devicePixelRatio},visual:vv?{width:vv.width,height:vv.height,offsetTop:vv.offsetTop,offsetLeft:vv.offsetLeft,scale:vv.scale}:null,
         composerFocused:document.activeElement===document.getElementById('send_textarea'),keyboard:keyboard.status(),chat:{scrollTop:chatEl.scrollTop,scrollHeight:chatEl.scrollHeight,clientHeight:chatEl.clientHeight,readingAnchor:readingAnchor.status()},composer:rect('nonQRFormItems'),form:rect('form_sheld'),ball:{shown:S.enabled&&S.floatBall,keyboardHidden:root.classList.contains('ilg-kb-open'),rect:rect('ilg-ball')},
         rendering:{iosCompatible:iosMaterialActive(),engineRequested:S.engine,largeWebViewMessages:large,largeAndroidMessages:large,boundedMessageBackdrops:bounded,messageWallpaper:messageWallpaper.status(),paths,surfaces},
-        scrollGlass:ttAndroid ? scrollGlass.status() : undefined,
+        scrollGlass:browserST || ttAndroid ? scrollGlass.status() : undefined,
         typography:{mode:!S.enabled||!S.font?'host':androidHost?'system':'unified',status:document.fonts?.status||'unavailable',...fontActivity},
         appearance:{requested:S.tone,actual:appearanceMode(),lightThumbnail:!!wallThumb('light'),darkThumbnail:!!wallThumb('dark'),customThumbnail:!!customWallThumb(),chatBackgroundLocked:chatBgLocked(),lastAction:lastAppearanceAction},
         wallpapers:bundledWallpapers.status(),wallpaperRefraction:iosWallpaper.status(),ttPerformance:ttPerformance.status(),workers:{reflections:reflections.status(),ball:((({mode,reason,suspended,pending,failures})=>({mode,reason,suspended,pending,failures}))(ballGlass.status()))},lighting:lighting.status(),captureNote:'Frame intervals describe page callbacks, not display flicker detection'};
