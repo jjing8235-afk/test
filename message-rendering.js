@@ -96,7 +96,7 @@ export function createMessageRendering(chat, { onReset = () => {}, onWidthFeedba
     function invalidateAll() { for (const [el, state] of states) reset(el, state); }
     function environmentKey() {
         const vars = ['--mainFontSize', '--mainFontFamily', '--fontScale', '--ilg-prose-leading-user', '--ilg-prose-inset'];
-        return [externalMessageRendering(chat), root.dataset.ilgReadingStyle, root.dataset.ilgTypeLayout, ...['ilg-avline', 'ilg-indent', 'ilg-justify', 'ilg-font', 'ilg-prose-inset-on'].map(c => root.classList.contains(c)),
+        return [externalMessageRendering(chat), root.dataset.ilgReadingStyle, root.dataset.ilgTypeLayout, root.dataset.ilgDiyLayout, ...['ilg-avline', 'ilg-indent', 'ilg-justify', 'ilg-font', 'ilg-prose-inset-on'].map(c => root.classList.contains(c)),
             ...vars.map(k => root.style.getPropertyValue(k)), chat.style.getPropertyValue('--ilg-chat-font-size'),
             doc.body.style.fontFamily, doc.body.style.fontSize, doc.body.style.lineHeight, doc.body.style.letterSpacing, doc.body.style.wordSpacing, doc.body.classList.contains('documentstyle'), doc.body.classList.contains('waifuMode')].join('|');
     }
@@ -128,7 +128,7 @@ export function createMessageRendering(chat, { onReset = () => {}, onWidthFeedba
     function listen(on) {
         if (on) {
             environment = environmentKey();
-            observer.observe(root, { attributes: true, attributeFilter: ['class', 'style', 'data-ilg-reading-style', 'data-ilg-type-layout'] });
+            observer.observe(root, { attributes: true, attributeFilter: ['class', 'style', 'data-ilg-reading-style', 'data-ilg-type-layout', 'data-ilg-diy-layout'] });
             observer.observe(chat, { attributes: true, attributeFilter: ['class', 'style', 'data-tt-chat-surface'] });
             observer.observe(doc.body, { attributes: true, attributeFilter: ['class', 'style'] });
             doc.fonts?.addEventListener('loading', fontsLoading);

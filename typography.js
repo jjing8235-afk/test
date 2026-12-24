@@ -1,4 +1,5 @@
 import { createTypographyFonts, validFontFile, FILE_LIMIT } from './typography-fonts.js';
+import { createTypographyDIY } from './typography-diy.js';
 
 const ROLES = {
     body: ['正文', '整个段落的字形、粗细和颜色。'],
@@ -192,7 +193,7 @@ const SAMPLES = {
     chinese:['风把雨送到书店门口。她合上书，灯下的纸页跟着亮起来。','“把这一页留给明天，好不好？”','她没有说出归期。','夜航手记  ·  第三页'],
     mixed:['夜里 23:47，Room 206 的灯还亮着。ABCDEFGHIJKLMNOPQRSTUVWXYZ / 0123456789','“Meet me at dawn，别忘带伞。”','注：Aa Bb Cc · 214.50 mm','Field notes  ·  第 03 页'],
 };
-export function createTypographyStudio({root, chat, settings, save, setBase}) {
+export function createTypographyStudio({root, chat, settings, save, setBase, paintRange}) {
     settings.typography = asActive(normalizeTypography(settings.typography) ?? {});
     settings.typeProfiles = normalizeProfiles(settings.typeProfiles);
     const ui = document.createElement('section');
@@ -218,11 +219,29 @@ export function createTypographyStudio({root, chat, settings, save, setBase}) {
     const button = key=>find(`[data-type-action="${key}"]`);
     let draft = {...settings.typography}, base = settings.readingStyle, opened = false, fontWork = Promise.resolve();
     const fonts = createTypographyFonts(render);
+    const diy = createTypographyDIY({
+        root, chat, settings, fonts, save, paintRange, refreshFonts: updateFontUse,
+        openLibrary() {
+            const upload = find('#ilg-type-upload');
+            upload.closest('details').open = true;
+            upload.closest('details').scrollIntoView({block:'nearest'});
+            upload.focus({preventScroll:true});
+        },
+        onApply:()=>ui.dispatchEvent(new Event('ilg-type-applied',{bubbles:true})),
+    });
+    find('.ilg-type-head').after(diy.ui);
+    find('#ilg-type-upload').multiple = true;
     const note = message=>{ notice.textContent = message; };
-    function fileReferences() { return [...new Set([...filesOf(draft), ...filesOf(settings.typography)])]; }
+    function fileReferences() { return [...new Set([...filesOf(draft), ...filesOf(settings.typography), ...diy.references()])]; }
+    function updateFontUse() {
+        const references = [...(settings.enabled ? filesOf(settings.typography) : []), ...(opened ? filesOf(draft) : []), ...diy.references()];
+        if (references.length) startFonts();
+        fonts.use(references);
+    }
     function applyRoot() {
         const active = settings.enabled ? settings.typography : null;
-        fonts.use([...(settings.enabled ? filesOf(active) : []), ...(opened ? filesOf(draft) : [])]);
+        updateFontUse();
+        diy.syncRuntime();
         const key = variables(chat,active,fonts);
         root.toggleAttribute('data-ilg-typography',!!active);
         if (active) { if (root.dataset.ilgTypeLayout !== key) root.dataset.ilgTypeLayout = key; }
@@ -355,8 +374,15 @@ export function createTypographyStudio({root, chat, settings, save, setBase}) {
         if (el.matches('#ilg-type-role')) ui.querySelectorAll('[data-type-role-panel]').forEach(panel=>{panel.hidden=panel.dataset.typeRolePanel!==el.value;});
         if (el===profileList) syncProfiles();
         if (el.matches('#ilg-type-upload') && el.files.length) {
-            const [file]=el.files; el.value='';
-            queueFont(async()=>{ await fonts.add(file); note('已导入 '+file.name+'，可在各组的「字体」中选择。'); });
+            const files=[...el.files]; el.value='';
+            queueFont(async()=>{
+                const added=[], failed=[];
+                for (const file of files) {
+                    try { await fonts.add(file); added.push(file.name); }
+                    catch (error) { failed.push(file.name+' · '+error.message); }
+                }
+                note([added.length ? '已导入 '+added.join('、')+'，可在各组的「字体」中选择。' : '', ...failed].filter(Boolean).join(' '));
+            });
         }
         if (el.matches('[data-type-import]') && el.files.length) {
             const [file]=el.files; el.value='';
@@ -377,7 +403,7 @@ export function createTypographyStudio({root, chat, settings, save, setBase}) {
         base=nextBase; draft={...values}; setBase(); syncControls(); render(); save(); note(message);
     }
     function usableDraft() {
-        const invalid=find('[aria-invalid]');
+        const invalid=[...ui.querySelectorAll('[aria-invalid="true"]')].find(el=>!diy.ui.contains(el));
         if (!invalid) return true;
         const details = invalid.closest('details'); if (details) details.open = true;
         const role = invalid.closest('[data-type-role-panel]');
@@ -427,6 +453,7 @@ export function createTypographyStudio({root, chat, settings, save, setBase}) {
     function startFonts() { if (!opened) { opened=true; queueFont(()=>fonts.init()); } }
     function sync({reset=false}={}) {
         if (reset) { draft={...settings.typography}; base=settings.readingStyle; syncControls(); syncProfiles(); }
+        diy.sync(reset);
         if (fileReferences().length) startFonts();
         render();
     }

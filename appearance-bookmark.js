@@ -1,6 +1,7 @@
 // A single local appearance bookmark. Only known visual settings are copied;
 // credentials, host wallpaper, backups, master power and migration state stay outside it.
 import { migrateProseSpacing, normalizeTypography } from './typography.js';
+import { normalizeDIYConfig } from './typography-diy-model.js';
 
 const OMIT = new Set(['enabled','customWallpaper','dayWallpaper','nightWallpaper','previousToneWall','cssCleaned','cssBackup','cssBackupAt','lookBackup','themeBackup']);
 const ENUMS = {
@@ -18,6 +19,7 @@ export function createAppearanceBookmark(defaults, sliders = []) {
     const bounds = new Map(sliders.map(([key,,min,max]) => [key,[min,max]]));
     function valueOf(key, value) {
         if (key === 'typography') return value === null ? null : normalizeTypography(value) ?? undefined;
+        if (key === 'typeDiy') return normalizeDIYConfig(value) ?? undefined;
         if (typeof value !== typeof defaults[key]) return undefined;
         if (typeof value === 'boolean') return value;
         if (typeof value === 'number') {
@@ -61,6 +63,6 @@ export function createAppearanceBookmark(defaults, sliders = []) {
         }
         return result;
     }
-    function same(settings, patch) { return Object.keys(patch).every(key => key === 'typography' ? JSON.stringify(settings[key]) === JSON.stringify(patch[key]) : settings[key] === patch[key]); }
+    function same(settings, patch) { return Object.keys(patch).every(key => key === 'typography' || key === 'typeDiy' ? JSON.stringify(settings[key]) === JSON.stringify(patch[key]) : settings[key] === patch[key]); }
     return {capture, read, same};
 }

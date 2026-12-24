@@ -41,7 +41,7 @@ window.__ilgLoaded = new URL('.', import.meta.url).pathname;
 let studioUI = null;
 let flickerCapture = null, flickerReport = null;
 const MODULE = 'iosLiquidGlass';
-const BUILD_VERSION = '2.1.1-test.3';
+const BUILD_VERSION = '2.1.1-test.4';
 const MAX_INNER_GLASS_BLUR = 16;
 const ENGINE_NAMES = Object.freeze({performance:'御风性能引擎',refraction:'棱光折射引擎'});
 const NS = 'http://www.w3.org/2000/svg';
@@ -623,7 +623,7 @@ const PRESETS_PREVIOUS = {
 const DEFAULTS = {
     bubbleStyle: 'classic', bubbleBlur: 3.5, chatBackground: 'glass', chatVeil: 45, chatFontSize: 0, firstLineIndent: false, justifyText: false, compatibilityMode: 'auto', androidWebViewRefract: false, iosSvgTrial: false, iosMaterial: true,
     enabled: true, float: true, islands: true, fold: true, topShortcut1: '', topShortcut2: '', qrFold: true, composerLayout: 'split', home: true, toneBtn: true, homeName: 'NVWA 用户', icons: true, refract: true, refractMes: true, font: true, tone: 'time', dayStart: 7, dayEnd: 19, avatar: 'line', orb: true, panelRead: true, dock: false, floatBall: true, ballSnap: true, ballFuse: true, ballSide: 'right', ballY: 0.62, ballFx: 0.92, ballFy: 0.6, ballDock: false,
-    webPreset: 'clear', mobileTilt: false, glassStyle: 'original', engine: 'physical', follow: true, pLight: 135, customTextTone: 'auto', customWallpaper: '', dayWallpaper: '', nightWallpaper: '', previousToneWall: '', readingStyle: 'warm', proseLeading: 0, proseInset: 0, typography: null,
+    webPreset: 'clear', mobileTilt: false, glassStyle: 'original', engine: 'physical', follow: true, pLight: 135, customTextTone: 'auto', customWallpaper: '', dayWallpaper: '', nightWallpaper: '', previousToneWall: '', readingStyle: 'warm', proseLeading: 0, proseInset: 0, typography: null, typeDiy: {},
     unifyToasts: false,
     labDepthScan: false, labPostMount: false, labCardLayout: false, ttLightInput: false, ttFastScroll: true, ttMaxPerformance: false, ttDispersion: false,
     // 自然弧度没写的参数（厚度、折射率等，只给物理折射截面用）沿用清透立体的
@@ -3791,7 +3791,7 @@ const keyboard = createKeyboard({
         ? document.activeElement : document.getElementById('send_textarea'),
 });
 const readingAnchor = createReadingAnchor({ chat: chatEl, enabled: () => S.enabled, stableEdit, iosViewport: isIOS, androidTT: window.__TAURITAVERN_HOST__?.platform === 'android' });
-const typographyStudio = createTypographyStudio({root, chat:chatEl, settings:S, save:()=>ctx.saveSettingsDebounced(),
+const typographyStudio = createTypographyStudio({root, chat:chatEl, settings:S, save:()=>ctx.saveSettingsDebounced(), paintRange,
     setBase:()=>{ applyReadingStyle(); syncAppearancePanel(); typographyStudio.ui.dispatchEvent(new Event('ilg-type-applied',{bubbles:true})); }});
 
 // 新消息、删除消息、切换聊天
@@ -5486,7 +5486,7 @@ function boundedCardHit(row, text) {
 const PROSE_MARKS = ['ilg-prose', 'ilg-indentable', 'ilg-type-prose'];
 const PROSE_SEL = ':scope > :is(p, ul, ol, blockquote)';
 // ST and TT wrap words in plain fade-in spans until streaming finishes.
-const RICH_PROSE = 'img, iframe, video, audio, svg, canvas, button, input, select, textarea, table, details, div, [class]:not(span[class="text_segment"]), [style], [role]';
+const RICH_PROSE = 'img, iframe, video, audio, svg, canvas, button, input, select, textarea, table, details, div, [class]:not(span[class="text_segment"]), [style]:not(span[data-ilg-diy-glyph]), [role]';
 const RICH_INDENT = 'img, iframe, video, audio, svg, canvas, button, input, select, textarea, table, details, div, [role="button"]';
 const hasElements = nodes => {
     for (const node of nodes) if (node.nodeType === 1) return true;

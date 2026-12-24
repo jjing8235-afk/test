@@ -4,6 +4,7 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import {fileURLToPath,pathToFileURL} from 'node:url';
 import net from 'node:net';
+import {verifyDIY} from './typography-diy-browser.mjs';
 
 const root=fileURLToPath(new URL('../../',import.meta.url));
 const host=process.env.NVWA_HOST_ROOT;
@@ -39,6 +40,9 @@ try {
         return route.fulfill({path:file});
     });
     const page=await ctx.newPage();
+    if (process.env.NVWA_DIY_TT === '1') await page.addInitScript(()=>{
+        window.__TAURITAVERN_HOST__={platform:'android',kind:'mobile'};
+    });
     page.on('pageerror',e=>errors.push(e.stack));
     const ready=async()=>{ await page.waitForSelector('#ilg-studio .ilg-type-studio',{state:'attached'}); };
     await page.goto(origin); await ready();
@@ -46,6 +50,11 @@ try {
         await page.evaluate(()=>document.querySelector('.ilg-studio-entry button').click());
         await page.locator('#ilg-studio [data-studio-tab="text"]').click();
     }
+    if (process.env.NVWA_TEST_DIY === 'only') {
+        await open();
+        await verifyDIY({page,open,out,root});
+        assert.deepEqual(errors,[]);
+    } else {
     async function seed() {
         await page.evaluate(()=>{
             const chat=document.querySelector('#chat');
@@ -335,6 +344,11 @@ try {
     }
     assert.deepEqual(errors,[]);
     console.log('Isolated SillyTavern + desktop Edge passed: four keyboard-accessible presets, automatic spacing inheritance, legacy spacing migration, field hints, draft/day/night, independent quick styles and marks, protected renderers, file validation/IndexedDB reload/removal, profile JSON/save/reload, paired mobile insets and capped paragraph centering, responsive layouts.');
+    if (process.env.NVWA_TEST_DIY === '1') {
+        await verifyDIY({page,open,out,root});
+        assert.deepEqual(errors,[]);
+    }
+    }
 } catch (error) {
     console.error('Isolated host log:', serverLog,'\nBrowser errors:',errors);
     throw error;
