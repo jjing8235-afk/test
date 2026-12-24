@@ -41,7 +41,7 @@ window.__ilgLoaded = new URL('.', import.meta.url).pathname;
 let studioUI = null;
 let flickerCapture = null, flickerReport = null;
 const MODULE = 'iosLiquidGlass';
-const BUILD_VERSION = '2.1.1-test.2';
+const BUILD_VERSION = '2.1.1-test.3';
 const MAX_INNER_GLASS_BLUR = 16;
 const ENGINE_NAMES = Object.freeze({performance:'御风性能引擎',refraction:'棱光折射引擎'});
 const NS = 'http://www.w3.org/2000/svg';
@@ -894,13 +894,15 @@ const scrollGlass = ttPerformance.createScrollGlass({
         && S.engine === 'physical' && S.glassStyle === 'original' && S.bubbleStyle === 'double'
         && !cssGlassActive() && !document.body.classList.contains('no-blur'),
     prioritize(rows) {
-        const clip = chatEl.getBoundingClientRect(), visible = [], nearby = [];
+        const clip = chatEl.getBoundingClientRect(), user = [], visible = [], nearby = [];
         for (const row of rows) {
             const rect = row.getBoundingClientRect();
             const onScreen = rect.bottom > clip.top && rect.top < clip.bottom;
-            (onScreen ? visible : nearby).push(row);
+            if (!onScreen) nearby.push(row);
+            else if (row.matches('[is_user="true"]')) user.push(row);
+            else visible.push(row);
         }
-        return visible.concat(nearby);
+        return user.concat(visible, nearby);
     },
     restore: rows => paintMany(rows, 'scroll-settled'),
 });
