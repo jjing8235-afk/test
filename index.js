@@ -41,7 +41,7 @@ window.__ilgLoaded = new URL('.', import.meta.url).pathname;
 let studioUI = null;
 let flickerCapture = null, flickerReport = null;
 const MODULE = 'iosLiquidGlass';
-const BUILD_VERSION = '2.1.1-test.10';
+const BUILD_VERSION = '2.1.1-test.11';
 const MAX_INNER_GLASS_BLUR = 16;
 const ENGINE_NAMES = Object.freeze({performance:'御风性能引擎',refraction:'棱光折射引擎'});
 const NS = 'http://www.w3.org/2000/svg';
@@ -969,7 +969,13 @@ function layoutMessageCrop(plane, surface, rect, bleed, rim, geometry, clip) {
     // Beyond it, scrolling through the body should not invalidate the wallpaper clip.
     const sheetTop = Math.max(-256, top), sheetBottom = Math.max(-256, bottom);
     const inset=`inset(calc(${sheetTop}px + var(--ilg-bubble-seam)) calc(${bleed}px + var(--ilg-bubble-inset)) calc(${sheetBottom}px + var(--ilg-bubble-inset)) round max(0px, calc(var(--ilg-bubble-r) - var(--ilg-bubble-inset))))`;
-    if(plane._ilgClip!==inset){plane._ilgClip=inset;updateCropFrame(plane, {clipPath:inset});}
+    if (plane._ilgClip !== inset) {
+        plane._ilgClip = inset;
+        updateCropFrame(plane, {clipPath: inset});
+        // Draw the inner rim outside the blurred texture, in host coordinates.
+        surface.style.setProperty('--ilg-sheet-top', (sheetTop - bleed) + 'px');
+        surface.style.setProperty('--ilg-sheet-bottom', (sheetBottom - bleed) + 'px');
+    }
     if (!rim) return '';
     const width = Math.ceil(rect.width + bleed * 2), height = Math.ceil(rect.height + bleed * 2);
     if (largeWebViewMessage({webView: true, kind: 'mes', width, height, dpr: devicePixelRatio})) {

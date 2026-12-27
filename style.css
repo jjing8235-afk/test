@@ -5373,7 +5373,7 @@ html.ilg.ilg-kb-open body #ilg-ball { visibility: hidden; }
 
 /* 双层玻璃的内层负责调节明暗，轻微补回混合时损失的色彩。 */
 @media not (forced-colors: active) {
-    html.ilg.ilg-bubble-double { --ilg-bubble-chroma: 1.58; }
+    html.ilg.ilg-bubble-double { --ilg-bubble-chroma: 1.08; }
     html.ilg.ilg-bubble-double.ilg-light { --ilg-bubble-chroma: 1.25; }
     html.ilg:where(.ilg-bubble-double) body.bubblechat:not(.waifuMode, .no-blur) #chat > .mes.ilg-glass:where(:not(.smallSysMes, [is_system="true"], [data-nvwa-style="author"], .ilg-card-renderer:not(.ilg-inline-card), .ilg-content-overlay)) {
         --ilg-bubble-r: min(46px, calc(var(--ilg-radius) + 12px));
@@ -5390,11 +5390,15 @@ html.ilg.ilg-kb-open body #ilg-ball { visibility: hidden; }
         --ilg-bubble-edge: rgba(239, 246, 255, .25);
         --ilg-bubble-cut: rgba(17, 15, 24, .26);
         --ilg-bubble-material-rgb: 18, 26, 38;
-        --ilg-bubble-limit: rgba(26, 23, 24, .61);
-        --ilg-bubble-depth: inset 0 1px 1px rgba(255,248,239,.20), inset 0 -6px 16px rgba(21,12,17,.13);
+        --ilg-bubble-limit: rgba(14, 17, 23, .19);
+        --ilg-bubble-depth: inset 1px 1px 0 rgba(255, 248, 241, .38),
+            inset -1px -1px 0 rgba(255, 230, 218, .19),
+            inset 3px 4px 8px rgba(24, 14, 19, .16),
+            inset -3px -4px 9px rgba(255, 218, 191, .09),
+            0 2px 5px rgba(24, 14, 19, .13);
         --ilg-bubble-sheen: linear-gradient(145deg, rgba(255,244,235,.055), rgba(12,22,30,.045) 36%, rgba(12,18,26,.12));
         --ilg-bubble-blend: darken;
-        --ilg-bubble-ink-shadow: 0 1px 2px rgba(21, 13, 17, .72);
+        --ilg-bubble-ink-shadow: 0 1px 2px rgba(21, 13, 17, .95), 0 0 4px rgba(27, 15, 21, .78);
         --ilg-bubble-page-ink: var(--ilg-wall-ink, #f2f0ec);
         --ilg-bubble-page-muted: var(--ilg-wall-secondary, #c3ced6);
         --ilg-bubble-action-rim: rgba(244, 249, 255, .62);
@@ -5485,7 +5489,7 @@ html.ilg.ilg-kb-open body #ilg-ball { visibility: hidden; }
         border: 1px solid var(--ilg-bubble-edge);
         z-index: -1;
         background: none;
-        box-shadow: var(--ilg-bubble-depth);
+        box-shadow: var(--ilg-short-depth, var(--ilg-bubble-depth));
         -webkit-backdrop-filter: var(--ilg-bubble-inner-filter, none);
         backdrop-filter: var(--ilg-bubble-inner-filter, none);
     }
@@ -5519,10 +5523,12 @@ html.ilg.ilg-kb-open body #ilg-ball { visibility: hidden; }
     }
 
     /* Guarded rows get real borders instead of full-row masks, and no second full-row blur. */
-    html.ilg:where(.ilg-bubble-double) body.bubblechat:not(.waifuMode, .no-blur) #chat > .mes.ilg-glass:where(:not(.smallSysMes, [is_system="true"], [data-nvwa-style="author"], .ilg-card-renderer:not(.ilg-inline-card), .ilg-content-overlay)).ilg-message-viewport { --ilg-bubble-inner-filter: none; --ilg-bubble-depth: none; }
-    /* The sampled plane already clips to the inner corners. Put the glint
-       inside that crop and draw the outer line on the existing clip. Neither
-       decoration needs a row-height layer above the scrolling text. */
+    html.ilg:where(.ilg-bubble-double) body.bubblechat:not(.waifuMode, .no-blur) #chat > .mes.ilg-glass:where(:not(.smallSysMes, [is_system="true"], [data-nvwa-style="author"], .ilg-card-renderer:not(.ilg-inline-card), .ilg-content-overlay)).ilg-message-viewport {
+        --ilg-bubble-inner-filter: none;
+        --ilg-short-depth: none;
+    }
+    /* The viewport carries the sharp inner bevel while the sampled texture
+       carries the soft reflection. Both follow the same rounded crop. */
     html.ilg:where(.ilg-bubble-double) body.bubblechat:not(.waifuMode, .no-blur) #chat > .mes.ilg-glass:where(:not(.smallSysMes, [is_system="true"], [data-nvwa-style="author"], .ilg-card-renderer:not(.ilg-inline-card), .ilg-content-overlay)).ilg-message-bounded-glass:has(> .ilg-message-clip > .ilg-message-wallpaper-host) > .mes_block::before,
     html.ilg:where(.ilg-bubble-double) body.bubblechat:not(.waifuMode, .no-blur) #chat > .mes.ilg-glass:where(:not(.smallSysMes, [is_system="true"], [data-nvwa-style="author"], .ilg-card-renderer:not(.ilg-inline-card), .ilg-content-overlay)).ilg-message-bounded-glass:has(> .ilg-message-clip > .ilg-message-wallpaper-host)::after {
         content: none !important;
@@ -5531,11 +5537,25 @@ html.ilg.ilg-kb-open body #ilg-ball { visibility: hidden; }
         outline: 1px solid var(--ilg-bubble-edge);
         outline-offset: -1px;
     }
+    html.ilg:not(.ilg-light):where(.ilg-bubble-double) body.bubblechat:not(.waifuMode, .no-blur) #chat > .mes.ilg-glass:where(:not(.smallSysMes, [is_system="true"], [data-nvwa-style="author"], .ilg-card-renderer:not(.ilg-inline-card), .ilg-content-overlay)).ilg-message-bounded-glass > .ilg-message-clip > .ilg-message-wallpaper-host {
+        /* This texture samples the original wallpaper, before the outer tint. */
+        --ilg-bubble-limit: rgba(14, 17, 23, .24);
+    }
+    html.ilg:not(.ilg-light):where(.ilg-bubble-double) body.bubblechat:not(.waifuMode, .no-blur) #chat > .mes.ilg-glass:where(:not(.smallSysMes, [is_system="true"], [data-nvwa-style="author"], .ilg-card-renderer:not(.ilg-inline-card), .ilg-content-overlay)).ilg-message-bounded-glass > .ilg-message-clip > .ilg-message-wallpaper-host::before {
+        content: "";
+        pointer-events: none;
+        position: absolute;
+        z-index: 1;
+        inset: calc(var(--ilg-sheet-top) + var(--ilg-bubble-seam)) var(--ilg-bubble-inset)
+            calc(var(--ilg-sheet-bottom) + var(--ilg-bubble-inset));
+        border-radius: max(0px, calc(var(--ilg-bubble-r) - var(--ilg-bubble-inset)));
+        box-shadow: var(--ilg-bubble-depth);
+    }
     html.ilg:where(.ilg-bubble-double) body.bubblechat:not(.waifuMode, .no-blur) #chat > .mes.ilg-glass:where(:not(.smallSysMes, [is_system="true"], [data-nvwa-style="author"], .ilg-card-renderer:not(.ilg-inline-card), .ilg-content-overlay)).ilg-message-bounded-glass > .ilg-message-clip > .ilg-message-wallpaper-host > .ilg-message-wallpaper-plane::after {
         content: "";
         position: absolute;
         inset: 0 calc(var(--ilg-wallpaper-bleed) + var(--ilg-bubble-inset) - 4px);
-        background: var(--ilg-bubble-sheen), linear-gradient(90deg, var(--ilg-bubble-seam-key), transparent 12px,
+        background: linear-gradient(90deg, var(--ilg-bubble-seam-key), transparent 12px,
             transparent calc(100% - 12px), var(--ilg-bubble-seam-return));
     }
     @media (min-width: 600px) {
