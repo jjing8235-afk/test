@@ -27,15 +27,29 @@ const SHADOWS = {
     deep: ['立体投影','.08em .1em .06em'],
     halo: ['柔光晕','0 0 .08em, 0 0 .34em'],
 };
-// Only these six values are replaced by a recipe. The chosen font and ink stay put.
-const RECIPES = [
-    ['清简',400,.025,0,null,'none',null],
-    ['薄墨',450,.045,.18,null,'soft','#384960'],
-    ['铅印',600,.06,.25,null,'print','#ad7152'],
-    ['月晕',500,.08,.15,null,'halo','#6e9ce6'],
-    ['浮雕',650,.04,.3,'#8b6954','deep','#5d4935'],
-    ['霓彩',550,.07,.25,'#8493dd','glow','#b268ef'],
-];
+// One column per reading style. Only the six effect fields are stored on the selected role.
+const RECIPES = {
+    warm: [
+        ['清简',400,.025,0,null,'none',null],
+        ['松烟',550,.035,.2,'#46877b','soft','#145649'],
+        ['流萤',500,.085,.1,null,'glow','#59d6a6'],
+    ],
+    classic: [
+        ['烛影',450,.05,0,null,'soft','#c87636'],
+        ['铅印',600,.06,.25,null,'print','#ad7152'],
+        ['浮雕',650,.04,.3,'#8b6954','deep','#5d4935'],
+    ],
+    moon: [
+        ['薄墨',450,.045,.18,null,'soft','#384960'],
+        ['月晕',500,.08,.15,null,'halo','#6e9ce6'],
+        ['霓彩',550,.07,.25,'#8493dd','glow','#b268ef'],
+    ],
+    sunny: [
+        ['晓风',400,.075,0,null,'none',null],
+        ['蓝晒',600,.015,.15,null,'print','#3376b8'],
+        ['冰晶',700,.055,.35,'#669fd3','halo','#8ddcff'],
+    ],
+};
 const trackingKey = role => role==='body' ? 'tracking' : role+'-tracking';
 const recipeKeys = role => [role+'-weight',trackingKey(role),role+'-outline',role+'-edge',role+'-shadow',role+'-shade'];
 const shadowPaint = (name,color) => {
@@ -98,7 +112,7 @@ const layout = {
 };
 function roleFields(role) {
     return {
-        [`${role}-face`]: {type:'face',label:'字体'}, [`${role}-weight`]: number('字重',100,900,50,''),
+        [`${role}-face`]: {type:'face',label:ROLES[role][0]+'字体'}, [`${role}-weight`]: number('字重',100,900,50,''),
         ...(role==='body' ? {} : {[trackingKey(role)]:layout.tracking}),
         [`${role}-outline`]: number('描边粗细',0,1.5,.05,'px'),
         [`${role}-edge`]: {type:'color',label:'描边颜色'},
@@ -213,8 +227,9 @@ const group = fields => Object.entries(fields).map(([key,rule])=>control(key,rul
 const quickKeys = ['size','leading','indent','inset'];
 const panes = {style:'字体字效',layout:'段落排版',files:'字库方案'};
 function presetCards() {
-    return `<fieldset class="ilg-reading-choice" aria-describedby="ilg-type-preset-hint"><legend class="ilg-sr-only">预设排版</legend>
-        ${Object.entries(BASES).map(([value,[label,detail]])=>`<label data-reading-style="${value}"><input type="radio" name="ilg-reading-style" value="${value}"><span><span class="ilg-style-name">${label}</span><span class="ilg-style-sample" aria-hidden="true"><span>微光落在纸上</span><q>故事慢慢说</q></span><span class="ilg-style-detail">${detail}</span></span></label>`).join('')}
+    return `<fieldset class="ilg-reading-choice" aria-describedby="ilg-type-preset-hint"><legend class="ilg-sr-only">预设搭配</legend>
+        ${Object.entries(BASES).map(([value,[label,detail]])=>`<label data-reading-style="${value}"><input type="radio" name="ilg-reading-style" aria-label="${label}，仅换底稿并恢复默认行距和留白" value="${value}"><span><span class="ilg-style-name">${label}</span><span class="ilg-style-sample" aria-hidden="true"><span>微光落在纸上</span><q>故事慢慢说</q></span><span class="ilg-style-detail">${detail}</span></span></label>`).join('')}
+        ${recipeButtons()}
     </fieldset>`;
 }
 const fieldGroup = keys => group(Object.fromEntries(keys.map(k=>[k,fields[k]])));
@@ -239,8 +254,11 @@ function rolePanel(role) {
     </section>`;
 }
 function recipeButtons() {
-    return RECIPES.map(([name,weight,tracking,width,edge,shadow,shade],index)=>
-        `<button type="button" data-type-recipe="${index}" aria-pressed="false" style="font-weight:${weight};letter-spacing:${tracking}em;-webkit-text-stroke:${width}px ${edge || 'currentColor'};text-shadow:${shadowPaint(shadow,shade)}">${name}</button>`).join('');
+    // Keep tab order and visual order aligned across the four columns.
+    return RECIPES.warm.map((_,row)=>Object.keys(BASES).map(key=>{
+        const [name,weight,tracking,width,edge,shadow,shade]=RECIPES[key][row];
+        return `<button type="button" data-reading-style="${key}" data-type-recipe="${row}" aria-pressed="false"><span style="font-weight:${weight};letter-spacing:${tracking}em;-webkit-text-stroke:${width}px ${edge || 'currentColor'};text-shadow:${shadowPaint(shadow,shade)}">${name}</span></button>`;
+    }).join('')).join('');
 }
 const SAMPLES = {
     chinese:['风把雨送到书店门口。她合上书，灯下的纸页跟着亮起来。','“把这一页留给明天，好不好？”','她没有说出归期。','夜航手记  ·  第三页'],
@@ -264,20 +282,27 @@ export function createTypographyStudio({root, chat, settings, save, setBase, pai
     ui.className = 'ilg-type-studio';
     ui.setAttribute('aria-label','字体工坊');
     ui.innerHTML = `<header class="ilg-type-head"><h3>字体工坊</h3><span class="ilg-type-state" data-type-state></span></header>
-    <section class="ilg-type-presets" aria-label="阅读风格">${presetCards()}<p id="ilg-type-preset-hint" class="ilg-type-hint">切换风格会重设行距和留白，保留其他调整。</p></section>
+    <section class="ilg-type-presets" aria-label="预设搭配">
+        <div class="ilg-type-preset-tools">
+            <label class="ilg-type-object"><span>对象</span><select id="ilg-type-role" aria-label="调整对象">${options(Object.entries(ROLES).map(([r,[label]])=>[r,label]))}</select></label>
+            <div class="ilg-type-modes" role="group" aria-label="预设范围">
+                <button type="button" data-type-mode="pair" aria-pressed="true">整套搭配</button>
+                <button type="button" data-type-mode="effect" aria-pressed="false">只换字效</button>
+            </div>
+        </div>
+        ${presetCards()}
+        <div class="ilg-type-recipe-head"><span id="ilg-type-preset-hint" class="ilg-type-hint"></span><button type="button" data-type-action="reset-fx">重置字效</button></div>
+    </section>
     <div class="ilg-type-desk"><div class="ilg-type-proof-side"><div class="ilg-type-proof"><div class="ilg-type-proof-bar"><strong>试排页</strong><div><select aria-label="预览用字" data-type-sample><option value="chinese">中文长段</option><option value="mixed">中英数字</option><option value="lines">连续提示</option></select><select aria-label="预览光线" data-type-tone><option value="auto">跟随日夜</option><option value="day">日间</option><option value="night">夜间</option></select></div></div>
     <article class="ilg-type-page" tabindex="0" data-ilg-typography aria-label="排版预览" lang="zh-CN"><p class="ilg-type-line"><span data-type-copy></span> <strong>故事还很长。</strong></p><p class="ilg-type-line"><q></q> <em></em></p><blockquote class="ilg-type-line"></blockquote><p class="ilg-type-line"><a href="#ilg-typography-proof" id="ilg-typography-proof">链接示例</a></p></article></div>
     <div class="ilg-type-actions"><button type="button" data-type-action="apply" class="ilg-type-primary">应用到聊天</button><button type="button" data-type-action="revert" hidden>撤回试排</button><button type="button" data-type-action="clear" hidden>停用自定义</button></div></div>
     <div class="ilg-type-controls">
     <div class="ilg-type-nav" role="group" aria-label="工坊工具">${Object.entries(panes).map(([key,title])=>`<button type="button" data-type-tab="${key}" aria-pressed="${key==='style'}">${title}</button>`).join('')}</div>
     <section data-type-pane="style">
-        <div class="ilg-type-grid ilg-type-target">
-            <div class="ilg-type-field"><label class="ilg-type-label" for="ilg-type-role">调整对象</label><select id="ilg-type-role">${options(Object.entries(ROLES).map(([r,[label]])=>[r,label]))}</select></div>
+        <div class="ilg-type-target">
             ${Object.keys(ROLES).map(r=>`<div data-type-face-panel="${r}" ${r==='body'?'':'hidden'}>${fieldGroup([r+'-face'])}</div>`).join('')}
         </div>
         <p class="ilg-type-hint" data-type-font-tip hidden>若与手机主题不同，可手动导入字体。</p>
-        <div class="ilg-type-recipe-head"><h4>一键搭配</h4><button type="button" data-type-action="reset-fx">重置字效</button></div>
-        <div class="ilg-type-recipes">${recipeButtons()}</div>
         ${Object.keys(ROLES).map(rolePanel).join('')}
     </section>
     <section data-type-pane="layout" class="ilg-type-common" hidden>
@@ -306,17 +331,37 @@ export function createTypographyStudio({root, chat, settings, save, setBase, pai
             panel.hidden=(panel.dataset.typeRolePanel || panel.dataset.typeFacePanel)!==role;
         }
         syncRecipes();
+        focusSample(role);
+    }
+    function focusSample(role) {
         const sample=page.querySelector({body:'p',quote:'q',em:'em',strong:'strong',block:'blockquote',link:'a'}[role]);
         page.scrollTop=role==='body'?0:page.scrollTop+sample.getBoundingClientRect().top-page.getBoundingClientRect().top-page.clientHeight/3;
     }
+    const tiles = [...ui.querySelectorAll('[data-type-recipe]')];
+    const recipeOf = el => RECIPES[el.dataset.readingStyle][el.dataset.typeRecipe];
+    let pairStyle = true;
     function syncRecipes() {
         const keys=recipeKeys(target.value);
-        for (const el of ui.querySelectorAll('[data-type-recipe]')) {
-            const [, ...recipe]=RECIPES[el.dataset.typeRecipe];
-            el.setAttribute('aria-pressed',String(keys.every((k,i)=>(draft[k] ?? null)===recipe[i])));
+        let effect = keys.some(k=>k in draft) ? '自定义' : '默认';
+        for (const el of tiles) {
+            const [name, ...recipe]=recipeOf(el);
+            const match=keys.every((k,i)=>(draft[k] ?? null)===recipe[i]);
+            if (match) effect=name;
+            el.setAttribute('aria-pressed',String(match && (!pairStyle || el.dataset.readingStyle===base)));
         }
+        find('#ilg-type-preset-hint').textContent=BASES[base][0]+' · '+ROLES[target.value][0]+' · '+effect;
         button('reset-fx').disabled=!keys.some(k=>k in draft);
         find('[data-type-font-tip]').hidden=!['device','browser'].includes(draft[target.value+'-face']);
+    }
+    function selectMode(mode) {
+        pairStyle=mode==='pair';
+        find('.ilg-type-presets').classList.toggle('ilg-type-effects-only',!pairStyle);
+        for (const el of ui.querySelectorAll('[data-type-mode]')) el.setAttribute('aria-pressed',String(el.dataset.typeMode===mode));
+        for (const el of tiles) {
+            const prefix=pairStyle ? BASES[el.dataset.readingStyle][0]+' · ' : '';
+            el.setAttribute('aria-label',prefix+recipeOf(el)[0]);
+        }
+        syncRecipes();
     }
     const controls = [...ui.querySelectorAll('[data-type-key]')];
     const quickToggles = [...ui.querySelectorAll('[data-type-quick]')];
@@ -514,20 +559,26 @@ export function createTypographyStudio({root, chat, settings, save, setBase, pai
             note(''); render();
             return;
         }
+        const mode=event.target.closest('[data-type-mode]');
+        if (mode) { selectMode(mode.dataset.typeMode); return; }
         const tab=event.target.closest('[data-type-tab]');
         if (tab) { selectPane(tab.dataset.typeTab); return; }
         const recipe=event.target.closest('[data-type-recipe]');
         if (recipe || event.target.closest('[data-type-action="reset-fx"]')) {
-            const values=recipe ? RECIPES[recipe.dataset.typeRecipe].slice(1) : [];
+            const values=recipe ? recipeOf(recipe).slice(1) : [];
             const next={...draft}, keys=recipeKeys(target.value);
             keys.forEach((key,i)=>{
                 if (values[i]==null) delete next[key]; else next[key]=values[i];
             });
             const valid=normalizeTypography(next);
             if (!valid) return;
+            if (recipe && pairStyle) {
+                base=recipe.dataset.readingStyle;
+                for (const radio of presets) radio.checked=radio.value===base;
+            }
             draft=valid;
             for (const key of keys) syncControl(find('#ilg-type-'+key));
-            note(''); render(); return;
+            note(''); render(); focusSample(target.value); return;
         }
         const toggle=event.target.closest('[data-type-quick]');
         if (toggle) {
@@ -572,6 +623,6 @@ export function createTypographyStudio({root, chat, settings, save, setBase, pai
         if (fileReferences().length) startFonts();
         render();
     }
-    refreshSample(); syncControls(); syncProfiles();
+    refreshSample(); syncControls(); syncProfiles(); selectMode('pair');
     return {ui,sync,applyRoot};
 }

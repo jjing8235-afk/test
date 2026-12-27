@@ -1,6 +1,28 @@
 {
-  "currentVersion": "2.1.1-test.6",
-  "currentDisplayVersion": "2.1.1-test.6",
+  "currentVersion": "2.1.1-test.7",
+  "currentDisplayVersion": "2.1.1-test.7",
+  "verification2_1_1_test_7": {
+    "version": "2.1.1-test.7",
+    "preparedDate": "2026-12-27",
+    "baseCommit": "791a4e5b81137be0db921b4853f4aeb48a534048",
+    "passed": [
+      "settings",
+      "typography",
+      "first-line-indent",
+      "chat-background",
+      "popup-boundary",
+      "popup-material",
+      "glass-performance",
+      "range-value",
+      "tt-compat",
+      "interaction-diagnostics",
+      "light-scope",
+      "chat-font",
+      "panel-opacity"
+    ],
+    "browser": "Isolated SillyTavern 1.19.1 and Edge. Twelve paired presets and effect-only mode, preview, revert, apply and reload, role isolation, mobile widths from 320px, profile JSON, local fonts, native and simulated legacy line indentation.",
+    "unverified": "Physical phones and third-party theme overrides."
+  },
   "verification2_1_1_test_6": {
     "version": "2.1.1-test.6",
     "preparedDate": "2026-12-27",

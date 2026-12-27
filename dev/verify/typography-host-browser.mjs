@@ -12,7 +12,7 @@ const out=process.env.NVWA_TYPO_PROOFS;
 assert(host && data,'Set NVWA_HOST_ROOT and a new NVWA_TYPO_TEST_DATA path for the disposable host.');
 await fs.mkdir(data,{recursive:false});
 await fs.mkdir(path.join(data,'default-user'));
-await fs.writeFile(path.join(data,'default-user','settings.json'),JSON.stringify({extension_settings:{disabledExtensions:[],autoConnect:false,iosLiquidGlass:{v:9,enabled:true,wallsReady:true,tone:'dark',home:false,refract:false,follow:false,proseLeading:2.45,proseInset:14,typeDiy:{legacy:true}}}}));
+await fs.writeFile(path.join(data,'default-user','settings.json'),JSON.stringify({extension_settings:{disabledExtensions:(await fs.readdir(path.join(host,'public/scripts/extensions/third-party'))).filter(x=>x!=='ios-liquid-glass').map(x=>'third-party/'+x),autoConnect:false,iosLiquidGlass:{v:9,enabled:true,wallsReady:true,tone:'dark',home:false,refract:false,follow:false,proseLeading:2.45,proseInset:14,typeDiy:{legacy:true}}}}));
 const {chromium}=await import(process.env.NVWA_PLAYWRIGHT_MODULE?pathToFileURL(process.env.NVWA_PLAYWRIGHT_MODULE).href:'playwright');
 const socket=net.createServer();await new Promise(resolve=>socket.listen(0,'127.0.0.1',resolve));
 const port=socket.address().port;await new Promise(resolve=>socket.close(resolve));
@@ -367,28 +367,46 @@ try {
     assert.equal(await page.locator('.ilg-type-feedback').textContent(),'');
     await select('role','body');
     await select('body-face','device');
-    const recipe=i=>page.locator(`[data-type-recipe="${i}"]`);
+    const tiles=page.locator('.ilg-type-presets [data-type-recipe]');
+    const recipe=name=>tiles.filter({hasText:name});
+    const mode=key=>page.locator('[data-type-mode="'+key+'"]');
+    assert.equal(await tiles.count(),12);
+    assert.equal(await page.locator('[data-type-pane] [data-type-recipe]').count(),0);
+    const previousBase=await page.locator('html').getAttribute('data-ilg-reading-style');
     const appearance=async selector=>Promise.all(['fontWeight','letterSpacing','webkitTextStrokeWidth','webkitTextStrokeColor','textShadow','fontFamily'].map(k=>css(selector,k)));
     const savedShape=await appearance(body);
     const recipes=new Set();
-    for (let i=0;i<6;i++) {
-        await recipe(i).click();
+    for (const [i,weight] of [400,450,450,400,550,600,500,600,500,650,550,700].entries()) {
+        const tile=tiles.nth(i);
+        await tile.click();
         const result=await appearance(proofFirst);
-        assert.equal(result[0],['400','450','600','500','650','550'][i]);
-        assert.equal(parseFloat(result[2]),[0,.18,.25,.15,.3,.25][i]);
-        assert.equal(result[4]==='none',i===0);
+        const key=['warm','classic','moon','sunny'][i%4];
+        assert.equal(await page.locator('.ilg-type-page').getAttribute('data-ilg-reading-style'),key);
+        assert(await presetInput(key).isChecked());
+        assert.equal(await tile.getAttribute('aria-pressed'),'true');
+        assert.equal(await page.locator('html').getAttribute('data-ilg-reading-style'),previousBase);
+        assert.equal(await controlValue('leading'),'1.9');
+        assert.equal(result[0],String(weight));
+        assert.equal(parseFloat(result[2]),[0,0,.18,0,.2,.25,.15,.15,.1,.3,.25,.35][i]);
+        assert.equal(result[4]==='none',i===0||i===3);
         assert.match(result[5],/system-ui/);
         assert.deepEqual(await appearance(body),savedShape);
         recipes.add(JSON.stringify(result));
     }
-    assert.equal(recipes.size,6);
+    assert.equal(recipes.size,12);
+    await mode('effect').click();
+    assert(!await preset('warm').isVisible());
+    await recipe('流萤').click();
+    assert(await presetInput('sunny').isChecked());
+    assert.equal(await controlValue('body-shade'),'#59d6a6');
+    assert.equal(await recipe('流萤').getAttribute('aria-pressed'),'true');
     await button('reset-fx').click();
     assert.equal(await controlValue('body-face'),'device');
     assert.equal(await css(proofFirst,'textShadow'),'none');
     await select('body-shadow','soft'); await fill('body-shade','#162c40');
     await fill('body-outline','.4'); await fill('body-edge','#3d5158');
     await fill('body-weight','550'); await fill('tracking','.05');
-    await select('role','quote'); await recipe(2).click(); await fill('quote-edge','#ba7952');
+    await select('role','quote'); await recipe('铅印').click(); await fill('quote-edge','#ba7952');
     await select('role','body'); await button('apply').click();
     assert.deepEqual(await appearance(body),await appearance(proofFirst));
     assert.deepEqual(await appearance(body+' q'),await appearance(proofQuote));
@@ -431,9 +449,16 @@ try {
     assert.equal(await css(body,'webkitTextStrokeWidth'),'0.4px');
     assert.equal(await css(body,'textShadow'),await css('[data-type-copy]','textShadow'));
     assert.notEqual(await css(body,'textShadow'),'none');
-    await select('role','quote'); await recipe(1).click();
+    await select('role','quote'); await recipe('薄墨').click();
     await select('role','body');
-    await page.locator('[data-type-recipe="3"]').click();
+    await recipe('月晕').click();
+    assert.equal(await controlValue('quote-shade'),'#384960');
+    assert.equal(await controlValue('indent'),'2');
+    assert.equal(await controlValue('body-face'),'device');
+    assert(await presetInput('moon').isChecked());
+    await button('revert').click();
+    assert.equal(await controlValue('body-outline'),'0.4');
+    await recipe('月晕').click();
     const desktopBody=page.locator('#ilg-studio .ilg-studio-body');
     if (out) {
         await fs.mkdir(out,{recursive:true});
@@ -452,8 +477,15 @@ try {
         assert.equal(await css(proofFirst,'fontSize'),'18px');
         if (width===360) assert.equal(await presetRows(),1);
         if (out && width===360) {
+            await desktopBody.evaluate(el=>el.scrollTop=0);
+            await page.screenshot({path:path.join(out,'字体工坊-整套搭配.png')});
+            await mode('effect').click();
+            await recipe('烛影').click();
             await page.locator('[data-type-tone]').selectOption('day');
             await desktopBody.evaluate(el=>el.scrollTop=0);
+            await page.screenshot({path:path.join(out,'字体工坊-只换字效.png')});
+            await mode('pair').click();
+            await recipe('月晕').click();
             await page.screenshot({path:path.join(out,'字体工坊-文字样式-窄屏.png')});
         }
     }
@@ -466,8 +498,23 @@ try {
         await page.locator('.ilg-type-nav').evaluate(n=>n.scrollIntoView({block:'start'}));
         await page.screenshot({path:path.join(out,'字体工坊-段落排版-窄屏.png')});
     }
+    await recipe('松烟').click();
+    await button('apply').click();
+    assert.equal(await page.locator('html').getAttribute('data-ilg-reading-style'),'warm');
+    assert.equal(await css(body,'webkitTextStrokeColor'),'rgb(70, 135, 123)');
+    await page.waitForFunction(()=>window.SillyTavern.getContext().extensionSettings.iosLiquidGlass.typography['body-shade']==='#145649');
+    for (let retry=0;retry<60;retry++) {
+        const current=JSON.parse(await fs.readFile(stored,'utf8')).extension_settings?.iosLiquidGlass;
+        if (current?.readingStyle==='warm' && current.typography?.['body-shade']==='#145649') break;
+        if (retry===59) throw Error('Paired preset did not persist');
+        await page.waitForTimeout(250);
+    }
+    await page.reload(); await ready();
+    assert.equal(await recipe('松烟').getAttribute('aria-pressed'),'true');
+    assert.equal(await controlValue('body-face'),'device');
+    assert.equal(await controlValue('indent'),'2');
     assert.deepEqual(errors,[]);
-    console.log('Isolated SillyTavern + desktop Edge passed: six recipes, device font, stroke, shadow, custom indent and legacy storage, four keyboard-accessible presets, automatic spacing inheritance, legacy spacing migration, field hints, draft/day/night, independent quick styles and marks, protected renderers, file validation/IndexedDB reload/removal, profile JSON/save/reload, paired mobile insets and capped paragraph centering, responsive layouts.');
+    console.log('Isolated SillyTavern + desktop Edge passed: twelve paired presets, effect-only mode, device font, stroke, shadow, custom indent and legacy storage, four keyboard-accessible presets, automatic spacing inheritance, legacy spacing migration, field hints, draft/day/night, independent quick styles and marks, protected renderers, file validation/IndexedDB reload/removal, profile JSON/save/reload, paired mobile insets and capped paragraph centering, responsive layouts.');
 } catch (error) {
     console.error('Browser errors:',errors);
     throw error;
