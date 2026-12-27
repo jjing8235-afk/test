@@ -53,7 +53,7 @@ for (const enabled of [true, false]) for (const bubbleStyle of ['classic', 'doub
     const properties = new Map([[filterKey, 'blur(3.5px)'], ['--ilg-tint', 'transparent']]);
     const root = { style: { setProperty: (key, value) => properties.set(key, value), removeProperty: key => properties.delete(key) } };
     vm.runInNewContext(bodyOf('applyBubbleBlur') + ';applyBubbleBlur()', { S, root, normalizeBubbleBlur: normalizeBlur });
-    assert.equal(properties.get(filterKey), enabled && bubbleStyle === 'double' && bubbleBlur ? 'blur(8.5px)' : undefined);
+    assert.equal(properties.get(filterKey), enabled && bubbleStyle === 'double' && bubbleBlur ? 'blur(8.5px) saturate(var(--ilg-bubble-chroma, 1))' : undefined);
     assert.equal(properties.get('--ilg-tint'), 'transparent');
     assert.equal(S.chatVeil, 26);
     assert.equal(S.chatBackground, 'transparent');
@@ -219,6 +219,29 @@ for (const mode of ['glass', 'transparent']) {
                         assert.equal(it.backdrop, null);
                         assert.equal(el.children.length, 0);
                     }
+                    // Exercise both the sampled plane and the native fallback on a tall row.
+                    if (mode === 'glass' && kind === 'plain' && !allowed && !noBlur) {
+                        let sampled;
+                        Object.assign(sandbox.S, { bubbleStyle: 'double', barBlur: 2 });
+                        Object.assign(sandbox, {
+                            androidHost: true, innerWidth: 390, devicePixelRatio: 3, largeWebViewMessage,
+                            CSS: { supports: () => true }, matchMedia: () => ({ matches: false }),
+                        });
+                        sandbox.document.body.matches = () => true;
+                        sandbox.messageWallpaper.paint = (_, filter) => { sampled = filter; };
+                        const geo = { w: 388, h: 8650, r: 40, bubbleReading: true };
+                        api.paint(el, geo);
+                        assert.equal(it.backdrop.parentElement, it.backdropClip);
+                        for (const chain of [sampled, it.backdrop.style.backdropFilter]) {
+                            assert.match(chain, /max\(3\.5px, var\(--ilg-bubble-inner-blur, 0px\)\)/);
+                            assert.doesNotMatch(chain, /--ilg-reading-filter/);
+                        }
+                        assert.match(sampled, /--ilg-bubble-chroma/);
+                        el.classList.add('ilg-card-renderer');
+                        api.paint(el, { ...geo, bubbleReading: false });
+                        assert.match(sampled, /--ilg-reading-filter/);
+                        assert.doesNotMatch(sampled, /--ilg-bubble-(inner-blur|chroma)/);
+                    }
                     cases++;
                 }
             }
@@ -254,6 +277,7 @@ console.log(JSON.stringify({ passed: true, renderingCases: cases, checks: [
     'Plain, card and fixed-overlay messages use the selected full engine in both modes',
     'Transparent removes message blur without disabling refraction or changing input blur',
     'Card layers are reused and removed when the message stops owning a card',
+    'Long double bubbles share the live blur on sampled and fallback surfaces, excluding protected cards',
     'Host no-blur disables both rendering paths',
 ] }, null, 2));
 

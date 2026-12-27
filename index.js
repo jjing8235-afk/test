@@ -41,7 +41,7 @@ window.__ilgLoaded = new URL('.', import.meta.url).pathname;
 let studioUI = null;
 let flickerCapture = null, flickerReport = null;
 const MODULE = 'iosLiquidGlass';
-const BUILD_VERSION = '2.1.1-test.7';
+const BUILD_VERSION = '2.1.1-test.8';
 const MAX_INNER_GLASS_BLUR = 16;
 const ENGINE_NAMES = Object.freeze({performance:'御风性能引擎',refraction:'棱光折射引擎'});
 const NS = 'http://www.w3.org/2000/svg';
@@ -1536,12 +1536,17 @@ function paint(el, geo) {
     }
     const blur = surfaceBlur(it, el);
     const lensBlur = nativeLens ? Math.min(blur, .4) : blur;
-    const reading = it.kind === 'mes' && !it.bubbleReading ? ' var(--ilg-reading-filter, blur(0px))' : '';
-    const tail = `blur(${blur}px) saturate(${S.saturate}) brightness(${S.brightness})` + reading;
+    // A long double bubble folds its inner blur into the visible sheet, including
+    // the native fallback. Keep the classic veil out of both double-bubble paths.
+    const boundedReading = boundedGlass && geo.bubbleReading;
+    const blurRadius = boundedReading ? `max(${blur}px, var(--ilg-bubble-inner-blur, 0px))` : `${blur}px`;
+    const reading = it.kind === 'mes' && !it.bubbleReading && !boundedReading ? ' var(--ilg-reading-filter, blur(0px))' : '';
+    const tail = `blur(${blurRadius}) saturate(${S.saturate}) brightness(${S.brightness})` + reading;
     if (it.backdrop) {
         // Draw the wallpaper directly when WebView cannot sample it through a scrolling backdrop.
         if (boundedGlass && it.visible && w && h) {
-            const wallpaperTone = `saturate(${S.saturate}) brightness(${S.brightness})`;
+            const wallpaperTone = `saturate(${S.saturate}) brightness(${S.brightness})`
+                + (boundedReading ? ' saturate(var(--ilg-bubble-chroma, 1))' : '');
             const refractRim = !cssMode && S.engine === 'physical' && refractAllowed(it)
                 && !el.matches('.ilg-card-renderer:not(.ilg-inline-card)');
             let rim = null;
@@ -1554,7 +1559,7 @@ function paint(el, geo) {
                 };
                 rim = { id: it.id + '-rim', radius: r, options, key: JSON.stringify(options) };
             }
-            messageWallpaper.paint(surface, `blur(max(var(--ilg-wallpaper-core-min, 6px), ${blur}px)) ${wallpaperTone}${reading}`, rim);
+            messageWallpaper.paint(surface, `blur(max(var(--ilg-wallpaper-core-min, 6px), ${blurRadius})) ${wallpaperTone}${reading}`, rim);
         } else messageWallpaper.release(it.backdrop);
     }
     // A closed drawer has no pixels to update; retain its last valid filter for reopening.
@@ -1570,7 +1575,7 @@ function paint(el, geo) {
         else if (it.kind === 'mes') lightBlur = S.chatBackground === 'transparent' ? 0 : Math.max(1.5, Math.min(6, blur));
         else if (control) lightBlur = controlReadable(el) ? (inputGlass(el) ? 3.5 : 4) : Math.max(.75, Math.min(1.5, blur));
         else lightBlur = Math.max(1, Math.min(it.kind === 'panel' || it.kind === 'toast' ? 8 : 3, blur));
-        const filter = (lightBlur ? `blur(${lightBlur}px) saturate(${Math.max(1, Math.min(1.35, S.saturate))})` : reading ? 'blur(0px)' : 'none') + reading;
+        const filter = (lightBlur ? `blur(${boundedReading ? blurRadius : lightBlur + 'px'}) saturate(${Math.max(1, Math.min(1.35, S.saturate))})` : reading ? 'blur(0px)' : 'none') + reading;
         surface.style.backdropFilter = filter;
         surface.style.webkitBackdropFilter = filter;
         return;
@@ -3672,7 +3677,7 @@ function queueGlassSettings() {
 function applyBubbleBlur() {
     S.bubbleBlur = normalizeBubbleBlur(S.bubbleBlur);
     if (S.enabled && S.bubbleStyle === 'double' && S.bubbleBlur > 0) {
-        root.style.setProperty('--ilg-bubble-inner-filter', `blur(${S.bubbleBlur}px)`);
+        root.style.setProperty('--ilg-bubble-inner-filter', `blur(${S.bubbleBlur}px) saturate(var(--ilg-bubble-chroma, 1))`);
         root.style.setProperty('--ilg-bubble-inner-blur', `${S.bubbleBlur}px`);
     } else {
         root.style.removeProperty('--ilg-bubble-inner-filter');
@@ -4233,7 +4238,7 @@ function buildPanel() {
     <div class="ilg-row ilg-reading-filter-row">
       <label for="ilg-opt-bubbleBlur"><span>内层玻璃模糊</span><output id="ilg-opt-bubbleBlur-v" for="ilg-opt-bubbleBlur"></output></label>
       <input type="range" id="ilg-opt-bubbleBlur" min="0" max="${MAX_INNER_GLASS_BLUR}" step="0.5" aria-describedby="ilg-bubble-blur-hint">
-      <p class="ilg-hint" id="ilg-bubble-blur-hint">只调整内层模糊，不加底色。外层仍跟随顶栏与输入区，0 为关闭内层模糊。</p>
+      <p class="ilg-hint" id="ilg-bubble-blur-hint">设为 0 可关闭内层模糊，仍保留外层玻璃和阅读区的明暗调节。</p>
     </div>
     <div class="ilg-row">
       <button type="button" id="ilg-card-report-copy" class="menu_button">复制卡片显示诊断</button>
