@@ -1,6 +1,28 @@
 {
-  "currentVersion": "2.0.10-test.23",
-  "currentDisplayVersion": "2.0.10-test.23",
+  "currentVersion": "2.1.1-test.6",
+  "currentDisplayVersion": "2.1.1-test.6",
+  "verification2_1_1_test_6": {
+    "version": "2.1.1-test.6",
+    "preparedDate": "2026-12-27",
+    "baseCommit": "e9b435be101aff9fa82b700591dcd4b8d17f1d59",
+    "passed": [
+      "settings",
+      "typography",
+      "first-line-indent",
+      "chat-background",
+      "popup-boundary",
+      "popup-material",
+      "glass-performance",
+      "range-value",
+      "tt-compat",
+      "interaction-diagnostics",
+      "light-scope",
+      "chat-font",
+      "panel-opacity"
+    ],
+    "browser": "Isolated SillyTavern 1.19.1 in Edge, desktop and simulated 375x792 Android TT. Built-in CSS only, including forced backdrop-filter:none. Checked dark/light defaults, slider endpoints, manual percentage after reload, toggle, automatic reset, dialog exclusions and unchanged chat and bar colors.",
+    "unverified": "Physical devices and third-party theme overrides."
+  },
   "date": "2026-11-05",
   "version": "1.4.4-local.9",
   "baseline": "1.4.4-local.8",
