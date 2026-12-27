@@ -30,7 +30,7 @@ import { createGlassLighting } from './glass-lighting.js';
 import { createLightScope } from './light-scope.js';
 import { wallpaperLayout, wallpaperPoint, topTone } from './wallpaper-sampling.js';
 import { createAppearanceBookmark } from './appearance-bookmark.js';
-import { createTypographyStudio, migrateProseSpacing } from './typography.js';
+import { createTypographyStudio, migrateProseSpacing, supportsEachLine, markHardBreaks } from './typography.js';
 import { onViewportChange, createKeyboard, createReadingAnchor } from './viewport.js';
 import { createMessageActions } from './message-actions.js';
 
@@ -41,7 +41,7 @@ window.__ilgLoaded = new URL('.', import.meta.url).pathname;
 let studioUI = null;
 let flickerCapture = null, flickerReport = null;
 const MODULE = 'iosLiquidGlass';
-const BUILD_VERSION = '2.1.1-test.4';
+const BUILD_VERSION = '2.1.1-test.5';
 const MAX_INNER_GLASS_BLUR = 16;
 const ENGINE_NAMES = Object.freeze({performance:'御风性能引擎',refraction:'棱光折射引擎'});
 const NS = 'http://www.w3.org/2000/svg';
@@ -623,7 +623,7 @@ const PRESETS_PREVIOUS = {
 const DEFAULTS = {
     bubbleStyle: 'classic', bubbleBlur: 3.5, chatBackground: 'glass', chatVeil: 45, chatFontSize: 0, firstLineIndent: false, justifyText: false, compatibilityMode: 'auto', androidWebViewRefract: false, iosSvgTrial: false, iosMaterial: true,
     enabled: true, float: true, islands: true, fold: true, topShortcut1: '', topShortcut2: '', qrFold: true, composerLayout: 'split', home: true, toneBtn: true, homeName: 'NVWA 用户', icons: true, refract: true, refractMes: true, font: true, tone: 'time', dayStart: 7, dayEnd: 19, avatar: 'line', orb: true, panelRead: true, dock: false, floatBall: true, ballSnap: true, ballFuse: true, ballSide: 'right', ballY: 0.62, ballFx: 0.92, ballFy: 0.6, ballDock: false,
-    webPreset: 'clear', mobileTilt: false, glassStyle: 'original', engine: 'physical', follow: true, pLight: 135, customTextTone: 'auto', customWallpaper: '', dayWallpaper: '', nightWallpaper: '', previousToneWall: '', readingStyle: 'warm', proseLeading: 0, proseInset: 0, typography: null, typeDiy: {},
+    webPreset: 'clear', mobileTilt: false, glassStyle: 'original', engine: 'physical', follow: true, pLight: 135, customTextTone: 'auto', customWallpaper: '', dayWallpaper: '', nightWallpaper: '', previousToneWall: '', readingStyle: 'warm', proseLeading: 0, proseInset: 0, typography: null,
     unifyToasts: false,
     labDepthScan: false, labPostMount: false, labCardLayout: false, ttLightInput: false, ttFastScroll: true, ttMaxPerformance: false, ttDispersion: false,
     // 自然弧度没写的参数（厚度、折射率等，只给物理折射截面用）沿用清透立体的
@@ -5486,7 +5486,7 @@ function boundedCardHit(row, text) {
 const PROSE_MARKS = ['ilg-prose', 'ilg-indentable', 'ilg-type-prose'];
 const PROSE_SEL = ':scope > :is(p, ul, ol, blockquote)';
 // ST and TT wrap words in plain fade-in spans until streaming finishes.
-const RICH_PROSE = 'img, iframe, video, audio, svg, canvas, button, input, select, textarea, table, details, div, [class]:not(span[class="text_segment"]), [style]:not(span[data-ilg-diy-glyph]), [role]';
+const RICH_PROSE = 'img, iframe, video, audio, svg, canvas, button, input, select, textarea, table, details, div, [class]:not(span[class="text_segment"]), [style], [role]';
 const RICH_INDENT = 'img, iframe, video, audio, svg, canvas, button, input, select, textarea, table, details, div, [role="button"]';
 const hasElements = nodes => {
     for (const node of nodes) if (node.nodeType === 1) return true;
@@ -5574,6 +5574,7 @@ function markProse(text) {
         const indent = bare && el.localName === 'p' && (prose || !el.querySelector(RICH_INDENT));
         const typeset = prose && !el.hasAttribute('id') && !el.hasAttribute('role')
             && (!el.firstElementChild || !el.querySelector('code, pre, kbd, samp, [id]'));
+        if (!supportsEachLine && typeset && indent && el.firstElementChild) markHardBreaks(el);
         // One mutation for a fresh paragraph, not three separate host observer passes.
         if (!el.classList.length && prose) {
             el.setAttribute('class', 'ilg-prose' + (typeset ? ' ilg-type-prose' : '') + (indent ? ' ilg-indentable' : ''));

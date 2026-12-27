@@ -1,6 +1,5 @@
 @import url('./settings-panel.css');
 @import url('./typography.css');
-@import url('./typography-diy.css');
 @import url('./composer-icons.css');
 /* iOS 液态玻璃 · 所有规则都挂在 html.ilg 下，关掉扩展开关即全部失效 */
 html.ilg {
@@ -2806,6 +2805,11 @@ html.ilg body #chat .mes:has(.nvt-bar) .mes_block {
 html.ilg.ilg-indent body #chat .mes:not(.smallSysMes):not([is_system="true"]) .mes_text > p.ilg-indentable {
     text-indent: 2em;
 }
+@supports (text-indent: 2em each-line) {
+    html.ilg.ilg-indent body #chat .mes:not(.smallSysMes):not([is_system="true"]) .mes_text > p.ilg-indentable {
+        text-indent: 2em each-line;
+    }
+}
 
 /* ---------- 角色目录：安静的工具栏、竖幅封面与清晰的信息层级 ---------- */
 html.ilg body #rm_characters_block {
@@ -5353,8 +5357,8 @@ html.ilg.ilg-kb-open body #ilg-ball { visibility: hidden; }
     /* An existing theme can supply an important light halo from the user stylesheet. */
     html.ilg.ilg-custom-wallpaper body #chat > .mes:where(:not(.smallSysMes, [is_system="true"], [data-nvwa-style="author"])) > .mes_block > .mes_text:not([style]) > .ilg-prose,
     html.ilg.ilg-custom-wallpaper body #chat > .mes:where(:not(.smallSysMes, [is_system="true"], [data-nvwa-style="author"])) > .mes_block > .mes_text:not([style]) > .ilg-prose :is(q, em, i, strong, b, a) {
-        text-shadow: none !important;
-        -webkit-text-stroke: 0 !important;
+        text-shadow: var(--ilg-type-shadow, none) !important;
+        -webkit-text-stroke: var(--ilg-type-stroke, 0) !important;
     }
     html.ilg.ilg-custom-wallpaper body #chat > .mes:where(:not(.smallSysMes, [is_system="true"], [data-nvwa-style="author"], .ilg-card-renderer:not(.ilg-inline-card), .ilg-content-overlay)) > .mes_block > .ch_name :is(.name_text, .timestamp) {
         color: var(--ilg-wall-ink);
