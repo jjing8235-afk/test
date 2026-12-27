@@ -5373,7 +5373,7 @@ html.ilg.ilg-kb-open body #ilg-ball { visibility: hidden; }
 
 /* 双层玻璃的内层负责调节明暗，轻微补回混合时损失的色彩。 */
 @media not (forced-colors: active) {
-    html.ilg.ilg-bubble-double { --ilg-bubble-chroma: 1.38; }
+    html.ilg.ilg-bubble-double { --ilg-bubble-chroma: 1.58; }
     html.ilg.ilg-bubble-double.ilg-light { --ilg-bubble-chroma: 1.25; }
     html.ilg:where(.ilg-bubble-double) body.bubblechat:not(.waifuMode, .no-blur) #chat > .mes.ilg-glass:where(:not(.smallSysMes, [is_system="true"], [data-nvwa-style="author"], .ilg-card-renderer:not(.ilg-inline-card), .ilg-content-overlay)) {
         --ilg-bubble-r: min(46px, calc(var(--ilg-radius) + 12px));
@@ -5385,12 +5385,14 @@ html.ilg.ilg-kb-open body #ilg-ball { visibility: hidden; }
         --ilg-bubble-avatar-top: 21px;
         --ilg-bubble-key: rgba(240, 248, 255, .64);
         --ilg-bubble-return: rgba(255, 219, 202, .30);
-        --ilg-bubble-seam-key: rgba(247, 246, 255, .35);
-        --ilg-bubble-seam-return: rgba(255, 223, 205, .14);
-        --ilg-bubble-edge: rgba(239, 246, 255, .12);
+        --ilg-bubble-seam-key: rgba(255, 249, 245, .52);
+        --ilg-bubble-seam-return: rgba(255, 223, 205, .23);
+        --ilg-bubble-edge: rgba(239, 246, 255, .25);
         --ilg-bubble-cut: rgba(17, 15, 24, .26);
         --ilg-bubble-material-rgb: 18, 26, 38;
-        --ilg-bubble-limit: rgba(57, 49, 47, .70);
+        --ilg-bubble-limit: rgba(26, 23, 24, .61);
+        --ilg-bubble-depth: inset 0 1px 1px rgba(255,248,239,.20), inset 0 -6px 16px rgba(21,12,17,.13);
+        --ilg-bubble-sheen: linear-gradient(145deg, rgba(255,244,235,.055), rgba(12,22,30,.045) 36%, rgba(12,18,26,.12));
         --ilg-bubble-blend: darken;
         --ilg-bubble-ink-shadow: 0 1px 2px rgba(21, 13, 17, .72);
         --ilg-bubble-page-ink: var(--ilg-wall-ink, #f2f0ec);
@@ -5417,6 +5419,8 @@ html.ilg.ilg-kb-open body #ilg-ball { visibility: hidden; }
         --ilg-bubble-cut: rgba(63, 47, 51, .25);
         --ilg-bubble-material-rgb: 255, 255, 255;
         --ilg-bubble-limit: rgba(240, 238, 232, .78);
+        --ilg-bubble-depth: none;
+        --ilg-bubble-sheen: none;
         --ilg-bubble-blend: lighten;
         --ilg-bubble-ink-shadow: none;
         --ilg-bubble-page-ink: var(--ilg-wall-ink, #222a31);
@@ -5435,6 +5439,7 @@ html.ilg.ilg-kb-open body #ilg-ball { visibility: hidden; }
     html.ilg:where(.ilg-bubble-double) body.bubblechat:not(.waifuMode, .no-blur) #chat > .mes.ilg-glass:where(:not(.smallSysMes, [is_system="true"], [data-nvwa-style="author"], .ilg-card-renderer:not(.ilg-inline-card), .ilg-content-overlay)).ilg-message-backdrop > .ilg-message-glass,
     html.ilg:where(.ilg-bubble-double) body.bubblechat:not(.waifuMode, .no-blur) #chat > .mes.ilg-glass.ilg-message-bounded-glass:where(:not(.ilg-card-renderer:not(.ilg-inline-card))) > .ilg-message-clip > .ilg-message-glass {
         background: rgba(var(--ilg-bubble-material-rgb), var(--ilg-web-tint, var(--ilg-css-glaze, var(--ilg-control-a, .06))));
+        background-image: var(--ilg-bubble-sheen, none);
     }
 
     /* Blend only against the empty glass. Darken leaves shadows alone, lighten
@@ -5480,6 +5485,7 @@ html.ilg.ilg-kb-open body #ilg-ball { visibility: hidden; }
         border: 1px solid var(--ilg-bubble-edge);
         z-index: -1;
         background: none;
+        box-shadow: var(--ilg-bubble-depth);
         -webkit-backdrop-filter: var(--ilg-bubble-inner-filter, none);
         backdrop-filter: var(--ilg-bubble-inner-filter, none);
     }
@@ -5513,7 +5519,7 @@ html.ilg.ilg-kb-open body #ilg-ball { visibility: hidden; }
     }
 
     /* Guarded rows get real borders instead of full-row masks, and no second full-row blur. */
-    html.ilg:where(.ilg-bubble-double) body.bubblechat:not(.waifuMode, .no-blur) #chat > .mes.ilg-glass:where(:not(.smallSysMes, [is_system="true"], [data-nvwa-style="author"], .ilg-card-renderer:not(.ilg-inline-card), .ilg-content-overlay)).ilg-message-viewport { --ilg-bubble-inner-filter: none; }
+    html.ilg:where(.ilg-bubble-double) body.bubblechat:not(.waifuMode, .no-blur) #chat > .mes.ilg-glass:where(:not(.smallSysMes, [is_system="true"], [data-nvwa-style="author"], .ilg-card-renderer:not(.ilg-inline-card), .ilg-content-overlay)).ilg-message-viewport { --ilg-bubble-inner-filter: none; --ilg-bubble-depth: none; }
     /* The sampled plane already clips to the inner corners. Put the glint
        inside that crop and draw the outer line on the existing clip. Neither
        decoration needs a row-height layer above the scrolling text. */
@@ -5529,7 +5535,7 @@ html.ilg.ilg-kb-open body #ilg-ball { visibility: hidden; }
         content: "";
         position: absolute;
         inset: 0 calc(var(--ilg-wallpaper-bleed) + var(--ilg-bubble-inset) - 4px);
-        background: linear-gradient(90deg, var(--ilg-bubble-seam-key), transparent 12px,
+        background: var(--ilg-bubble-sheen), linear-gradient(90deg, var(--ilg-bubble-seam-key), transparent 12px,
             transparent calc(100% - 12px), var(--ilg-bubble-seam-return));
     }
     @media (min-width: 600px) {
