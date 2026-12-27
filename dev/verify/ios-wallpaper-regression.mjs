@@ -26,6 +26,7 @@ assert(hostClasses.has('crop-host'));
 assert.equal(children[0].className,'crop-plane');
 assert.equal(children[0].style.backgroundPosition,'4px -61px');
 assert.equal(children[0].style.inset,'-24px');
+assert.equal(children[0].style['--ilg-wallpaper-bleed'],'24px','The inner glint follows the sampled crop without a rim');
 assert.equal(children[0].style.filter,'brightness(0.94) blur(6px)');
 assert.equal(children.length,1,'CSS fallback uses only the unshifted blur crop');
 const [bodyCrop]=children;

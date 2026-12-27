@@ -119,7 +119,10 @@ export function createIOSWallpaperRefraction({background,onReady=()=>{},win=wind
             if(!item){
                 if(entries.size>=8){reason='surface-budget';return false;}
                 const plane=doc.createElement('div');plane.className=planeClass;plane.setAttribute('aria-hidden','true');
-                if(bleed)plane.style.inset=`-${bleed}px`;
+                if (bleed) {
+                    plane.style.inset = `-${bleed}px`;
+                    plane.style.setProperty('--ilg-wallpaper-bleed', `${bleed}px`);
+                }
                 el.prepend(plane);el.classList.add(hostClass);item={plane,filter};entries.set(el,item);
             }
             if(rimClass&&rimGeometry&&!item.rim){

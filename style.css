@@ -5362,7 +5362,7 @@ html.ilg.ilg-kb-open body #ilg-ball { visibility: hidden; }
     /* An existing theme can supply an important light halo from the user stylesheet. */
     html.ilg.ilg-custom-wallpaper body #chat > .mes:where(:not(.smallSysMes, [is_system="true"], [data-nvwa-style="author"])) > .mes_block > .mes_text:not([style]) > .ilg-prose,
     html.ilg.ilg-custom-wallpaper body #chat > .mes:where(:not(.smallSysMes, [is_system="true"], [data-nvwa-style="author"])) > .mes_block > .mes_text:not([style]) > .ilg-prose :is(q, em, i, strong, b, a) {
-        text-shadow: var(--ilg-type-shadow, none) !important;
+        text-shadow: var(--ilg-type-shadow, var(--ilg-bubble-ink-shadow, none)) !important;
         -webkit-text-stroke: var(--ilg-type-stroke, 0) !important;
     }
     html.ilg.ilg-custom-wallpaper body #chat > .mes:where(:not(.smallSysMes, [is_system="true"], [data-nvwa-style="author"], .ilg-card-renderer:not(.ilg-inline-card), .ilg-content-overlay)) > .mes_block > .ch_name :is(.name_text, .timestamp) {
@@ -5373,7 +5373,7 @@ html.ilg.ilg-kb-open body #ilg-ball { visibility: hidden; }
 
 /* 双层玻璃的内层负责调节明暗，轻微补回混合时损失的色彩。 */
 @media not (forced-colors: active) {
-    html.ilg.ilg-bubble-double { --ilg-bubble-chroma: 1.55; }
+    html.ilg.ilg-bubble-double { --ilg-bubble-chroma: 1.38; }
     html.ilg.ilg-bubble-double.ilg-light { --ilg-bubble-chroma: 1.25; }
     html.ilg:where(.ilg-bubble-double) body.bubblechat:not(.waifuMode, .no-blur) #chat > .mes.ilg-glass:where(:not(.smallSysMes, [is_system="true"], [data-nvwa-style="author"], .ilg-card-renderer:not(.ilg-inline-card), .ilg-content-overlay)) {
         --ilg-bubble-r: min(46px, calc(var(--ilg-radius) + 12px));
@@ -5390,8 +5390,9 @@ html.ilg.ilg-kb-open body #ilg-ball { visibility: hidden; }
         --ilg-bubble-edge: rgba(239, 246, 255, .12);
         --ilg-bubble-cut: rgba(17, 15, 24, .26);
         --ilg-bubble-material-rgb: 18, 26, 38;
-        --ilg-bubble-limit: rgba(26, 28, 31, .76);
+        --ilg-bubble-limit: rgba(57, 49, 47, .70);
         --ilg-bubble-blend: darken;
+        --ilg-bubble-ink-shadow: 0 1px 2px rgba(21, 13, 17, .72);
         --ilg-bubble-page-ink: var(--ilg-wall-ink, #f2f0ec);
         --ilg-bubble-page-muted: var(--ilg-wall-secondary, #c3ced6);
         --ilg-bubble-action-rim: rgba(244, 249, 255, .62);
@@ -5417,6 +5418,7 @@ html.ilg.ilg-kb-open body #ilg-ball { visibility: hidden; }
         --ilg-bubble-material-rgb: 255, 255, 255;
         --ilg-bubble-limit: rgba(240, 238, 232, .78);
         --ilg-bubble-blend: lighten;
+        --ilg-bubble-ink-shadow: none;
         --ilg-bubble-page-ink: var(--ilg-wall-ink, #222a31);
         --ilg-bubble-page-muted: var(--ilg-wall-secondary, #485761);
         --ilg-bubble-action-rim: rgba(255, 255, 255, .83);
@@ -5512,14 +5514,23 @@ html.ilg.ilg-kb-open body #ilg-ball { visibility: hidden; }
 
     /* Guarded rows get real borders instead of full-row masks, and no second full-row blur. */
     html.ilg:where(.ilg-bubble-double) body.bubblechat:not(.waifuMode, .no-blur) #chat > .mes.ilg-glass:where(:not(.smallSysMes, [is_system="true"], [data-nvwa-style="author"], .ilg-card-renderer:not(.ilg-inline-card), .ilg-content-overlay)).ilg-message-viewport { --ilg-bubble-inner-filter: none; }
-    html.ilg:where(.ilg-bubble-double) body.bubblechat:not(.waifuMode, .no-blur) #chat > .mes.ilg-glass:where(:not(.smallSysMes, [is_system="true"], [data-nvwa-style="author"], .ilg-card-renderer:not(.ilg-inline-card), .ilg-content-overlay)).ilg-message-bounded-glass > .mes_block::before {
-        border-top-color: var(--ilg-bubble-seam-key);
-        border-left-color: var(--ilg-bubble-seam-key);
-        border-right-color: var(--ilg-bubble-seam-return);
-        background-image: linear-gradient(90deg, rgba(239,248,255,.09), transparent 9px, transparent calc(100% - 8px), rgba(239,248,255,.06));
+    /* The sampled plane already clips to the inner corners. Put the glint
+       inside that crop and draw the outer line on the existing clip. Neither
+       decoration needs a row-height layer above the scrolling text. */
+    html.ilg:where(.ilg-bubble-double) body.bubblechat:not(.waifuMode, .no-blur) #chat > .mes.ilg-glass:where(:not(.smallSysMes, [is_system="true"], [data-nvwa-style="author"], .ilg-card-renderer:not(.ilg-inline-card), .ilg-content-overlay)).ilg-message-bounded-glass:has(> .ilg-message-clip > .ilg-message-wallpaper-host) > .mes_block::before,
+    html.ilg:where(.ilg-bubble-double) body.bubblechat:not(.waifuMode, .no-blur) #chat > .mes.ilg-glass:where(:not(.smallSysMes, [is_system="true"], [data-nvwa-style="author"], .ilg-card-renderer:not(.ilg-inline-card), .ilg-content-overlay)).ilg-message-bounded-glass:has(> .ilg-message-clip > .ilg-message-wallpaper-host)::after {
+        content: none !important;
     }
-    html.ilg:where(.ilg-bubble-double) body.bubblechat:not(.waifuMode, .no-blur) #chat > .mes.ilg-message-bounded-glass:has(> .ilg-message-clip > .ilg-message-glass > .ilg-message-wallpaper-rim:not(.ilg-rim-off))::after {
-        box-shadow: inset 0 1px 1px rgba(255,255,255,.25), inset 0 -1px .5px rgba(255,255,255,.08);
+    html.ilg:where(.ilg-bubble-double) body.bubblechat:not(.waifuMode, .no-blur) #chat > .mes.ilg-glass:where(:not(.smallSysMes, [is_system="true"], [data-nvwa-style="author"], .ilg-card-renderer:not(.ilg-inline-card), .ilg-content-overlay)).ilg-message-bounded-glass > .ilg-message-clip:has(> .ilg-message-wallpaper-host) {
+        outline: 1px solid var(--ilg-bubble-edge);
+        outline-offset: -1px;
+    }
+    html.ilg:where(.ilg-bubble-double) body.bubblechat:not(.waifuMode, .no-blur) #chat > .mes.ilg-glass:where(:not(.smallSysMes, [is_system="true"], [data-nvwa-style="author"], .ilg-card-renderer:not(.ilg-inline-card), .ilg-content-overlay)).ilg-message-bounded-glass > .ilg-message-clip > .ilg-message-wallpaper-host > .ilg-message-wallpaper-plane::after {
+        content: "";
+        position: absolute;
+        inset: 0 calc(var(--ilg-wallpaper-bleed) + var(--ilg-bubble-inset) - 4px);
+        background: linear-gradient(90deg, var(--ilg-bubble-seam-key), transparent 12px,
+            transparent calc(100% - 12px), var(--ilg-bubble-seam-return));
     }
     @media (min-width: 600px) {
         /* Keep the preset's content stacking level, but anchor the unfiltered inner rim to the row. */
