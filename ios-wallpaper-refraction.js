@@ -21,7 +21,7 @@ export function createIOSWallpaperRefraction({background,onReady=()=>{},win=wind
     const events=[[win,'resize'],[win.visualViewport,'resize'],[win.visualViewport,'scroll'],[doc,'scroll']];
     const listen=on=>{if(on===listening)return;listening=on;for(const [target,type]of events)target?.[on?'addEventListener':'removeEventListener'](type,schedule,{capture:true,passive:true});};
     function releaseRim(item){if(item.rim){disposeRim?.(item.rim);item.rim.remove();item.rim=null;}}
-    function release(el){const item=entries.get(el);if(!item)return;item.plane.remove();releaseRim(item);entries.delete(el);el.classList.remove(hostClass);if(!entries.size){listen(false);if(raf)win.cancelAnimationFrame(raf);raf=0;}}
+    function release(el){const item=entries.get(el);if(!item)return;(item.sheet || item.plane).remove();releaseRim(item);entries.delete(el);el.classList.remove(hostClass);if(!entries.size){listen(false);if(raf)win.cancelAnimationFrame(raf);raf=0;}}
     function queuePaint(){if(enabled)onReady();}
     function getSource(){
         const el=background?.();if(!el){reason='no-wallpaper';return null;}
@@ -114,22 +114,31 @@ export function createIOSWallpaperRefraction({background,onReady=()=>{},win=wind
     }
     return {
         setEnabled(on){enabled=on===true;if(!enabled){for(const el of [...entries.keys()])release(el);if(source){source.image.onload=source.image.onerror=null;}source=null;reason='disabled';}},
-        paint(el,filter,rimGeometry=null){if(!enabled)return false;const src=getSource();if(!src){release(el);return false;}
+        paint(el,filter,rimGeometry=null,sheetClass=''){if(!enabled)return false;const src=getSource();if(!src){release(el);return false;}
             let item=entries.get(el);
+            if (item && item.sheetClass !== sheetClass) { release(el); item = null; }
             if(!item){
                 if(entries.size>=8){reason='surface-budget';return false;}
                 const plane=doc.createElement('div');plane.className=planeClass;plane.setAttribute('aria-hidden','true');
                 if (bleed) {
-                    plane.style.inset = `-${bleed}px`;
+                    if (!sheetClass) plane.style.inset = `-${bleed}px`;
                     plane.style.setProperty('--ilg-wallpaper-bleed', `${bleed}px`);
                 }
-                el.prepend(plane);el.classList.add(hostClass);item={plane,filter};entries.set(el,item);
+                // A sibling clip belongs to the message, while its texture sticks to the viewport.
+                const sheet = sheetClass ? doc.createElement('div') : null;
+                if (sheet) {
+                    sheet.className = sheetClass;
+                    sheet.setAttribute('aria-hidden','true');
+                    sheet.append(plane);
+                    el.after(sheet);
+                } else el.prepend(plane);
+                el.classList.add(hostClass);item={plane,filter,sheet,sheetClass};entries.set(el,item);
             }
             if(rimClass&&rimGeometry&&!item.rim){
                 const rim=doc.createElement('div');rim.className=rimClass;rim.setAttribute('aria-hidden','true');
                 rim.style.inset=`-${bleed}px`;
                 rim.style.setProperty('--ilg-wallpaper-bleed',`${bleed}px`);
-                item.plane.after(rim);item.rim=rim;item.key=null;item.position=null;
+                if (item.sheet) el.prepend(rim); else item.plane.after(rim);item.rim=rim;item.key=null;item.position=null;
             }else if(!rimGeometry)releaseRim(item);
             item.filter=filter;item.rimGeometry=rimGeometry;
             const ok = update(measure(el, item), measureWallpaper(src));

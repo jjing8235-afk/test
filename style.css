@@ -4152,10 +4152,35 @@ html.ilg body.bubblechat #chat .ilg-message-wallpaper-host::after {
 html.ilg.ilg-bubble-double body.bubblechat:not(.no-blur,.waifuMode) #chat .ilg-message-bounded-glass .ilg-message-clip > .ilg-message-wallpaper-host::after {
     background-image: linear-gradient(90deg,rgba(240,250,255,.48),rgba(216,235,250,.20) 8px,rgba(202,224,245,.12) 17px,transparent 29px,transparent calc(100% - 24px),rgba(13,23,37,.20) calc(100% - 7px),rgba(244,248,255,.33));
 }
-/* Leave the stronger painted fallback for wallpaper slices without a physical rim. */
-html.ilg.ilg-bubble-double body.bubblechat #chat .ilg-message-wallpaper-host:has(> .ilg-message-wallpaper-rim:not(.ilg-rim-off)) {
-    --ilg-wallpaper-core-min: 3.5px;
+/* Keep all four edges attached to the row. Only the sampled image is sticky. */
+html.ilg body.bubblechat #chat .ilg-message-clip > .ilg-message-sheet {
+    position: absolute;
+    inset: var(--ilg-bubble-seam) var(--ilg-bubble-inset) var(--ilg-bubble-inset);
+    border-radius: max(0px, calc(var(--ilg-bubble-r) - var(--ilg-bubble-inset)));
+    overflow: clip;
+    outline: 1px solid var(--ilg-bubble-edge);
+    outline-offset: -1px;
+    pointer-events: none;
 }
+html.ilg body.bubblechat #chat .ilg-message-sheet > .ilg-message-wallpaper-plane {
+    position: sticky;
+    top: calc(-1 * var(--ilg-chat-top-space, 0px) - var(--ilg-wallpaper-bleed));
+    margin-block: -100vh;
+    margin-block: -100dvh;
+    margin-inline: calc(-1 * (var(--ilg-wallpaper-bleed) + var(--ilg-bubble-inset)));
+    height: calc(100vh + 2 * var(--ilg-wallpaper-bleed));
+    height: calc(100dvh + 2 * var(--ilg-wallpaper-bleed));
+}
+/* The compact editor uses row coordinates for both the host and the sample. */
+html.ilg.ilg-tt-android body.bubblechat #chat .ilg-bounded-editor .ilg-message-sheet > .ilg-message-wallpaper-plane {
+    position: absolute;
+    margin: 0;
+    height: auto;
+    inset: calc(-1 * (var(--ilg-wallpaper-bleed) + var(--ilg-bubble-seam)))
+        calc(-1 * (var(--ilg-wallpaper-bleed) + var(--ilg-bubble-inset)))
+        calc(-1 * (var(--ilg-wallpaper-bleed) + var(--ilg-bubble-inset)));
+}
+html.ilg body:is(.no-blur, .waifuMode) #chat .ilg-message-sheet { display: none; }
 html.ilg.ilg-bubble-double body.bubblechat:not(.no-blur,.waifuMode) #chat .ilg-message-bounded-glass .ilg-message-clip > .ilg-message-wallpaper-host:has(> .ilg-message-wallpaper-rim:not(.ilg-rim-off))::after {
     background-image: linear-gradient(90deg, rgba(244,250,255,.18), transparent 6px, transparent calc(100% - 5px), rgba(244,250,255,.08));
 }
@@ -5373,7 +5398,7 @@ html.ilg.ilg-kb-open body #ilg-ball { visibility: hidden; }
 
 /* 双层玻璃的内层负责调节明暗，轻微补回混合时损失的色彩。 */
 @media not (forced-colors: active) {
-    html.ilg.ilg-bubble-double { --ilg-bubble-chroma: 1.08; }
+    html.ilg.ilg-bubble-double { --ilg-bubble-chroma: 1.08; --ilg-bubble-hl: var(--ilg-hl); }
     html.ilg.ilg-bubble-double.ilg-light { --ilg-bubble-chroma: 1.25; }
     html.ilg:where(.ilg-bubble-double) body.bubblechat:not(.waifuMode, .no-blur) #chat > .mes.ilg-glass:where(:not(.smallSysMes, [is_system="true"], [data-nvwa-style="author"], .ilg-card-renderer:not(.ilg-inline-card), .ilg-content-overlay)) {
         --ilg-bubble-r: min(46px, calc(var(--ilg-radius) + 12px));
@@ -5383,19 +5408,19 @@ html.ilg.ilg-kb-open body #ilg-ball { visibility: hidden; }
         --ilg-bubble-pad-y: 16px;
         --ilg-bubble-head: 37px;
         --ilg-bubble-avatar-top: 21px;
-        --ilg-bubble-key: rgba(240, 248, 255, .64);
+        --ilg-bubble-key: rgba(240, 248, 255, calc(var(--ilg-bubble-hl) * 1.45));
         --ilg-bubble-return: rgba(255, 219, 202, .30);
-        --ilg-bubble-seam-key: rgba(255, 249, 245, .52);
+        --ilg-bubble-seam-key: rgba(255, 249, 245, calc(var(--ilg-bubble-hl) * 1.38));
         --ilg-bubble-seam-return: rgba(255, 223, 205, .23);
-        --ilg-bubble-edge: rgba(239, 246, 255, .25);
+        --ilg-bubble-edge: rgba(239, 246, 255, calc(.08 + var(--ilg-bubble-hl) * .38));
         --ilg-bubble-cut: rgba(17, 15, 24, .26);
         --ilg-bubble-material-rgb: 18, 26, 38;
-        --ilg-bubble-limit: rgba(14, 17, 23, .19);
-        --ilg-bubble-depth: inset 1px 1px 0 rgba(255, 248, 241, .38),
-            inset -1px -1px 0 rgba(255, 230, 218, .19),
+        --ilg-bubble-limit: rgba(14, 17, 23, min(.94, calc(var(--ilg-mes-a, .12) * 1.58)));
+        --ilg-bubble-depth: inset 1px 1px 0 rgba(255, 248, 241, calc(var(--ilg-bubble-hl) * .48)),
+            inset -1px -1px 0 rgba(255, 230, 218, calc(var(--ilg-bubble-hl) * .36)),
             inset 3px 4px 8px rgba(24, 14, 19, .16),
             inset -3px -4px 9px rgba(255, 218, 191, .09),
-            0 2px 5px rgba(24, 14, 19, .13);
+            0 2px 5px rgba(24, 14, 19, calc(var(--ilg-shadow-k, .5) * .26));
         --ilg-bubble-sheen: linear-gradient(145deg, rgba(255,244,235,.055), rgba(12,22,30,.045) 36%, rgba(12,18,26,.12));
         --ilg-bubble-blend: darken;
         --ilg-bubble-ink-shadow: 0 1px 2px rgba(21, 13, 17, .95), 0 0 4px rgba(27, 15, 21, .78);
@@ -5422,7 +5447,7 @@ html.ilg.ilg-kb-open body #ilg-ball { visibility: hidden; }
         --ilg-bubble-edge: rgba(255, 252, 248, .19);
         --ilg-bubble-cut: rgba(63, 47, 51, .25);
         --ilg-bubble-material-rgb: 255, 255, 255;
-        --ilg-bubble-limit: rgba(240, 238, 232, .78);
+        --ilg-bubble-limit: rgba(240, 238, 232, min(.96, calc(.66 + var(--ilg-mes-a, .12))));
         --ilg-bubble-depth: none;
         --ilg-bubble-sheen: none;
         --ilg-bubble-blend: lighten;
@@ -5438,11 +5463,11 @@ html.ilg.ilg-kb-open body #ilg-ball { visibility: hidden; }
         --ilg-bubble-action-depth: rgba(34, 50, 71, .22);
         --ilg-bubble-action-ink: #111;
     }
-    /* The outer plane follows the chrome's resting tint, without input/menu contrast overrides. */
+    /* Double bubbles use the message tint or the selected Web recipe. */
     html.ilg:where(.ilg-bubble-double) body.bubblechat:not(.waifuMode, .no-blur) #chat > .mes.ilg-glass:where(:not(.smallSysMes, [is_system="true"], [data-nvwa-style="author"], .ilg-card-renderer:not(.ilg-inline-card), .ilg-content-overlay)).ilg-phys::before { background: transparent; }
     html.ilg:where(.ilg-bubble-double) body.bubblechat:not(.waifuMode, .no-blur) #chat > .mes.ilg-glass:where(:not(.smallSysMes, [is_system="true"], [data-nvwa-style="author"], .ilg-card-renderer:not(.ilg-inline-card), .ilg-content-overlay)).ilg-message-backdrop > .ilg-message-glass,
     html.ilg:where(.ilg-bubble-double) body.bubblechat:not(.waifuMode, .no-blur) #chat > .mes.ilg-glass.ilg-message-bounded-glass:where(:not(.ilg-card-renderer:not(.ilg-inline-card))) > .ilg-message-clip > .ilg-message-glass {
-        background: rgba(var(--ilg-bubble-material-rgb), var(--ilg-web-tint, var(--ilg-css-glaze, var(--ilg-control-a, .06))));
+        background: rgba(var(--ilg-bubble-material-rgb), var(--ilg-web-tint, calc(var(--ilg-mes-a, .12) * .48)));
         background-image: var(--ilg-bubble-sheen, none);
     }
 
@@ -5462,7 +5487,7 @@ html.ilg.ilg-kb-open body #ilg-ball { visibility: hidden; }
         inset-block: 0;
         border-radius: 0;
     }
-    html.ilg:where(.ilg-bubble-double) body.bubblechat:not(.waifuMode, .no-blur) #chat > .mes.ilg-glass:where(:not(.smallSysMes, [is_system="true"], [data-nvwa-style="author"], .ilg-card-renderer:not(.ilg-inline-card), .ilg-content-overlay)) > .ilg-message-clip > .ilg-message-glass > .ilg-message-wallpaper-plane {
+    html.ilg:where(.ilg-bubble-double) body.bubblechat:not(.waifuMode, .no-blur) #chat > .mes.ilg-glass:where(:not(.smallSysMes, [is_system="true"], [data-nvwa-style="author"], .ilg-card-renderer:not(.ilg-inline-card), .ilg-content-overlay)) > .ilg-message-clip > .ilg-message-sheet > .ilg-message-wallpaper-plane {
         background-color: var(--ilg-bubble-limit);
         background-blend-mode: var(--ilg-bubble-blend);
     }
@@ -5516,12 +5541,58 @@ html.ilg.ilg-kb-open body #ilg-ball { visibility: hidden; }
             content: "";
             padding: .8px;
             background:
+                radial-gradient(ellipse 40px 32px at 7% 3%, rgba(255,255,255,calc(2.7 * var(--ilg-bubble-hl))), transparent),
+                radial-gradient(ellipse 74px 22px at 86% 99%, rgba(255,234,208,calc(1.9 * var(--ilg-bubble-hl))), transparent),
                 radial-gradient(ellipse var(--ilg-bubble-seam-key-span, 43%) 68% at 13% 0%, var(--ilg-bubble-seam-key), transparent 100%),
                 radial-gradient(ellipse 32% 53% at 92% 100%, var(--ilg-bubble-seam-return), transparent 100%),
                 linear-gradient(146deg, var(--ilg-bubble-edge), transparent 42%, var(--ilg-bubble-cut) 82%, var(--ilg-bubble-edge));
         }
     }
 
+    /* Small specular arcs only at the ends. The middle never needs a row-height mask. */
+    @supports ((mask-composite: exclude) or (-webkit-mask-composite: xor)) {
+        html.ilg.ilg-bubble-double body.bubblechat:not(.waifuMode, .no-blur) #chat > .mes.ilg-glass:where(:not(.smallSysMes, [is_system="true"], [data-nvwa-style="author"], .ilg-card-renderer:not(.ilg-inline-card), .ilg-content-overlay)) > :is(.ilg-message-glass, .ilg-message-clip:has(> .ilg-message-sheet))::before,
+        html.ilg body.bubblechat #chat .ilg-message-sheet::before,
+        html.ilg body.bubblechat #chat .ilg-message-sheet::after {
+            content: "";
+            pointer-events: none;
+            position: absolute;
+            z-index: 1;
+            inset: 0 0 auto;
+            height: min(50%, calc(var(--ilg-bubble-r) + 12px));
+            box-sizing: border-box;
+            border-radius: inherit;
+            border-bottom-left-radius: 0;
+            border-bottom-right-radius: 0;
+            padding: 1.45px 1.1px 0;
+            background:
+                radial-gradient(ellipse 44px 37px at calc(8% + var(--ilg-glint-x, 0) * 27%) 8%, #fff 4%, rgba(213,245,255,.7) 39%, transparent 97%),
+                radial-gradient(ellipse 19% 10px at calc(70% - var(--ilg-glint-x, 0) * 29%) 0, #fff3d8, transparent),
+                radial-gradient(ellipse 26px 35px at 99% calc(43% + var(--ilg-glint-y, 0) * 38%), #ffede0, transparent);
+            opacity: min(calc(.68 + .32 * var(--ilg-bubble-hl)), calc(2.85 * var(--ilg-bubble-hl)));
+            -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+            mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+            -webkit-mask-composite: xor;
+            mask-composite: exclude;
+        }
+        html.ilg body.bubblechat #chat .ilg-message-sheet::after {
+            inset: auto 0 0;
+            border-radius: inherit;
+            border-top-left-radius: 0;
+            border-top-right-radius: 0;
+            padding: 0 1px 1.25px;
+            background:
+                radial-gradient(ellipse 68px 39px at calc(92% - var(--ilg-glint-x, 0) * 32%) 89%, #ffe5cc, transparent),
+                radial-gradient(ellipse 22% 9px at 17% 100%, #dff6ff, transparent);
+            opacity: min(.85, calc(2 * var(--ilg-bubble-hl)));
+        }
+        @media (prefers-reduced-motion: no-preference) {
+            html.ilg.ilg-tilt-light body:not(.reduced-motion) #chat :is(.ilg-message-glass, .ilg-message-clip).ilg-pose-surface {
+                --ilg-glint-x: var(--ilg-tilt-x, 0);
+                --ilg-glint-y: var(--ilg-tilt-y, 0);
+            }
+        }
+    }
     /* Guarded rows get real borders instead of full-row masks, and no second full-row blur. */
     html.ilg:where(.ilg-bubble-double) body.bubblechat:not(.waifuMode, .no-blur) #chat > .mes.ilg-glass:where(:not(.smallSysMes, [is_system="true"], [data-nvwa-style="author"], .ilg-card-renderer:not(.ilg-inline-card), .ilg-content-overlay)).ilg-message-viewport {
         --ilg-bubble-inner-filter: none;
@@ -5537,21 +5608,10 @@ html.ilg.ilg-kb-open body #ilg-ball { visibility: hidden; }
         outline: 1px solid var(--ilg-bubble-edge);
         outline-offset: -1px;
     }
-    html.ilg:not(.ilg-light):where(.ilg-bubble-double) body.bubblechat:not(.waifuMode, .no-blur) #chat > .mes.ilg-glass:where(:not(.smallSysMes, [is_system="true"], [data-nvwa-style="author"], .ilg-card-renderer:not(.ilg-inline-card), .ilg-content-overlay)).ilg-message-bounded-glass > .ilg-message-clip > .ilg-message-wallpaper-host {
-        /* This texture samples the original wallpaper, before the outer tint. */
-        --ilg-bubble-limit: rgba(14, 17, 23, .24);
+    html.ilg:not(.ilg-light) body.bubblechat #chat .ilg-message-sheet {
+        --ilg-bubble-limit: rgba(14, 17, 23, min(.94, calc(var(--ilg-mes-a, .12) * 2)));
     }
-    html.ilg:not(.ilg-light):where(.ilg-bubble-double) body.bubblechat:not(.waifuMode, .no-blur) #chat > .mes.ilg-glass:where(:not(.smallSysMes, [is_system="true"], [data-nvwa-style="author"], .ilg-card-renderer:not(.ilg-inline-card), .ilg-content-overlay)).ilg-message-bounded-glass > .ilg-message-clip > .ilg-message-wallpaper-host::before {
-        content: "";
-        pointer-events: none;
-        position: absolute;
-        z-index: 1;
-        inset: calc(var(--ilg-sheet-top) + var(--ilg-bubble-seam)) var(--ilg-bubble-inset)
-            calc(var(--ilg-sheet-bottom) + var(--ilg-bubble-inset));
-        border-radius: max(0px, calc(var(--ilg-bubble-r) - var(--ilg-bubble-inset)));
-        box-shadow: var(--ilg-bubble-depth);
-    }
-    html.ilg:where(.ilg-bubble-double) body.bubblechat:not(.waifuMode, .no-blur) #chat > .mes.ilg-glass:where(:not(.smallSysMes, [is_system="true"], [data-nvwa-style="author"], .ilg-card-renderer:not(.ilg-inline-card), .ilg-content-overlay)).ilg-message-bounded-glass > .ilg-message-clip > .ilg-message-wallpaper-host > .ilg-message-wallpaper-plane::after {
+    html.ilg body.bubblechat #chat .ilg-message-sheet > .ilg-message-wallpaper-plane::after {
         content: "";
         position: absolute;
         inset: 0 calc(var(--ilg-wallpaper-bleed) + var(--ilg-bubble-inset) - 4px);

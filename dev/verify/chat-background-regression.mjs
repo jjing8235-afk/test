@@ -222,7 +222,7 @@ for (const mode of ['glass', 'transparent']) {
                     // Exercise both the sampled plane and the native fallback on a tall row.
                     if (mode === 'glass' && kind === 'plain' && !allowed && !noBlur) {
                         let sampled;
-                        Object.assign(sandbox.S, { bubbleStyle: 'double', barBlur: 2 });
+                        Object.assign(sandbox.S, { bubbleStyle: 'double', barBlur: 2, mesBlur: 7.25, pBrightness: 1.26, pContrast: 1.13, pSaturate: 1.32 });
                         Object.assign(sandbox, {
                             androidHost: true, innerWidth: 390, devicePixelRatio: 3, largeWebViewMessage,
                             CSS: { supports: () => true }, matchMedia: () => ({ matches: false }),
@@ -233,10 +233,14 @@ for (const mode of ['glass', 'transparent']) {
                         api.paint(el, geo);
                         assert.equal(it.backdrop.parentElement, it.backdropClip);
                         for (const chain of [sampled, it.backdrop.style.backdropFilter]) {
-                            assert.match(chain, /max\(3\.5px, var\(--ilg-bubble-inner-blur, 0px\)\)/);
+                            assert.match(chain, /hypot\(7\.25px, var\(--ilg-bubble-inner-blur, 0px\)\)/);
                             assert.doesNotMatch(chain, /--ilg-reading-filter/);
                         }
                         assert.match(sampled, /--ilg-bubble-chroma/);
+                        if (engine === 'physical') assert.match(sampled, /saturate\(1.32\) brightness\(1.26\) contrast\(1.13\)/);
+                        sandbox.CSS.supports = (_, value) => !String(value).includes('hypot');
+                        api.paint(el, geo);
+                        assert.match(sampled, /max\(7\.25px, var\(--ilg-bubble-inner-blur, 0px\)\)/);
                         el.classList.add('ilg-card-renderer');
                         api.paint(el, { ...geo, bubbleReading: false });
                         assert.match(sampled, /--ilg-reading-filter/);

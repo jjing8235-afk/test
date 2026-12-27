@@ -23,7 +23,7 @@ import { createSettingsPanel, downloadDiagnostic } from './settings-panel.js';
 import { getHostPerformanceCapabilities, syncHostPerformance, disableHostPerformance } from './host-performance.js';
 import { createTTPerformanceEngine } from './tt-performance.js';
 export { disableHostPerformance };
-import { createLiquidGlassWeb, webCompatibleFilter } from './liquid-glass-web.js';
+import { createLiquidGlassWeb, webCompatibleFilter, FILTER_TAIL as WEB_TONE } from './liquid-glass-web.js';
 import { createCardTextClarity } from './card-clarity.js';
 import { createGlassReflections } from './glass-reflections.js';
 import { createGlassLighting } from './glass-lighting.js';
@@ -41,7 +41,7 @@ window.__ilgLoaded = new URL('.', import.meta.url).pathname;
 let studioUI = null;
 let flickerCapture = null, flickerReport = null;
 const MODULE = 'iosLiquidGlass';
-const BUILD_VERSION = '2.1.1-test.11';
+const BUILD_VERSION = '2.1.1-test.12';
 const MAX_INNER_GLASS_BLUR = 16;
 const ENGINE_NAMES = Object.freeze({performance:'御风性能引擎',refraction:'棱光折射引擎'});
 const NS = 'http://www.w3.org/2000/svg';
@@ -654,6 +654,7 @@ const SLIDERS = [
     ['saturate', '饱和度', 0.5, 3, 0.05, '', 'legacy'],
     ['brightness', '亮度', 0.6, 1.5, 0.01, '', 'legacy'],
     ['barBlur', '顶栏/输入框模糊', 0, 30, 0.25, 'px'],
+    ['highlight', '双层玻璃高光强度', 0, 1, 0.01, ''],
     ['mesBlur', '消息卡片模糊', 0, 30, 0.25, 'px'],
     ['mesTint', '消息卡片底色浓度（越高字越清楚）', 0, 1, 0.01, ''],
     ['scrim', '顶栏/输入框后的渐暗（防止字和图标叠在一起）', 0, 1, 0.01, ''],
@@ -874,6 +875,7 @@ function requestMobileTilt() {
     S.mobileTilt = true;
     const checkbox = document.getElementById('ilg-opt-mobileTilt'); if (checkbox) checkbox.checked = true;
     syncMobileTilt();
+    repaintVisible('settings');
     lighting.requestTilt();
     ctx.saveSettingsDebounced();
 }
@@ -950,8 +952,7 @@ const cropFrames = new WeakMap();
 function updateCropFrame(el, props) {
     if (!ttAndroid || !el.animate || !window.KeyframeEffect?.prototype.setKeyframes) {
         for (const [key, value] of Object.entries(props)) {
-            if (key === 'clipPath') el.style.clipPath = value;
-            else el.style.setProperty(key, value);
+            el.style.setProperty(key, value);
         }
         return;
     }
@@ -963,19 +964,9 @@ function updateCropFrame(el, props) {
     } else effect.setKeyframes([props, props]);
 }
 function layoutMessageCrop(plane, surface, rect, bleed, rim, geometry, clip) {
-    // The texture is viewport-sized, but the reading sheet's corners belong to the row, not the viewport.
-    const top=bleed+clip.top-rect.top, bottom=bleed+rect.bottom-clip.bottom;
-    // The largest avatar seam plus corner radius fits in this offscreen allowance.
-    // Beyond it, scrolling through the body should not invalidate the wallpaper clip.
-    const sheetTop = Math.max(-256, top), sheetBottom = Math.max(-256, bottom);
-    const inset=`inset(calc(${sheetTop}px + var(--ilg-bubble-seam)) calc(${bleed}px + var(--ilg-bubble-inset)) calc(${sheetBottom}px + var(--ilg-bubble-inset)) round max(0px, calc(var(--ilg-bubble-r) - var(--ilg-bubble-inset))))`;
-    if (plane._ilgClip !== inset) {
-        plane._ilgClip = inset;
-        updateCropFrame(plane, {clipPath: inset});
-        // Draw the inner rim outside the blurred texture, in host coordinates.
-        surface.style.setProperty('--ilg-sheet-top', (sheetTop - bleed) + 'px');
-        surface.style.setProperty('--ilg-sheet-bottom', (sheetBottom - bleed) + 'px');
-    }
+    // Only the outer displacement map needs crop coordinates. The browser
+    // scrolls the inner clip with the message, even between script frames.
+    const top = bleed + clip.top - rect.top;
     if (!rim) return '';
     const width = Math.ceil(rect.width + bleed * 2), height = Math.ceil(rect.height + bleed * 2);
     if (largeWebViewMessage({webView: true, kind: 'mes', width, height, dpr: devicePixelRatio})) {
@@ -1208,8 +1199,7 @@ function surfaceBlur(it, el) {
     if (el.matches(HOST_MENU_SEL)) return 10;
     if (composerGlassSurface(el)) return 6;
     // Guarded bubbles use one viewport-sized outer blur, not a full-message SVG or inner pass.
-    if (el.classList.contains('ilg-message-bounded-glass')) return Math.max(3.5, S.barBlur);
-    if (it.bubbleReading) return S.barBlur;
+    if (it.bubbleReading || el.classList.contains('ilg-message-bounded-glass')) return S.mesBlur;
     if (it.kind === 'mes' && S.chatBackground === 'transparent') return 0;
     const blur = KIND[it.kind].blur();
     // Native input menus sit over message text; keep that text from competing with their labels.
@@ -1480,6 +1470,13 @@ function paint(el, geo) {
     const boundedGlass = it.kind === 'mes' && el.classList.contains('ilg-message-bounded-glass');
     if (it.kind === 'mes') {
         it.bubbleReading = geo.bubbleReading && !el.classList.contains('ilg-message-viewport');
+        // Only the empty decoration receives pose updates, never the scrolling text.
+        const target = S.mobileTilt && geo.bubbleReading && it.visible ? (it.backdropClip || surface) : null;
+        if (it.bubbleLight !== target) {
+            if (it.bubbleLight) lightScope.release(it.bubbleLight);
+            if (target) lightScope.visibility(target, true, true);
+            it.bubbleLight = target;
+        }
     }
     // Keep only the empty composer glass planes on stable compositor layers.
     // Never transform the message/form ancestors of authored fixed-position UI.
@@ -1512,8 +1509,14 @@ function paint(el, geo) {
     const useWeb = !(noBlur && it.followMaterial)
         && ((!stablePanel && (it.kind === 'bar' || composer)) || it.followMaterial) && webStyleEnabled();
     const webBubble = it.bubbleReading && webStyleEnabled();
+    const sheetRecipe = boundedGlass && geo.bubbleReading && webStyleEnabled() ? webPresetOf(S.webPreset) : null;
     if (!useWeb) webGlass.release(el);
-    if (!webBubble && it.backdrop?.style.getPropertyValue('--ilg-web-tint')) {
+    if (sheetRecipe) {
+        if (surface.style.getPropertyValue('--ilg-web-tint') !== String(sheetRecipe.tint)) {
+            surface.style.setProperty('--ilg-web-tint', sheetRecipe.tint);
+        }
+    }
+    else if (!webBubble && it.backdrop?.style.getPropertyValue('--ilg-web-tint')) {
         webGlass.release(it.backdrop);
         it.backdrop.style.removeProperty('--ilg-web-tint');
     }
@@ -1540,18 +1543,24 @@ function paint(el, geo) {
         surface.style.webkitBackdropFilter = 'none';
         return;
     }
-    const blur = surfaceBlur(it, el);
+    const blur = sheetRecipe ? sheetRecipe.blur : surfaceBlur(it, el);
     const lensBlur = nativeLens ? Math.min(blur, .4) : blur;
     // A long double bubble folds its inner blur into the visible sheet, including
     // the native fallback. Keep the classic veil out of both double-bubble paths.
     const boundedReading = boundedGlass && geo.bubbleReading;
-    const blurRadius = boundedReading ? `max(${blur}px, var(--ilg-bubble-inner-blur, 0px))` : `${blur}px`;
+    // Gaussian variances add. Match the two short-message blurs with a single pass.
+    const combine = boundedReading && CSS.supports('filter', 'blur(hypot(3px, 4px))') ? 'hypot' : 'max';
+    const blurRadius = boundedReading ? `${combine}(${blur}px, var(--ilg-bubble-inner-blur, 0px))` : `${blur}px`;
     const reading = it.kind === 'mes' && !it.bubbleReading && !boundedReading ? ' var(--ilg-reading-filter, blur(0px))' : '';
-    const tail = `blur(${blurRadius}) saturate(${S.saturate}) brightness(${S.brightness})` + reading;
+    const physicalTone = (boundedReading || it.bubbleReading) && !cssMode && S.engine === 'physical';
+    const tone = sheetRecipe ? WEB_TONE : physicalTone
+        ? `saturate(${S.pSaturate}) brightness(${S.pBrightness}) contrast(${S.pContrast})`
+        : `saturate(${S.saturate}) brightness(${S.brightness})`;
+    const tail = `blur(${blurRadius}) ${tone}` + reading;
     if (it.backdrop) {
         // Draw the wallpaper directly when WebView cannot sample it through a scrolling backdrop.
         if (boundedGlass && it.visible && w && h) {
-            const wallpaperTone = `saturate(${S.saturate}) brightness(${S.brightness})`
+            const wallpaperTone = tone
                 + (boundedReading ? ' saturate(var(--ilg-bubble-chroma, 1))' : '');
             const refractRim = !cssMode && S.engine === 'physical' && refractAllowed(it)
                 && !el.matches('.ilg-card-renderer:not(.ilg-inline-card)');
@@ -1559,13 +1568,18 @@ function paint(el, geo) {
             if (refractRim) {
                 const options = {
                     ...ARC_ONLY, profile: S.profile, ior: S.pIor, magnify: S.pMagnify,
-                    bezel: Math.min(40, Math.max(2, S.pBezel * KIND.bar.bezelK)), thickness: Math.min(60, S.pThickness * KIND.bar.thickK),
-                    strength: S.pStrength * KIND.bar.k, aberration: Math.min(6, physicalSpread()), blur: Math.min(1.5, KIND.bar.blur()),
+                    bezel: Math.min(40, Math.max(2, S.pBezel * KIND.mes.bezelK)), thickness: Math.min(60, S.pThickness * KIND.mes.thickK),
+                    strength: S.pStrength * KIND.mes.k, aberration: Math.min(6, physicalSpread()), blur: Math.min(1.5, blur),
                     saturate: S.pSaturate, brightness: S.pBrightness, contrast: S.pContrast,
                 };
+                if (sheetRecipe) Object.assign(options, {
+                    profile: 'lens', magnify: 1.35, bezel: 18 * sheetRecipe.edge, strength: sheetRecipe.ref,
+                    saturate: 1.1, brightness: 1.05, contrast: 1.2, aberration: 0,
+                });
                 rim = { id: it.id + '-rim', radius: r, options, key: JSON.stringify(options) };
             }
-            messageWallpaper.paint(surface, `blur(max(var(--ilg-wallpaper-core-min, 6px), ${blurRadius})) ${wallpaperTone}${reading}`, rim);
+            messageWallpaper.paint(surface, `blur(${blurRadius}) ${wallpaperTone}${reading}`, rim,
+                boundedReading ? 'ilg-message-sheet' : '');
         } else messageWallpaper.release(it.backdrop);
     }
     // A closed drawer has no pixels to update; retain its last valid filter for reopening.
@@ -1581,7 +1595,8 @@ function paint(el, geo) {
         else if (it.kind === 'mes') lightBlur = S.chatBackground === 'transparent' ? 0 : Math.max(1.5, Math.min(6, blur));
         else if (control) lightBlur = controlReadable(el) ? (inputGlass(el) ? 3.5 : 4) : Math.max(.75, Math.min(1.5, blur));
         else lightBlur = Math.max(1, Math.min(it.kind === 'panel' || it.kind === 'toast' ? 8 : 3, blur));
-        const filter = (lightBlur ? `blur(${boundedReading ? blurRadius : lightBlur + 'px'}) saturate(${Math.max(1, Math.min(1.35, S.saturate))})` : reading ? 'blur(0px)' : 'none') + reading;
+        const filter = boundedReading ? tail
+            : (lightBlur ? `blur(${lightBlur}px) saturate(${Math.max(1, Math.min(1.35, S.saturate))})` : reading ? 'blur(0px)' : 'none') + reading;
         surface.style.backdropFilter = filter;
         surface.style.webkitBackdropFilter = filter;
         return;
@@ -1926,6 +1941,7 @@ function untrack(el) {
     iosWallpaper.release(el);
     const it = items.get(el);
     if (!it) return;
+    if (it.bubbleLight) lightScope.release(it.bubbleLight);
     mesLate.delete(el);
     it.contentObserver?.disconnect();
     it.filter?.remove();
