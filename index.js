@@ -24,6 +24,8 @@ import { getHostPerformanceCapabilities, syncHostPerformance, disableHostPerform
 import { createTTPerformanceEngine } from './tt-performance.js';
 export { disableHostPerformance };
 import { createLiquidGlassWeb, webCompatibleFilter, FILTER_TAIL as WEB_TONE } from './liquid-glass-web.js';
+import { createDeleteSelection } from './delete-selection.js';
+import { createMessageInfo } from './message-info.js';
 import { createCardTextClarity } from './card-clarity.js';
 import { createGlassReflections } from './glass-reflections.js';
 import { createGlassLighting } from './glass-lighting.js';
@@ -41,7 +43,7 @@ window.__ilgLoaded = new URL('.', import.meta.url).pathname;
 let studioUI = null;
 let flickerCapture = null, flickerReport = null;
 const MODULE = 'iosLiquidGlass';
-const BUILD_VERSION = '2.1.1-test.14';
+const BUILD_VERSION = '2.1.1-test.15';
 const MAX_INNER_GLASS_BLUR = 16;
 const ENGINE_NAMES = Object.freeze({performance:'御风性能引擎',refraction:'棱光折射引擎'});
 const NS = 'http://www.w3.org/2000/svg';
@@ -624,6 +626,7 @@ const DEFAULTS = {
     bubbleStyle: 'classic', bubbleBlur: 3.5, chatBackground: 'glass', chatVeil: 45, chatFontSize: 0, firstLineIndent: false, justifyText: false, compatibilityMode: 'auto', androidWebViewRefract: false, iosSvgTrial: false, iosMaterial: true,
     enabled: true, float: true, islands: true, fold: true, topShortcut1: '', topShortcut2: '', qrFold: true, composerLayout: 'split', home: true, toneBtn: true, homeName: 'NVWA 用户', icons: true, refract: true, refractMes: true, font: true, tone: 'time', dayStart: 7, dayEnd: 19, avatar: 'line', orb: true, panelRead: true, panelOpacity: null, dock: false, floatBall: true, ballSnap: true, ballFuse: true, ballSide: 'right', ballY: 0.62, ballFx: 0.92, ballFy: 0.6, ballDock: false,
     webPreset: 'clear', mobileTilt: false, glassStyle: 'original', engine: 'physical', follow: true, pLight: 135, customTextTone: 'auto', customWallpaper: '', dayWallpaper: '', nightWallpaper: '', previousToneWall: '', readingStyle: 'warm', proseLeading: 0, proseInset: 0, typography: null,
+    floorMode: 'top', showFirstToken: false, showOutputTime: false, showReplyTokens: false,
     unifyToasts: false,
     labDepthScan: false, labPostMount: false, labCardLayout: false, ttLightInput: false, ttFastScroll: true, ttMaxPerformance: false, ttDispersion: false,
     // 自然弧度没写的参数（厚度、折射率等，只给物理折射截面用）沿用清透立体的
@@ -663,7 +666,13 @@ const SLIDERS = [
     ['radius', '消息卡片圆角', 0, 40, 1, 'px'],
 ];
 const PERFORMANCE_TOGGLES = new Set(['labDepthScan', 'labPostMount', 'labCardLayout']);
+const REPLY_TOGGLES = [
+    ['showFirstToken', '首字等待时间'],
+    ['showOutputTime', '输出时间（首字到结束）'],
+    ['showReplyTokens', '回复 Token 数'],
+];
 const TOGGLES = [
+    ...REPLY_TOGGLES,
     ['unifyToasts', '统一通知样式'],
     ['labDepthScan', '减少楼层与角色标签扫描'],
     ['labPostMount', '分批处理玻璃卡片'],
@@ -701,6 +710,8 @@ ctx.extensionSettings[MODULE] = Object.assign({}, DEFAULTS, ctx.extensionSetting
 const S = ctx.extensionSettings[MODULE];
 // Retired option: authored card colors and transparency always remain in control.
 if (Object.hasOwn(S, 'cardSolid')) { delete S.cardSolid; ctx.saveSettingsDebounced(); }
+S.floorMode = S.floorMode === 'avatar' ? 'avatar' : 'top';
+for (const [key] of REPLY_TOGGLES) S[key] = S[key] === true;
 S.chatVeil = normalizeChatVeil(S.chatVeil);
 S.chatFontSize = normalizeChatFontSize(S.chatFontSize);
 if (!Number.isInteger(S.panelOpacity) || S.panelOpacity < 0 || S.panelOpacity > 100) S.panelOpacity = null;
@@ -3826,6 +3837,8 @@ function applyRoot() {
     applyFold();
     syncHome();
     queueThink();
+    syncMessageInfo();
+    syncDeleteSelection();
     requestAnimationFrame(scheduleFloor);
     if (!S.enabled) { clearAll(); removeIslands(); applyBall(); return; }
     scan();
@@ -3860,6 +3873,8 @@ const messageRendering = createMessageRendering(chatEl, {
     onWidthFeedback(reason) { flickerCapture?.widthFeedback(reason); },
 });
 const cardClarity = createCardTextClarity(chatEl);
+const syncDeleteSelection = createDeleteSelection(chatEl, S, () => SillyTavern.getContext());
+const syncMessageInfo = createMessageInfo(chatEl, S, () => SillyTavern.getContext());
 let formResizeRaf = 0;
 // A non-inherited length limits wrap/unwrap to the surfaces that use it.
 // Keep the original inherited variable for hosts without typed properties.
@@ -4352,6 +4367,11 @@ function buildPanel() {
       <div class="ilg-shortcut-grid" role="group" aria-label="选择最多两个顶栏入口" aria-describedby="ilg-top-shortcuts-hint"></div>
       <p id="ilg-top-shortcuts-hint" class="ilg-shortcut-status" role="status" aria-live="polite">点选图标，留在顶栏左侧；再次点选可取消。</p>
     </div>
+    <div class="ilg-row"><label for="ilg-opt-floorMode"><span>楼层位置</span></label>
+      <select id="ilg-opt-floorMode" class="text_pole">
+        <option value="top">顶栏 · 滚动时显示</option>
+        <option value="avatar">头像旁 · 每条消息常显</option>
+      </select></div>
     <div class="ilg-row"><label for="ilg-opt-avatar"><span>聊天头像</span></label>
       <select id="ilg-opt-avatar" class="text_pole">
         <option value="line">名片式：小头像放进名字那一行，正文占满气泡</option>
@@ -4566,6 +4586,7 @@ function buildPanel() {
         document.getElementById('ilg-opt-dayEnd').value = S.dayEnd;
         wrap.querySelectorAll('[data-tone]').forEach(n => { n.hidden = n.dataset.tone !== S.tone; });
         document.getElementById('ilg-opt-engine').value = S.engine;
+        document.getElementById('ilg-opt-floorMode').value = S.floorMode;
         document.getElementById('ilg-opt-avatar').value = S.avatar;
         document.getElementById('ilg-opt-profile').value = S.profile;
         document.getElementById('ilg-opt-homeName').value = S.homeName || '';
@@ -4673,6 +4694,13 @@ function buildPanel() {
         toneOverride = null;
         followTone(); ctx.saveSettingsDebounced();
     }));
+    document.getElementById('ilg-opt-floorMode').addEventListener('change', e => {
+        S.floorMode = e.target.value;
+        syncMessageInfo();
+        markFloors();
+        if (S.floorMode === 'top') flashFloor();
+        ctx.saveSettingsDebounced();
+    });
     document.getElementById('ilg-opt-avatar').addEventListener('change', e => {
         S.avatar = e.target.value;
         applyRoot(); ctx.saveSettingsDebounced();
@@ -4716,6 +4744,11 @@ function buildPanel() {
         if (k === 'iosSvgTrial' && !iosSvgEligible) { e.target.checked = !!S[k]; return; }
         if (PERFORMANCE_TOGGLES.has(k) && e.target.disabled) { e.target.checked = S[k] === true; return; }
         S[k] = e.target.checked;
+        if (REPLY_TOGGLES.some(([key]) => key === k)) {
+            syncMessageInfo();
+            ctx.saveSettingsDebounced();
+            return;
+        }
         if (PERFORMANCE_TOGGLES.has(k)) {
             syncChatHostPerformance();
             ctx.saveSettingsDebounced();
@@ -5064,7 +5097,7 @@ function paintFloor() {
     if (!bar) return;
     if (floorChip.parentElement !== bar) bar.appendChild(floorChip);
     // 与输入框共用 bar 材质，按各自几何尺寸生成贴图，不走通知 toast 的高模糊参数
-    if (!S.enabled) { untrack(floorChip); floorChip.hidden = true; root.classList.remove('ilg-dock-floor'); return; }
+    if (!S.enabled || S.floorMode === 'avatar') { floorMessages = []; floorDirty = true; untrack(floorChip); floorChip.hidden = true; root.classList.remove('ilg-dock-floor'); return; }
     track(floorChip, 'bar');
     const id = visibleFloor();
     root.classList.toggle('ilg-dock-floor', dockOn() && id !== null);
@@ -5079,7 +5112,7 @@ function paintFloor() {
 }
 function scheduleFloor() { if (!floorRaf) floorRaf = requestAnimationFrame(paintFloor); }
 // 滚动时才亮出来（1.6 秒后自己淡下去）：常驻会正好压在消息头上那行名字和日期上
-chatEl.addEventListener('scroll', () => { scheduleFloor(); flashFloor(); }, { passive: true });
+chatEl.addEventListener('scroll', () => { if (S.enabled && S.floorMode === 'top') { scheduleFloor(); flashFloor(); } }, { passive: true });
 // 只看楼层增删和编号变化。以前连正文里的每个字也一起盯着，流式输出时每帧都要重新量一遍全部楼层（电脑上一次可达 2 秒）。
 // 正文变长不会改变“最上面是第几楼”；真要变，滚动事件会补上。
 const markFloors = () => { floorDirty = true; scheduleFloor(); };

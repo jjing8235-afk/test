@@ -77,6 +77,8 @@ export function createSettingsPanel({host, content, appearance, typography, vers
  card('layout','聊天消息',[bubbleRow,opt('avatar'),opt('orb')],pickHint(bubbleRow,'ilg-bubble-style-hint'));
  card('layout','悬浮小球',[opt('floatBall')]);
  const ballDetails=disclosure('layout','拖动与融合',[opt('ballSnap'),opt('ballFuse')]);
+ card('layout','楼层与回复统计',[opt('floorMode'),opt('showFirstToken'),opt('showOutputTime'),opt('showReplyTokens')],
+  '统计显示在角色名下方。首字按首个 Token 计算，输出从首字算到结束。tk 为回复量，可能含思考内容。缺失时仅对新回复调用酒馆分词器。≈ 表示估算，未记录的项目隐藏。');
  // Folded layout with two optional shortcuts; legacy controls retain saved-look bindings.
  const topChoice=staging.querySelector('#ilg-opt-topStyle');topChoice?.querySelector('legend')?.classList.add('ilg-sr-only');
  const legacyTop=document.createElement('div');legacyTop.hidden=true;[opt('islands'),opt('fold')].filter(Boolean).forEach(n=>legacyTop.append(n));
