@@ -41,7 +41,7 @@ window.__ilgLoaded = new URL('.', import.meta.url).pathname;
 let studioUI = null;
 let flickerCapture = null, flickerReport = null;
 const MODULE = 'iosLiquidGlass';
-const BUILD_VERSION = '2.1.1-test.13';
+const BUILD_VERSION = '2.1.1-test.14';
 const MAX_INNER_GLASS_BLUR = 16;
 const ENGINE_NAMES = Object.freeze({performance:'御风性能引擎',refraction:'棱光折射引擎'});
 const NS = 'http://www.w3.org/2000/svg';
@@ -5734,8 +5734,14 @@ new MutationObserver(muts => {
             // Markers only depend on element structure/attributes. Text can still
             // change a culled message's height, so invalidate its measurement.
             if (m.type === 'characterData' || (m.type === 'childList'
-                && !hasElements(m.addedNodes) && !hasElements(m.removedNodes))) resized.add(text);
-            else dirty.add(text);
+                && !hasElements(m.addedNodes) && !hasElements(m.removedNodes))
+                || (m.attributeName === 'style' && m.oldValue !== null && el.hasAttribute('style'))) {
+                resized.add(text);
+            } else if (el !== text && !el.closest('.mes_text > :is(p, ul, ol, blockquote)')) {
+                // A widget updating its own subtree cannot change which direct
+                // paragraphs are prose. Retain height and card classification.
+                resized.add(text);
+            } else dirty.add(text);
             continue;
         }
         m.addedNodes.forEach(n => { if (n.nodeType === 1) (n.matches('.mes_text') ? [n] : n.querySelectorAll('.mes_text')).forEach(t => dirty.add(t)); });
