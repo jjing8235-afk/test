@@ -41,7 +41,7 @@ window.__ilgLoaded = new URL('.', import.meta.url).pathname;
 let studioUI = null;
 let flickerCapture = null, flickerReport = null;
 const MODULE = 'iosLiquidGlass';
-const BUILD_VERSION = '2.1.1-test.12';
+const BUILD_VERSION = '2.1.1-test.13';
 const MAX_INNER_GLASS_BLUR = 16;
 const ENGINE_NAMES = Object.freeze({performance:'御风性能引擎',refraction:'棱光折射引擎'});
 const NS = 'http://www.w3.org/2000/svg';
@@ -838,10 +838,11 @@ function isNativePopup(el) {
 }
 // 仅对原生 Popup 内固定内容根做定点适配，不通过标题、类名或相似结构猜测所有权。
 const ADAPTED_PANEL_SEL = ':scope > .popup-body > .popup-content > :is(#nvwa-panel, #nvwa-memory)';
+const AUTHOR_CONTENT = 'style, link[rel~="stylesheet"], iframe, [data-v-app], [data-reactroot], [data-nvwa-style="author"]';
 function popupOwnsStyle(el) {
     if (adaptedPanel(el)) return false;
     const content = el.querySelector?.(':scope > .popup-body > .popup-content');
-    return !!content?.matches?.('[data-nvwa-style="author"]') || !!content?.querySelector?.('style, link[rel~="stylesheet"], iframe, [data-v-app], [data-reactroot], [data-nvwa-style="author"]');
+    return !!content?.matches?.('[data-nvwa-style="author"]') || !!content?.querySelector?.(AUTHOR_CONTENT);
 }
 function adaptedPanel(el) {
     return isNativePopup(el) ? el.querySelector(ADAPTED_PANEL_SEL) : null;
@@ -938,7 +939,7 @@ function visibleWallpaper() {
 const lensWallpaper = createIOSWallpaperRefraction({
     background: visibleWallpaper, hostClass: 'ilg-lens-wallpaper-host', planeClass: 'ilg-lens-wallpaper', inheritSourceFilter: true,
     onReady: () => paintMany(document.querySelectorAll('.ilg-composer-lens-glass.ilg-control-surface, dialog.ilg-adapted[open]'), 'wallpaper-lens'),
-    followingMotion: el => (el.classList.contains('ilg-adapted') ? el : el.parentElement)?.getAnimations().some(a => a.playState === 'running'),
+    followingMotion: el => (el.classList.contains('ilg-adapted') ? el : el.parentElement)?.getAnimations().some(a => a.playState === 'running' && !['ilg-popup-in', 'ilg-popup-out'].includes(a.animationName)),
 });
 const messageRimFilters = new WeakMap();
 function disposeMessageRim(rim) {
@@ -1100,7 +1101,7 @@ let inputMaterialFrame = 0;
 // Android IMEs can end composition, replace text and send input in the
 // same frame. Sample the final native value without touching the selection.
 function queueInputMaterial(input) {
-    if (!ttMobile) return syncInputMaterial();
+    if (!mobilePerformance) return syncInputMaterial();
     if (inputMaterialFrame || !S.enabled) return;
     // Same-state edits need neither a document lookup nor a frame callback.
     if (inputMaterialReadable === (/\S/.test(input.value) || /\S/.test(inputCompositionText))) return;
@@ -1141,12 +1142,12 @@ function selectDraftHeight(it, w, h) {
 function syncInputMaterial(repaint = true) {
     const value = document.getElementById('send_textarea')?.value || '';
     const next = /\S/.test(value) || /\S/.test(inputCompositionText);
-    if (ttMobile && repaint && next === inputMaterialReadable) return;
+    if (mobilePerformance && repaint && next === inputMaterialReadable) return;
     const shown = S.enabled && next;
     if (root.classList.contains('ilg-has-draft') !== shown) root.classList.toggle('ilg-has-draft', shown);
     if (next === inputMaterialReadable) return;
     inputMaterialReadable = next;
-    if (ttMobile && repaint) scheduleAdapt(undefined, true);
+    if (mobilePerformance && repaint) scheduleAdapt(undefined, true);
     const bar = document.getElementById(S.composerLayout === 'split' ? 'ilg-composer-input-glass' : 'nonQRFormItems');
     if (!repaint || !S.enabled || !bar) return;
     const it = items.get(bar);
@@ -1177,9 +1178,9 @@ document.addEventListener('input', e => {
     ttPerformance.markInputActivity();
     if (!e.isComposing) inputCompositionText = '';
     queueInputMaterial(e.target);
-    // TT resamples on draft transitions and actual size changes. Moving the
+    // Mobile resamples on draft transitions and actual size changes. Moving the
     // caret or adding text on the same line leaves the backdrop unchanged.
-    if (!ttMobile) scheduleAdapt();
+    if (!mobilePerformance) scheduleAdapt();
 }, true);
 for (const type of ['compositionstart', 'compositionupdate', 'compositionend']) document.addEventListener(type, e => {
     if (e.target.id !== 'send_textarea') return;
@@ -1189,7 +1190,7 @@ for (const type of ['compositionstart', 'compositionupdate', 'compositionend']) 
 }, true);
 document.addEventListener('focusin', e => { if (e.target.id === 'send_textarea') queueInputMaterial(e.target); });
 document.addEventListener('focusout', e => {
-    if (ttMobile && e.target.id === 'send_textarea' && inputCompositionText) {
+    if (mobilePerformance && e.target.id === 'send_textarea' && inputCompositionText) {
         inputCompositionText = '';
         queueInputMaterial(e.target);
     }
@@ -1454,9 +1455,11 @@ function paint(el, geo) {
                 if (it.followMaterial) lensWallpaper.release(el);
                 reflections.release(el); webGlass.release(el);
                 it.filter?.remove(); it.filter = null; it.physical = null;
-                // The hidden TT fold menu only uses native blur. Keeping this
-                // value avoids two whole-chat style invalidations per toggle.
-                if (!(ttAndroid && el.id === 'ilg-fold-menu' && it.renderPath === 'blur')) {
+                // Preserve native blur on hidden drawers. Reopening can apply
+                // the same value without invalidating the entire settings tree.
+                const keepBlur = it.renderPath === 'blur' && ((ttAndroid && el.id === 'ilg-fold-menu')
+                    || (androidHost && el.matches('#top-settings-holder > .drawer > .drawer-content')));
+                if (!keepBlur) {
                     el.style.backdropFilter = ''; el.style.webkitBackdropFilter = '';
                 }
                 setPhys(el, it, false); it.renderPath = 'hidden';
@@ -1751,6 +1754,19 @@ const MES_STREAM_GAP = 250;
 const mesLate = new Set();
 let mesLateTimer = 0;
 const flushMesLate = () => { mesLateTimer = 0; const list = [...mesLate]; mesLate.clear(); if (list.length) paintMany(list, 'stream'); };
+// Keep the existing glass stretched by CSS while the keyboard moves.
+// The composer and keyboard inset still follow every frame.
+const pendingPanels = new Set();
+let viewportTimer = 0;
+function finishViewportChange() {
+    viewportTimer = 0;
+    const panels = [...pendingPanels];
+    pendingPanels.clear();
+    if (!S.enabled) return;
+    if (panels.length) paintMany(panels, 'viewport-settled');
+    if (ball.isConnected && !ballDrag) restoreBall();
+    scheduleAdapt();
+}
 const ro = new ResizeObserver(entries => {
     const now = [], measured = new Map();
     const streaming = document.body.dataset.generating === 'true';
@@ -1773,6 +1789,15 @@ const ro = new ResizeObserver(entries => {
         messageRendering.resize(e.target, e.contentRect.height, e.contentRect.width);
         if (deferred?.has(e.target)) { mesLate.add(e.target); continue; }
         const item = items.get(e.target);
+        if (mobilePerformance && item?.visible && item.renderPath && e.contentRect.height > 0 && e.contentRect.width > 0) {
+            if (item.kind === 'clearPanel' && viewportTimer) {
+                pendingPanels.add(e.target);
+                continue;
+            }
+            // The host sizes native blur. No geometry-dependent filter to update.
+            if (androidHost && item.kind === 'panel' && item.renderPath === 'blur'
+                && !item.filter && !item.followMaterial && e.target.matches('dialog.popup, #top-settings-holder > .drawer > .drawer-content')) continue;
+        }
         // ResizeObserver reports each mount, keyboard resize and containment
         // change. A fully painted, unchanged offscreen box needs no second pass.
         if (ttMobile && item?.lastBox && !item.visible) {
@@ -1795,7 +1820,7 @@ const ro = new ResizeObserver(entries => {
         now.push(e.target);
     }
     if (now.length) paintMany(now, 'resize', measured);
-    if (ttMobile && now.some(el => el.id === 'nonQRFormItems' || el.id === 'ilg-composer-input-glass')) {
+    if (mobilePerformance && now.some(el => el.id === 'nonQRFormItems' || el.id === 'ilg-composer-input-glass')) {
         scheduleAdapt(undefined, ttAndroid && now.every(el => el.id === 'nonQRFormItems' || el.classList.contains('ilg-composer-glass')));
     }
     flickerCapture?.geometry(measured);
@@ -1852,13 +1877,23 @@ function observeSurface(el, it) {
     if (isNativePopup(el)) {
         const content = el.querySelector(':scope > .popup-body > .popup-content');
         if (content) {
-            it.contentObserver = new MutationObserver(() => {
+            it.contentObserver = new MutationObserver(records => {
+                // Settings lists often populate in batches. Only a changed panel root
+                // or newly introduced author styling can change ownership here.
+                const relevant = records.some(record => {
+                    if (record.type === 'attributes') return true;
+                    if (record.target === content && [...record.addedNodes, ...record.removedNodes]
+                        .some(node => node.id === 'nvwa-panel' || node.id === 'nvwa-memory')) return true;
+                    return it.kind !== 'clearPanel' && [...record.addedNodes].some(node =>
+                        node.nodeType === 1 && (node.matches(AUTHOR_CONTENT) || node.querySelector(AUTHOR_CONTENT)));
+                });
+                if (!relevant) return;
                 if (popupOwnsStyle(el)) { untrack(el); return; }
                 const panel = adaptedPanel(el);
                 if (el.classList.contains('ilg-adapted') !== !!panel
                     || el.classList.contains('ilg-preset-glass') !== (panel?.id === 'nvwa-panel')) paint(el);
             });
-            it.contentObserver.observe(content, { childList: true, subtree: true, attributes: true, attributeFilter: ['data-nvwa-style'] });
+            it.contentObserver.observe(content, { childList: true, subtree: true, attributes: true, attributeFilter: ['data-nvwa-style', 'data-v-app', 'data-reactroot', 'rel'] });
         }
     }
     ro.observe(el);
@@ -1881,6 +1916,12 @@ function track(el, kind) {
     const viewport = kind === 'mes' ? document.getElementById('chat')?.getBoundingClientRect() : null;
     const visible = kind !== 'mes' || !!viewport && nearMessageViewport(el.getBoundingClientRect(), viewport);
     const it = registerSurface(el, kind, visible);
+    if (mobilePerformance && kind === 'panel' && isNativePopup(el)) {
+        // Host dialogs are positioned. Read their first box before presentation.
+        syncAdaptedPanel(el, it);
+        observeSurface(el, it);
+        return;
+    }
     if (getComputedStyle(el).position === 'static') positionSurface(el, it);
     observeSurface(el, it);
     paint(el);
@@ -1930,6 +1971,7 @@ function trackMessages(elements) {
 }
 
 function untrack(el) {
+    pendingPanels.delete(el);
     scrollGlass.release(el);
     lensWallpaper.release(el);
     composerTools.release(el);
@@ -2987,9 +3029,22 @@ ball.addEventListener('pointerup', endBallDrag);
 ball.addEventListener('pointercancel', endBallDrag);
 // 拖完松手浏览器还会补一次 click，350 毫秒内的那次不算点
 ball.addEventListener('click', () => { if (performance.now() - ballDraggedAt > 350) openAppearancePanel(); });
-onViewportChange(() => { if (ballDrag) { ballDrag.bounds = ballBounds(false); ballDrag.material = null; ballDrag.rect = null; fuseList = null; } else if (ball.isConnected) restoreBall(true); });
-// 输入框打字变高、顶栏换行时，贴着它的小球跟着挪
-const ballRO = new ResizeObserver(() => { if (ball.isConnected && !ballDrag) restoreBall(true); });
+onViewportChange(v => {
+    if (mobilePerformance) {
+        clearTimeout(viewportTimer);
+        viewportTimer = setTimeout(finishViewportChange, 120);
+        if (!ballDrag) { cancelAnimationFrame(followRaf); followRaf = 0; }
+    }
+    if (ballDrag) {
+        ballDrag.bounds = ballBounds(false);
+        ballDrag.material = null;
+        ballDrag.rect = null;
+        fuseList = null;
+    } else if (ball.isConnected && (!mobilePerformance || v.widthChanged)) restoreBall(!mobilePerformance);
+});
+const ballRO = new ResizeObserver(() => {
+    if (ball.isConnected && !ballDrag && !viewportTimer) restoreBall(true);
+});
 function applyBall() {
     if (!(S.enabled && S.floatBall)) {
         cancelAnimationFrame(dragRaf); dragRaf = 0;
@@ -3471,7 +3526,7 @@ document.addEventListener('pointerdown', e => {
 }, true);
 
 new ResizeObserver(scheduleIslandLayout).observe(holder);
-onViewportChange(layoutIslands);
+onViewportChange(v => { if (!mobilePerformance || v.widthChanged) layoutIslands(); });
 
 // 明暗判定：浅色壁纸配白字会看不清，所以按壁纸平均亮度切换
 let lightBg = false, cardTone = null;
@@ -3732,6 +3787,7 @@ function applyRoot() {
     root.classList.toggle('ilg', S.enabled);
     const ttPlatform = window.__TAURITAVERN_HOST__?.platform;
     root.classList.toggle('ilg-tt-mobile', S.enabled && (ttPlatform === 'android' || ttPlatform === 'ios'));
+    root.classList.toggle('ilg-mobile', S.enabled && mobilePerformance);
     root.classList.toggle('ilg-tt-android', S.enabled && ttPlatform === 'android');
     root.classList.toggle('ilg-webview-edit', S.enabled && stableEdit);
     S.composerLayout = normalizeComposerLayout(S.composerLayout);
@@ -3893,7 +3949,7 @@ new MutationObserver(muts => {
             n.querySelectorAll?.('.ilg-glass').forEach(untrack);
         });
     }
-    if (rescan && (androidHost || browserST)) {
+    if (rescan && (mobilePerformance || browserST)) {
         const next = materialState();
         if (next === bodyMaterial && !bubbleChanged) return;
         bodyMaterial = next;
@@ -4884,7 +4940,7 @@ const ADAPT_INTERVAL = 100;
 let adaptRaf = 0, adaptTimer = 0, adaptLast = -Infinity, adaptInputOnly = false;
 // 滚动时 100ms 采一次；流式输出合并补采。按钮只量可见项，所有采样完成后再批量写入。
 function scheduleAdapt(interval, inputOnly = false) {
-    if (!S.enabled) return;
+    if (!S.enabled || viewportTimer && !inputOnly) return;
     if (adaptRaf || adaptTimer) {
         // Scroll, viewport and settings requests must still refresh every bar.
         if (!inputOnly) adaptInputOnly = false;
@@ -4927,7 +4983,7 @@ function scheduleAdapt(interval, inputOnly = false) {
 }
 chatEl.addEventListener('scroll', scheduleAdapt, { passive: true });
 new MutationObserver(() => scheduleAdapt(600)).observe(chatEl, { childList: true, subtree: true });
-onViewportChange(() => scheduleAdapt());
+onViewportChange(v => { if (!mobilePerformance || v.widthChanged) scheduleAdapt(); });
 
 /* ---------- 楼层：顶栏中间显示「现在读到第几楼」 ----------
    编号用酒馆的 mesid（和 NVWA 记忆面板里的「第 N 楼」、召回里的楼层号是同一个数，从 0 起），

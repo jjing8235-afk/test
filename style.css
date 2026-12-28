@@ -1740,6 +1740,17 @@ html.ilg body #ilg-fold-menu .ilg-fold-label { font-size: 12.5px; letter-spacing
     html.ilg body #ilg-fold-menu .ilg-fold-label { font-size: 13px; }
 }
 
+/* Preserve host animationend without scaling the filtered dialog. */
+@keyframes ilg-popup-in { from { opacity: 0; } }
+@keyframes ilg-popup-out { to { opacity: 0; } }
+@media (prefers-reduced-motion: no-preference) {
+    html.ilg.ilg-mobile body dialog.popup.ilg-glass[opening]:not([closing]) {
+        animation: ilg-popup-in min(140ms, var(--popup-animation-speed)) ease-out;
+    }
+    html.ilg.ilg-mobile body dialog.popup.ilg-glass[closing] {
+        animation: ilg-popup-out min(100ms, var(--popup-animation-speed)) ease-in;
+    }
+}
 /* Native drawers resolve their final height once; do not rebuild glass at every intermediate height. */
 html.ilg body #top-settings-holder > .drawer > .drawer-content {
     transition: none;
@@ -5324,7 +5335,7 @@ html.ilg.ilg-float.ilg-kb-open body #chat {
     scroll-padding-bottom: calc(var(--ilg-form-h) + var(--ilg-gap) * 2 + var(--ilg-kb));
 }
 /* 键盘开着时首页问候、悬浮小球让开输入区 */
-html.ilg.ilg-kb-open body #ilg-ball { visibility: hidden; }
+html.ilg.ilg-kb-open body :is(#ilg-ball, #ilg-ball-glass, #ilg-ball-glass-shade, #ilg-ball-bridge, #ilg-ball-shade) { visibility: hidden; }
 
 /* 2026-11-09 手机触摸区域：输入区和顶栏的 40px 按钮外圈多给 2px 的透明点击范围，凑够 44px，图标大小不变。 */
 @media (pointer: coarse) {
