@@ -1,5 +1,5 @@
 // One launcher for native chat, extension and quick-reply menus. Host action nodes stay in place.
-export function createComposerTools({root, attachCell, messageCount, attachLens, detachLens, moveLens}) {
+export function createComposerTools({root, attachCells, messageCount, attachLens, detachLens, moveLens}) {
     const doc=root.ownerDocument, win=doc.defaultView, bars=new Map(), ownedRows=new Set(), ownedGroups=new Set();
     const panes=['chat','tools','quick'], labels={chat:'聊天',tools:'扩展',quick:'快捷'};
     let enabled=false,classic=false,pane='chat',routing=false,plus=null,wand=null,saved=[],focusFrame=0,rowsFrame=0;
@@ -28,23 +28,32 @@ export function createComposerTools({root, attachCell, messageCount, attachLens,
     function clearToolLayout(){for(const el of ownedRows)el.classList.remove('ilg-tool-row','ilg-tool-wide');for(const el of ownedGroups)el.classList.remove('ilg-tool-group');ownedRows.clear();ownedGroups.clear();}
     // Each visible cell has an empty optical plane. Keep filters off the scrollport and labels.
     const cells = new Map();
+    function mountCells(nodes) {
+        const planes = [];
+        for (const target of nodes) {
+            if (cells.get(target) !== null) continue;
+            const plane = doc.createElement('span');
+            plane.className = 'ilg-cell-lens';
+            plane.setAttribute('aria-hidden', 'true');
+            cells.set(target, plane);
+            target.append(plane);
+            planes.push(plane);
+        }
+        if (planes.length) attachCells?.(planes);
+    }
     const intersection = new IntersectionObserver(entries => {
+        const entering = [];
         for (const {target, isIntersecting} of entries) {
             if (!cells.has(target)) continue;
             const lens = cells.get(target);
-            if (isIntersecting && !lens) {
-                const plane = doc.createElement('span');
-                plane.className = 'ilg-cell-lens';
-                plane.setAttribute('aria-hidden', 'true');
-                cells.set(target, plane);
-                target.append(plane);
-                attachCell?.(plane);
-            } else if (!isIntersecting && lens) {
+            if (isIntersecting) entering.push(target);
+            else if (lens) {
                 detachLens?.(lens);
                 lens.remove();
                 cells.set(target, null);
             }
         }
+        mountCells(entering);
     });
     function syncCells(panel) {
         const next = new Set();
@@ -61,9 +70,20 @@ export function createComposerTools({root, attachCell, messageCount, attachLens,
             if (lens) { detachLens?.(lens); lens.remove(); }
             cells.delete(node);
         }
+        const added = [];
         for (const node of next) if (!cells.has(node)) {
+            added.push(node);
             cells.set(node,null);
             intersection.observe(node);
+        }
+        // IntersectionObserver runs after the first paint. Prepare the initial viewport
+        // in a single read/write batch, then let the observer handle scrolling.
+        if (added.length) {
+            const bounds = panel.getBoundingClientRect();
+            mountCells(added.filter(node => {
+                const r = node.getBoundingClientRect();
+                return r.width && r.height && r.bottom > bounds.top && r.top < bounds.bottom;
+            }));
         }
     }
     function classifyTools(){
@@ -256,12 +276,22 @@ export function createComposerTools({root, attachCell, messageCount, attachLens,
         let entries = [];
         function filter() {
             const words = normalize(input.value).split(/\s+/);
+            const groups = new Map();
             let matches = 0;
             for (const {button, name} of entries) {
                 const show = words.every(word => name.includes(word));
                 button.classList.toggle('ilg-quick-miss', !show);
-                if (show) matches++;
+                if (show) {
+                    matches++;
+                    const group = button.closest('#qr--bar > .qr--buttons');
+                    if (group) {
+                        const previous = groups.get(group);
+                        groups.set(group, previous ? null : button);
+                    }
+                }
             }
+            const tails = new Set(groups.values());
+            for (const {button} of entries) button.classList.toggle('ilg-quick-last', tails.has(button));
             const total = entries.length;
             const searching = !!input.value;
             const label = searching ? `${matches} / ${total}` : `${total} 项`;
@@ -298,14 +328,19 @@ export function createComposerTools({root, attachCell, messageCount, attachLens,
             const buttons = [...panel.querySelectorAll('.qr--button')].filter(button =>
                 !author(button) && !button.closest('[hidden], .displayNone, .qr--hidden'));
             const current = new Set(buttons);
-            for (const {button} of entries) if (!current.has(button)) button.classList.remove('ilg-quick-miss');
+            for (const {button} of entries) if (!current.has(button)) button.classList.remove('ilg-quick-miss','ilg-quick-last','ilg-quick-long');
+            for (const button of buttons) {
+                const text = (button.querySelector('.qr--button-label') || button).textContent.trim();
+                const width = Array.from(text).reduce((n,c) => n + (c.charCodeAt(0) < 128 ? .6 : 1), 0);
+                button.classList.toggle('ilg-quick-long', width > 7);
+            }
             entries = buttons.map(button => ({button, name:normalize(
                 (button.querySelector('.qr--button-label') || button).textContent
             )}));
             filter();
         }
         function release() {
-            for (const {button} of entries) button.classList.remove('ilg-quick-miss');
+            for (const {button} of entries) button.classList.remove('ilg-quick-miss','ilg-quick-last','ilg-quick-long');
             panel.classList.remove('ilg-quick-many');
             row.remove(); empty.remove();
             if (input.value) panel.scrollTop = 0;
@@ -337,11 +372,12 @@ export function createComposerTools({root, attachCell, messageCount, attachLens,
         }
         for(const [el,bar]of bars)updateBar(el,bar);
         const open=panes.find(visible),bar=open&&bars.get(content(open));
+        toolObserver.disconnect();
+        if (visible('tools')) classifyTools();
         syncCells(open ? content(open) : null);
         if(gesture&&gesture.bar!==bar)endDrag();
         setLiveLens(bar?.querySelector('.ilg-composer-lens-glass')||null);
-        toolObserver.disconnect();
-        if(visible('tools')){classifyTools();toolObserver.observe(menu('tools'),{childList:true,subtree:true,characterData:true,attributes:true,attributeFilter:['data-nvwa-style','style']});}
+        if(visible('tools')){toolObserver.observe(menu('tools'),{childList:true,subtree:true,characterData:true,attributes:true,attributeFilter:['data-nvwa-style','style']});}
     }
     function select(kind,{toggle=false,focus=false,dragFrom=null}={}){
         if(!enabled||!available(kind))return;

@@ -1,9 +1,9 @@
 {
-  "currentVersion": "2.1.1-test.16-mix.2",
-  "currentDisplayVersion": "2.1.1-test.16-mix.2",
+  "currentVersion": "2.1.1-test.16-mix.3",
+  "currentDisplayVersion": "2.1.1-test.16-mix.3",
   "mixPreview": {
-    "baseCommit": "dc8a99e91caab76a8e941617bd2e9d2675dec401",
-    "scope": "Isolated SillyTavern 1.19.1 in Edge. Chat and extension menus transparent, physical lenses attached and released. Quick replies and mobile devices not verified."
+    "baseCommit": "8f7dad926067c41960aec649c25952a97d330f98",
+    "scope": "Isolated SillyTavern 1.19.1 in Edge. Chat and extension menus transparent, physical lenses attached and released. Quick replies: 9/9 physical planes on first sampled frame at 320, 360, 390 and 412 CSS px. Search and scrolling checked with 18 entries. Mobile hardware not verified."
   },
   "verification2_1_1_test_15": {
     "version": "2.1.1-test.15",

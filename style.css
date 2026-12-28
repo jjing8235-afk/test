@@ -7113,8 +7113,9 @@ html.ilg.ilg-tool-panels.ilg-qrfold.ilg-qr-open body #form_sheld #qr--bar {
     border-radius: 0;
     --ilg-tray-shadow: none;
     --ilg-cell-ink: #fff;
-    --ilg-cell-tint: rgba(15,18,23,.42);
-    --ilg-cell-line: #ffffff6e;
+    --ilg-cell-tint: rgba(12,16,22,.28);
+    --ilg-cell-text: 0 1px 3px #0009, 0 0 7px #0005;
+    --ilg-cell-line: #ffffff88;
     --ilg-cell-shade: #0005;
 
     --ilg-cell-depth: inset 0 1px 1px var(--ilg-cell-line), inset 1px 0 1px #ffffff35,
@@ -7123,7 +7124,8 @@ html.ilg.ilg-tool-panels.ilg-qrfold.ilg-qr-open body #form_sheld #qr--bar {
 }
 html.ilg.ilg-light.ilg-tool-panels body :is(#options .options-content,#extensionsMenu,#form_sheld #qr--bar) {
     --ilg-cell-ink: #0c0c0d;
-    --ilg-cell-tint: rgba(255,255,255,.35);
+    --ilg-cell-tint: rgba(255,255,255,.21);
+    --ilg-cell-text: 0 1px 3px #ffffff95;
     --ilg-cell-line: #fffffff5;
     --ilg-cell-shade: #0004;
 
@@ -7161,7 +7163,7 @@ html.ilg.ilg-tool-panels body .ilg-composer-tabs > button {
     background: transparent;
     color: var(--ilg-cell-ink);
     box-shadow: var(--ilg-cell-depth);
-    text-shadow: none;
+    text-shadow: var(--ilg-cell-text);
 }
 html.ilg.ilg-tool-panels body :is(#options,#extensionsMenu,#form_sheld #qr--bar) .ilg-cell-lens {
     position: absolute;
@@ -7173,7 +7175,7 @@ html.ilg.ilg-tool-panels body :is(#options,#extensionsMenu,#form_sheld #qr--bar)
     padding: 0;
     border-radius: inherit;
     z-index: -1;
-    background: linear-gradient(155deg,#ffffff12,transparent 56%,#ffffff06),var(--ilg-cell-tint);
+    background: radial-gradient(ellipse 75% 42% at 22% -15%,#ffffff25,transparent),var(--ilg-cell-tint);
     box-shadow: none;
     overflow: hidden;
 }
@@ -7297,4 +7299,38 @@ html.ilg.ilg-tool-panels.ilg-qrfold.ilg-qr-open body #form_sheld #qr--bar .qr--b
     border-radius: 999px;
     background: transparent;
     color: var(--ilg-cell-ink);
+}
+/* One stable icon column, including native quick replies with long labels. */
+html.ilg.ilg-tool-panels.ilg-qrfold.ilg-qr-open body #form_sheld #qr--bar > .qr--buttons:where(:not([data-nvwa-style="author"],#catgod-oracle-qrbar)) {
+    grid-template-columns: repeat(2,minmax(0,1fr));
+    gap: 10px;
+}
+html.ilg.ilg-tool-panels.ilg-qrfold.ilg-qr-open body #form_sheld #qr--bar .qr--button:where(:not([data-ilg-entry],#catgod-oracle-qrbar *,[data-nvwa-style="author"],[data-nvwa-style="author"] *)) {
+    flex-flow: row nowrap;
+    min-width: 0;
+    min-height: clamp(46px,5.8dvh,54px);
+    padding: 8px 12px;
+    gap: 7px;
+    font-size: 13px;
+    line-height: 1.35;
+}
+html.ilg.ilg-tool-panels.ilg-qrfold.ilg-qr-open body #form_sheld #qr--bar .qr--button.ilg-quick-long {
+    font-size: 12px;
+    padding-inline: 10px;
+    gap: 5px;
+}
+html.ilg.ilg-tool-panels.ilg-qrfold.ilg-qr-open body #form_sheld #qr--bar .qr--button:where(:not(#catgod-oracle-qrbar *,[data-nvwa-style="author"],[data-nvwa-style="author"] *)) > .qr--button-icon {
+    flex: 0 0 18px;
+    font-size: 15px;
+    text-align: center;
+    margin: 0;
+}
+html.ilg.ilg-tool-panels.ilg-qrfold.ilg-qr-open body #form_sheld #qr--bar .qr--button.ilg-quick-last {
+    grid-column: 1/-1;
+    justify-content: center;
+    font-size: 14px;
+    gap: 9px;
+}
+html.ilg.ilg-tool-panels.ilg-qrfold.ilg-qr-open body #form_sheld #qr--bar .qr--button.ilg-quick-long > .qr--button-label {
+    text-wrap: balance;
 }
