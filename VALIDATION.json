@@ -1,6 +1,10 @@
 {
-  "currentVersion": "2.1.1-test.15",
-  "currentDisplayVersion": "2.1.1-test.15",
+  "currentVersion": "2.1.1-test.16-mix.1",
+  "currentDisplayVersion": "2.1.1-test.16-mix.1",
+  "mixPreview": {
+    "baseCommit": "e2aeba5996f9a3a3bc26364a076f3265f85f96d5",
+    "scope": "Isolated Edge fixture, ST 1.19.1 menu markup. No live device acceptance."
+  },
   "verification2_1_1_test_15": {
     "version": "2.1.1-test.15",
     "preparedDate": "2026-12-28",

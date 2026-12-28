@@ -1,5 +1,5 @@
 // One launcher for native chat, extension and quick-reply menus. Host action nodes stay in place.
-export function createComposerTools({root, attachLens, detachLens, moveLens}) {
+export function createComposerTools({root, messageCount, attachLens, detachLens, moveLens}) {
     const doc=root.ownerDocument, win=doc.defaultView, bars=new Map(), ownedRows=new Set(), ownedGroups=new Set();
     const panes=['chat','tools','quick'], labels={chat:'聊天',tools:'扩展',quick:'快捷'};
     let enabled=false,classic=false,pane='chat',routing=false,plus=null,wand=null,saved=[],focusFrame=0,rowsFrame=0;
@@ -278,6 +278,12 @@ export function createComposerTools({root, attachLens, detachLens, moveLens}) {
         }
         if(!enabled||!plus)return;
         menuState = state;
+        if (visible('chat')) {
+            const tile = content('chat')?.querySelector('#option_select_chat');
+            const count = messageCount?.();
+            if (tile && Number.isSafeInteger(count) && count >= 0) tile.dataset.ilgCount = '当前 ' + count + ' 条消息';
+            else tile?.removeAttribute('data-ilg-count');
+        }
         if(tabSlide&&!visible(tabSlide.kind))cancelTabSlide();
         for(const kind of panes)menu(kind)?.classList.toggle('ilg-composer-open',visible(kind));
         if (classic) {
@@ -359,6 +365,7 @@ export function createComposerTools({root, attachLens, detachLens, moveLens}) {
         }
     }
     function release(el){
+        el.querySelector('#option_select_chat')?.removeAttribute('data-ilg-count');
         if (quickSearch?.panel === el) { quickSearch.release(); quickSearch = null; }
         const bar=bars.get(el);
         if(bar&&gesture?.bar===bar)endDrag();
