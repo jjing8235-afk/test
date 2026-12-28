@@ -43,7 +43,7 @@ window.__ilgLoaded = new URL('.', import.meta.url).pathname;
 let studioUI = null;
 let flickerCapture = null, flickerReport = null;
 const MODULE = 'iosLiquidGlass';
-const BUILD_VERSION = '2.1.1-test.16-mix.1';
+const BUILD_VERSION = '2.1.1-test.16-mix.2';
 const MAX_INNER_GLASS_BLUR = 16;
 const ENGINE_NAMES = Object.freeze({performance:'御风性能引擎',refraction:'棱光折射引擎'});
 const NS = 'http://www.w3.org/2000/svg';
@@ -874,7 +874,7 @@ function trackable(el) {
 const MES_SEL = '.mes:not(.smallSysMes)';
 
 const root = document.documentElement;
-const composerTools = createComposerTools({root, messageCount: () => SillyTavern.getContext().chat?.length, attachLens: trackTabLens, detachLens: untrack, moveLens: () => lensWallpaper.follow()});
+const composerTools = createComposerTools({root, attachCell: el => track(el, 'bar'), messageCount: () => SillyTavern.getContext().chat?.length, attachLens: trackTabLens, detachLens: untrack, moveLens: () => lensWallpaper.follow()});
 const lightScope = createLightScope(root);
 const webGlass = createLiquidGlassWeb();
 const reflections = createGlassReflections({ stableInput: ttMobile && androidHost });
@@ -1209,6 +1209,7 @@ document.addEventListener('focusout', e => {
     }
 });
 function surfaceBlur(it, el) {
+    if (el.classList.contains('ilg-cell-lens')) return Math.min(6, Math.max(root.classList.contains('ilg-light') ? 1.5 : 3, S.barBlur));
     if (it.followMaterial) return it.kind === 'panel' ? Math.max(8, S.barBlur) : S.barBlur;
     if (el.matches(HOST_MENU_SEL)) return 10;
     if (composerGlassSurface(el)) return 6;

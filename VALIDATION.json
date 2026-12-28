@@ -1,9 +1,9 @@
 {
-  "currentVersion": "2.1.1-test.16-mix.1",
-  "currentDisplayVersion": "2.1.1-test.16-mix.1",
+  "currentVersion": "2.1.1-test.16-mix.2",
+  "currentDisplayVersion": "2.1.1-test.16-mix.2",
   "mixPreview": {
-    "baseCommit": "e2aeba5996f9a3a3bc26364a076f3265f85f96d5",
-    "scope": "Isolated Edge fixture, ST 1.19.1 menu markup. No live device acceptance."
+    "baseCommit": "dc8a99e91caab76a8e941617bd2e9d2675dec401",
+    "scope": "Isolated SillyTavern 1.19.1 in Edge. Chat and extension menus transparent, physical lenses attached and released. Quick replies and mobile devices not verified."
   },
   "verification2_1_1_test_15": {
     "version": "2.1.1-test.15",

@@ -1,5 +1,5 @@
 // One launcher for native chat, extension and quick-reply menus. Host action nodes stay in place.
-export function createComposerTools({root, messageCount, attachLens, detachLens, moveLens}) {
+export function createComposerTools({root, attachCell, messageCount, attachLens, detachLens, moveLens}) {
     const doc=root.ownerDocument, win=doc.defaultView, bars=new Map(), ownedRows=new Set(), ownedGroups=new Set();
     const panes=['chat','tools','quick'], labels={chat:'聊天',tools:'扩展',quick:'快捷'};
     let enabled=false,classic=false,pane='chat',routing=false,plus=null,wand=null,saved=[],focusFrame=0,rowsFrame=0;
@@ -22,10 +22,50 @@ export function createComposerTools({root, messageCount, attachLens, detachLens,
         if (next.some(({panel,open,enabled}, i) => panel !== menuState[i].panel
             || open !== menuState[i].open || enabled !== menuState[i].enabled)) refresh(next);
     });
-    const toolObserver=new MutationObserver(()=>{if(!rowsFrame)rowsFrame=win.requestAnimationFrame(()=>{rowsFrame=0;if(enabled&&visible('tools'))classifyTools();});});
+    const toolObserver=new MutationObserver(()=>{if(!rowsFrame)rowsFrame=win.requestAnimationFrame(()=>{rowsFrame=0;if(enabled&&visible('tools')){classifyTools();syncCells(menu('tools'));}});});
     const author=el=>!!el.closest('[data-nvwa-style="author"],#catgod-oracle-qrbar');
     const simpleRow=el=>el.matches('.list-group-item')&&!author(el)&&!el.querySelector('input,select,textarea,button,iframe,details,svg,img,video,canvas,[contenteditable="true"],[role="dialog"],[data-nvwa-style="author"]')&&!/background|font|color|border|padding|position|filter/i.test(el.getAttribute('style')||'');
     function clearToolLayout(){for(const el of ownedRows)el.classList.remove('ilg-tool-row','ilg-tool-wide');for(const el of ownedGroups)el.classList.remove('ilg-tool-group');ownedRows.clear();ownedGroups.clear();}
+    // Each visible cell has an empty optical plane. Keep filters off the scrollport and labels.
+    const cells = new Map();
+    const intersection = new IntersectionObserver(entries => {
+        for (const {target, isIntersecting} of entries) {
+            if (!cells.has(target)) continue;
+            const lens = cells.get(target);
+            if (isIntersecting && !lens) {
+                const plane = doc.createElement('span');
+                plane.className = 'ilg-cell-lens';
+                plane.setAttribute('aria-hidden', 'true');
+                cells.set(target, plane);
+                target.append(plane);
+                attachCell?.(plane);
+            } else if (!isIntersecting && lens) {
+                detachLens?.(lens);
+                lens.remove();
+                cells.set(target, null);
+            }
+        }
+    });
+    function syncCells(panel) {
+        const next = new Set();
+        if (panel && !author(panel)) {
+            const selector = panel === content('chat') ? ':scope > a'
+                : panel === menu('tools') ? '.ilg-tool-row'
+                : '.qr--button, .ilg-quick-search';
+            for (const node of panel.querySelectorAll(selector)) if (!author(node)) next.add(node);
+            for (const node of panel.querySelectorAll(':scope > .ilg-composer-tabs > button')) next.add(node);
+        }
+        for (const [node,lens] of cells) {
+            if (next.has(node)) continue;
+            intersection.unobserve(node);
+            if (lens) { detachLens?.(lens); lens.remove(); }
+            cells.delete(node);
+        }
+        for (const node of next) if (!cells.has(node)) {
+            cells.set(node,null);
+            intersection.observe(node);
+        }
+    }
     function classifyTools(){
         const host=menu('tools');if(!host)return;
         const rows=new Set(),groups=new Set();
@@ -297,6 +337,7 @@ export function createComposerTools({root, messageCount, attachLens, detachLens,
         }
         for(const [el,bar]of bars)updateBar(el,bar);
         const open=panes.find(visible),bar=open&&bars.get(content(open));
+        syncCells(open ? content(open) : null);
         if(gesture&&gesture.bar!==bar)endDrag();
         setLiveLens(bar?.querySelector('.ilg-composer-lens-glass')||null);
         toolObserver.disconnect();
@@ -362,6 +403,7 @@ export function createComposerTools({root, messageCount, attachLens, detachLens,
                 quickSearch?.release(); quickSearch = createQuickSearch(el);
             }
             quickSearch.refreshEntries(bar);
+            syncCells(el);
         }
     }
     function release(el){
@@ -380,6 +422,7 @@ export function createComposerTools({root, messageCount, attachLens, detachLens,
         if(value===enabled){if(value){syncQuickTrigger();refresh();}return;}
         if(!value){
             endDrag();setLiveLens(null);cancelTabSlide();
+            syncCells(null);
             observer.disconnect();toolObserver.disconnect();cancelAnimationFrame(focusFrame);cancelAnimationFrame(rowsFrame);focusFrame=rowsFrame=0;
             quickTrigger?.removeEventListener('click',quickClick,true);quickTrigger=null;
             plus?.removeEventListener('click',launcherClick,true);wand?.removeEventListener('click',toolsClick,true);doc.removeEventListener('keydown',keydown,true);
