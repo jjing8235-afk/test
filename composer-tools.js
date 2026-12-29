@@ -1,10 +1,10 @@
 // One launcher for native chat, extension and quick-reply menus. Host action nodes stay in place.
-export function createComposerTools({root, attachCells, messageCount, attachLens, detachLens, moveLens}) {
+export function createComposerTools({root, messageCount}) {
     const doc=root.ownerDocument, win=doc.defaultView, bars=new Map(), ownedRows=new Set(), ownedGroups=new Set();
     const panes=['chat','tools','quick'], labels={chat:'聊天',tools:'扩展',quick:'快捷'};
     let enabled=false,classic=false,pane='chat',routing=false,plus=null,wand=null,saved=[],focusFrame=0,rowsFrame=0;
     let quickTrigger=null;
-    let tabSlide=null, liveLens=null, gesture=null;
+    let tabSlide=null, gesture=null;
     const reduceMotion=win.matchMedia('(prefers-reduced-motion: reduce)');
     const menu=kind=>doc.getElementById(kind==='chat'?'options':kind==='tools'?'extensionsMenu':'qr--bar');
     const content=kind=>kind==='chat'?doc.querySelector('#options .options-content'):menu(kind);
@@ -24,128 +24,17 @@ export function createComposerTools({root, attachCells, messageCount, attachLens
     });
     const toolObserver=new MutationObserver(records=>{
         if (records.every(r => (r.type === 'attributes' && r.attributeName === 'style' && (r.target === menu('tools') || movingRows.includes(r.target)))
-            || r.target.closest?.('.ilg-cell-lens,.ilg-composer-tabs') || lensMutation(r))) return;
+            || r.target.closest?.('.ilg-composer-tabs'))) return;
         toolsDirty = true;
         if(!rowsFrame)rowsFrame=win.requestAnimationFrame(()=>{
             rowsFrame=0;
             if (!enabled) return;
             prepareTools();
-            if (visible('tools')) syncCells(menu('tools'));
         });
     });
-    function lensMutation(record) {
-        return record.type === 'childList' && [...record.addedNodes,...record.removedNodes].every(n=>n.matches?.('.ilg-cell-lens,.ilg-cell-veil'));
-    }
     const author=el=>!!el.closest('[data-nvwa-style="author"],#catgod-oracle-qrbar');
     const simpleRow=el=>el.matches('.list-group-item')&&!author(el)&&!el.querySelector('input,select,textarea,button,iframe,details,svg,img,video,canvas,[contenteditable="true"],[role="dialog"],[data-nvwa-style="author"]')&&!/background|font|color|border|padding|position|filter/i.test(el.getAttribute('style')||'');
     function clearToolLayout(){for(const el of ownedRows)el.classList.remove('ilg-tool-row','ilg-tool-wide');for(const el of ownedGroups)el.classList.remove('ilg-tool-group');ownedRows.clear();ownedGroups.clear();}
-    // Each visible cell has an empty optical plane. Keep filters off the scrollport and labels.
-    const cells = new Map();
-    // Return same-size lenses directly to the next pane. No hidden glass survives close.
-    const sizes = new WeakMap();
-    const sizeKey = r => Math.round(r.width)+'x'+Math.round(r.height);
-    const pendingGlass = new Set();
-    function flushGlass() {
-        if (!pendingGlass.size) return;
-        const planes = [...pendingGlass].filter(el => el.isConnected);
-        pendingGlass.clear();
-        if (planes.length) attachCells?.(planes);
-    }
-    function mountCells(nodes, reuse) {
-        const planes = [];
-        for (const target of nodes) {
-            if (cells.get(target) !== null) continue;
-            const key = sizes.get(target);
-            const cached = reuse?.get(key)?.pop();
-            if (cached) {
-                cells.set(target,cached);
-                target.append(cached);
-                continue;
-            }
-            const plane = doc.createElement('span');
-            plane.className = 'ilg-cell-lens';
-            plane.setAttribute('aria-hidden', 'true');
-            cells.set(target, plane);
-            target.append(plane);
-            planes.push(plane);
-        }
-        if (motionAllowed() && (starting || movingPanel?.classList.contains('ilg-travelling'))) {
-            for (const plane of planes) pendingGlass.add(plane);
-        } else if (planes.length) attachCells?.(planes);
-    }
-    // Ancestor clipping during page travel is temporary. Recheck those rows at rest.
-    const deferredRows = new Set();
-    function resumeRows() {
-        for (const row of deferredRows) {
-            if (!cells.has(row)) continue;
-            intersection.unobserve(row);
-            intersection.observe(row);
-        }
-        deferredRows.clear();
-    }
-    const intersection = new IntersectionObserver(entries => {
-        const entering = [];
-        for (const {target, isIntersecting, boundingClientRect} of entries) {
-            if (!cells.has(target)) continue;
-            const lens = cells.get(target);
-            if (isIntersecting) {
-                sizes.set(target,sizeKey(boundingClientRect));
-                if (!lens) entering.push(target);
-            }
-            else if (lens && (slide || swipe?.active)) deferredRows.add(target);
-            else if (lens) {
-                clearBlend(lens);
-                pendingGlass.delete(lens);
-                detachLens?.(lens);
-                lens.remove();
-                cells.set(target, null);
-            }
-        }
-        mountCells(entering);
-    });
-    function syncCells(panel) {
-        const next = new Set();
-        if (panel && !author(panel)) {
-            const selector = panel === content('chat') ? ':scope > a'
-                : panel === menu('tools') ? '.ilg-tool-row'
-                : '.qr--button, .ilg-quick-search';
-            for (const node of panel.querySelectorAll(selector)) if (!author(node)) next.add(node);
-            for (const node of panel.querySelectorAll(':scope > .ilg-composer-tabs > button')) next.add(node);
-        }
-        const reuse = new Map();
-        for (const [node,lens] of cells) {
-            if (next.has(node)) continue;
-            intersection.unobserve(node);
-            if (lens) {
-                clearBlend(lens);
-                const key = sizes.get(node);
-                if (!reuse.has(key)) reuse.set(key,[]);
-                reuse.get(key).push(lens);
-            }
-            cells.delete(node);
-        }
-        const added = [];
-        for (const node of next) if (!cells.has(node)) {
-            added.push(node);
-            cells.set(node,null);
-            intersection.observe(node);
-        }
-        // IntersectionObserver runs after the first paint. Prepare the initial viewport
-        // in a single read/write batch, then let the observer handle scrolling.
-        if (added.length) {
-            const bounds = panel.getBoundingClientRect();
-            mountCells(added.filter(node => {
-                const r = node.getBoundingClientRect();
-                sizes.set(node,sizeKey(r));
-                return r.width && r.height && r.bottom > bounds.top && r.top < bounds.bottom;
-            }),reuse);
-        }
-        for (const list of reuse.values()) for (const plane of list) {
-            pendingGlass.delete(plane);
-            detachLens?.(plane);
-            plane.remove();
-        }
-    }
     function classifyTools(){
         const host=menu('tools');if(!host)return;
         const rows=new Set(),groups=new Set();
@@ -193,7 +82,7 @@ export function createComposerTools({root, attachCells, messageCount, attachLens
     const motionAllowed = () => !reduceMotion.matches && !doc.body.classList.contains('reduced-motion');
     // Popper owns transform. Only animate independent properties on the scrollport.
     let swipe = null, slide = null, blockedTap = null, preview = null, closing = false;
-    let starting = false, movingPanel = null, movingRows = [], rowAnimations = [], liftedPanel = null;
+    let movingPanel = null, movingRows = [], rowAnimations = [], liftedPanel = null;
     let handoff = null;
     // Sample a damped oscillator once per release. The browser interpolates
     // the same curve for both pages, without a JS loop during settling.
@@ -210,14 +99,10 @@ export function createComposerTools({root, attachCells, messageCount, attachLens
     }
     const rise = spring(3.4);
     function beginTravel(panel, paging = false) {
-        if (movingPanel !== panel || !panel.classList.contains('ilg-travelling')) {
+        if (movingPanel !== panel) {
             endTravel();
-            for (const plane of blends.keys()) clearBlend(plane);
             movingPanel = panel;
-            panel.classList.add('ilg-travelling');
         }
-        win.cancelAnimationFrame(glassFrame);
-        glassFrame = 0;
         if (!paging || movingRows.length) return;
         const bounds = panel.getBoundingClientRect();
         movingRows = [...panel.children].flatMap(el => el.classList.contains('ilg-tool-group')
@@ -227,58 +112,12 @@ export function createComposerTools({root, attachCells, messageCount, attachLens
                 return r.width && r.bottom > bounds.top && r.top < bounds.bottom;
             });
     }
-    // Restore refraction after travel. Crossfade only the optical planes:
-    // opacity on the scrollport would isolate the backdrop.
-    let glassFrame = 0;
-    const blends = new Map();
-    function clearBlend(plane) {
-        const blend = blends.get(plane);
-        if (!blend) return;
-        blends.delete(plane);
-        blend.fadeIn.cancel();
-        blend.fadeOut.cancel();
-        blend.veil.remove();
-    }
-    function blendGlass(panel, duration) {
-        glassFrame = win.requestAnimationFrame(() => {
-            glassFrame = win.requestAnimationFrame(() => {
-                glassFrame = 0;
-                flushGlass();
-                syncTabLens(panel);
-                const planes = [...cells.values()].filter(p => p?.classList.contains('ilg-phys'));
-                if (planes.length && motionAllowed() && !doc.body.classList.contains('no-blur')) {
-                    const timing = {duration:Math.min(110, duration * .62), easing:'ease-in-out'};
-                    for (const plane of planes) {
-                        const veil = doc.createElement('span');
-                        veil.className = 'ilg-cell-veil';
-                        veil.setAttribute('aria-hidden','true');
-                        plane.before(veil);
-                        const fadeOut = veil.animate([{opacity:1},{opacity:0}],{...timing,fill:'forwards'});
-                        const fadeIn = plane.animate([{opacity:0},{opacity:1}],timing);
-                        blends.set(plane,{veil,fadeIn,fadeOut});
-                        fadeIn.onfinish = () => {
-                            if (blends.get(plane)?.fadeIn === fadeIn) clearBlend(plane);
-                        };
-                    }
-                }
-                panel.classList.remove('ilg-travelling');
-                movingPanel = null;
-                movingRows = [];
-            });
-        });
-    }
     function endTravel() {
-        win.cancelAnimationFrame(glassFrame);
-        glassFrame = 0;
         clearDragPosition();
-        clearRowAnimations();
-        movingPanel?.classList.remove('ilg-travelling');
-        movingPanel = null;
-        movingRows = [];
-    }
-    function clearRowAnimations() {
         for (const animation of rowAnimations) animation.cancel();
         rowAnimations = [];
+        movingPanel = null;
+        movingRows = [];
     }
     function clearDragPosition() {
         for (const row of movingRows) row.style.removeProperty('translate');
@@ -328,7 +167,6 @@ export function createComposerTools({root, attachCells, messageCount, attachLens
         slide?.cancel();
         endTravel();
         slide = null;
-        resumeRows();
         closing = false;
         clearPreview();
     }
@@ -343,12 +181,9 @@ export function createComposerTools({root, attachCells, messageCount, attachLens
             if (slide !== animation) return;
             slide = null;
             closing = false;
-            if (hide) {
-                endTravel();
-                done?.();
-            } else blendGlass(el,duration);
+            endTravel();
+            if (hide) done?.();
             animation.cancel();
-            resumeRows();
         };
     }
     function settle(el, x, y, velocity, exit) {
@@ -374,10 +209,8 @@ export function createComposerTools({root, attachCells, messageCount, attachLens
             if (slide !== animation) return;
             slide = null;
             animation.cancel();
-            clearRowAnimations();
+            endTravel();
             clearPreview();
-            blendGlass(el,duration);
-            resumeRows();
         };
     }
     function beginSwipe(event) {
@@ -458,10 +291,7 @@ export function createComposerTools({root, attachCells, messageCount, attachLens
             for (const animation of g?.held || []) if (animation.playState==='paused') animation.play();
             return;
         }
-        if (!keepPreview) {
-            if (visible(g.kind)) { flushGlass(); syncTabLens(g.panel); }
-            endTravel(); clearPreview(); resumeRows();
-        }
+        if (!keepPreview) { endTravel(); clearPreview(); }
         win.cancelAnimationFrame(g.frame);
         if (g.tab) leanLens(g.tab.lens,0);
         g.tab?.lens.style.removeProperty('translate');
@@ -549,21 +379,12 @@ export function createComposerTools({root, attachCells, messageCount, attachLens
             {transform:'translateX(0px) scaleX(1)'},
         ],{duration:Math.min(315,205+Math.abs(distance)*.55),easing:rise});
         leanLens(target.lens,-distance);
-        tabSlide={animation,kind};moveLens?.();
+        tabSlide={animation,kind};
         animation.onfinish=()=>{
             if (tabSlide?.animation!==animation) return;
             leanLens(target.lens,0);
             tabSlide=null;
         };
-    }
-    function setLiveLens(next) {
-        if(next===liveLens)return;
-        const old=liveLens; liveLens=next;
-        if(old)detachLens?.(old);
-        if(next)attachLens?.(next);
-    }
-    function syncTabLens(panel) {
-        setLiveLens(bars.get(panel)?.querySelector('.ilg-composer-lens-glass') ?? null);
     }
     function endDrag() {
         if(!gesture)return;
@@ -575,7 +396,6 @@ export function createComposerTools({root, attachCells, messageCount, attachLens
         g.bar.classList.remove('ilg-tab-drag');
         g.preview?.classList.remove('ilg-tab-preview');
         if(g.capture.hasPointerCapture(g.id))g.capture.releasePointerCapture(g.id);
-        if(g.moved)moveLens?.();
     }
     function paintDrag(g) {
         g.frame=0;
@@ -588,7 +408,6 @@ export function createComposerTools({root, attachCells, messageCount, attachLens
         }
         leanLens(g.lens,x-g.home);
         g.lens.style.translate=`${x-g.home}px 0`;
-        moveLens?.();
     }
     function wireDrag(bar,lens) {
         let suppressClick=false;
@@ -787,12 +606,9 @@ export function createComposerTools({root, attachCells, messageCount, attachLens
         for(const [el,bar]of bars)updateBar(el,bar);
         const open=panes.find(visible),bar=open&&bars.get(content(open));
         prepareTools();
-        syncCells(open ? content(open) : null);
         if (swipe && !visible(swipe.kind)) cancelSwipe();
         if (!open || (slide && slide.effect?.target !== content(open))) stopSlide();
         if(gesture&&gesture.bar!==bar)endDrag();
-        if (starting || handoff) setLiveLens(null);
-        else if (!open || movingPanel !== content(open)) syncTabLens(content(open));
     }
     function select(kind,{toggle=false,focus=false,dragFrom=null,release=null,velocity=0}={}){
         if(!enabled||!available(kind))return;
@@ -807,7 +623,6 @@ export function createComposerTools({root, attachCells, messageCount, attachLens
         if (toggle && visible(kind)) {
             if (reopening && kind === previous) {
                 if (animate) expandPanel(outgoing,false,null,lift);
-                else { flushGlass(); syncTabLens(outgoing); }
                 return;
             }
             const close = () => {
@@ -821,13 +636,11 @@ export function createComposerTools({root, attachCells, messageCount, attachLens
         const anchor = switching && animate ? release?.anchor || outgoing.getBoundingClientRect() : null;
         if(switching)cancelTabSlide();
         for(const other of panes)if(other!==kind&&visible(other)){nativeClick(other);finishAnimations();}
-        starting = animate && (!previous || switching);
         pane=kind;focusLauncher();if(!visible(kind))nativeClick(kind);finishAnimations();
         const el=content(kind);
         // Opening a QR pane already synchronizes the live button index via setQrOpen.
         if (el && (bars.get(el)?.parentElement !== el || (kind === 'quick' && quickSearch?.panel !== el))) decorate(el);
         refresh();
-        starting = false;
         if (animate && visible(kind) && !previous) expandPanel(el,false);
         else if (animate && visible(kind) && switching) {
             const pending = {};
@@ -837,7 +650,7 @@ export function createComposerTools({root, attachCells, messageCount, attachLens
             win.queueMicrotask(() => {
                 if (handoff !== pending) return;
                 handoff = null;
-                if (!visible(kind)) { flushGlass(); return; }
+                if (!visible(kind)) return;
                 const dir = Math.sign(panes.indexOf(kind)-panes.indexOf(previous));
                 const rect = el.getBoundingClientRect();
                 const step = (release?.width ?? anchor.width)+12;
@@ -851,7 +664,6 @@ export function createComposerTools({root, attachCells, messageCount, attachLens
                 if (from) animateTabSlide(from,kind);
             });
         } else {
-            if (!slide) flushGlass();
             if (from && visible(kind)) animateTabSlide(from,kind);
         }
         if(focus)focusFrame=win.requestAnimationFrame(()=>{focusFrame=0;bars.get(content(kind))?.querySelector('[aria-selected="true"]')?.focus({preventScroll:true});});
@@ -887,7 +699,7 @@ export function createComposerTools({root, attachCells, messageCount, attachLens
         if(!bar){
             bar=doc.createElement('div');bar.className='ilg-composer-tabs';bar.setAttribute('role','tablist');bar.setAttribute('aria-label','输入工具');
             const lens=doc.createElement('span');lens.className='ilg-composer-tab-lens';lens.setAttribute('aria-hidden','true');bar.append(lens);
-            const glass=doc.createElement('span');glass.className='ilg-composer-lens-glass';lens.append(glass);wireDrag(bar,lens);
+            wireDrag(bar,lens);
             for(const kind of panes){const b=doc.createElement('button');b.type='button';b.dataset.pane=kind;b.textContent=labels[kind];b.setAttribute('role','tab');b.id='ilg-composer-tab-'+(el.id==='extensionsMenu'?'tools':el.id==='qr--bar'?'quick':'chat')+'-'+kind;b.setAttribute('aria-controls',kind==='chat'?'options':kind==='tools'?'extensionsMenu':'qr--bar');b.addEventListener('click',event=>{event.preventDefault();event.stopImmediatePropagation();select(kind,{focus:true});});bar.append(b);}
             bar.addEventListener('keydown',event=>{if(!['ArrowLeft','ArrowRight','Home','End'].includes(event.key))return;event.preventDefault();event.stopPropagation();const choices=panes.filter(available),active=el.id==='extensionsMenu'?'tools':el.id==='qr--bar'?'quick':'chat',i=choices.indexOf(active);select(event.key==='Home'?choices[0]:event.key==='End'?choices.at(-1):choices[(i+(event.key==='ArrowLeft'?-1:1)+choices.length)%choices.length],{focus:true});});bars.set(el,bar);
             el.addEventListener('scroll',updateTrackScroll,{passive:true});
@@ -899,7 +711,6 @@ export function createComposerTools({root, attachCells, messageCount, attachLens
                 quickSearch?.release(); quickSearch = createQuickSearch(el);
             }
             quickSearch.refreshEntries(bar);
-            syncCells(el);
         }
     }
     function release(el){
@@ -907,7 +718,6 @@ export function createComposerTools({root, attachCells, messageCount, attachLens
         if (quickSearch?.panel === el) { quickSearch.release(); quickSearch = null; }
         const bar=bars.get(el);
         if(bar&&gesture?.bar===bar)endDrag();
-        if(bar&&liveLens&&bar.contains(liveLens))setLiveLens(null);
         el.removeEventListener('scroll',updateTrackScroll);
         bar?.remove(); bars.delete(el);
         if(el===menu('tools')){toolObserver.disconnect();clearToolLayout();}
@@ -917,9 +727,8 @@ export function createComposerTools({root, attachCells, messageCount, attachLens
         if(enabled && value && classic!==separate)setEnabled(false);
         if(value===enabled){if(value){syncQuickTrigger();refresh();}return;}
         if(!value){
-            endDrag();setLiveLens(null);cancelTabSlide();
+            endDrag();cancelTabSlide();
             listenForSwipes(false);cancelSwipe();stopSlide();blockedTap=null;
-            syncCells(null);
             observer.disconnect();toolObserver.disconnect();observedTools=null;cancelAnimationFrame(focusFrame);cancelAnimationFrame(rowsFrame);focusFrame=rowsFrame=0;
             quickTrigger?.removeEventListener('click',quickClick,true);quickTrigger=null;
             plus?.removeEventListener('click',launcherClick,true);wand?.removeEventListener('click',toolsClick,true);doc.removeEventListener('keydown',keydown,true);
