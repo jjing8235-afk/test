@@ -7149,7 +7149,7 @@ html.ilg.ilg-tool-panels.ilg-qrfold.ilg-qr-open body #form_sheld #qr--bar .qr--b
     text-align: start;
     gap: 9px;
     padding: 8px 14px;
-    min-height: clamp(45px,6.4dvh,56px);
+    min-height: clamp(46px,5.8dvh,54px);
     font-size: 14px;
     font-weight: 500;
 }
@@ -7333,4 +7333,13 @@ html.ilg.ilg-tool-panels.ilg-qrfold.ilg-qr-open body #form_sheld #qr--bar .qr--b
 }
 html.ilg.ilg-tool-panels.ilg-qrfold.ilg-qr-open body #form_sheld #qr--bar .qr--button.ilg-quick-long > .qr--button-label {
     text-wrap: balance;
+}
+
+/* Reserve horizontal touch only on ordinary launchers. Keep scrolling and pinch zoom native. */
+html.ilg.ilg-tool-panels body #options .options-content > a,
+html.ilg.ilg-tool-panels body #extensionsMenu .ilg-tool-row,
+html.ilg.ilg-tool-panels.ilg-qrfold.ilg-qr-open body #form_sheld #qr--bar .qr--button:where(:not(#catgod-oracle-qrbar *,[data-nvwa-style="author"],[data-nvwa-style="author"] *)) {
+    touch-action: pan-y pinch-zoom;
+    user-select: none;
+    -webkit-user-select: none;
 }

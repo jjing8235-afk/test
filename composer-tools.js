@@ -22,16 +22,32 @@ export function createComposerTools({root, attachCells, messageCount, attachLens
         if (next.some(({panel,open,enabled}, i) => panel !== menuState[i].panel
             || open !== menuState[i].open || enabled !== menuState[i].enabled)) refresh(next);
     });
-    const toolObserver=new MutationObserver(()=>{if(!rowsFrame)rowsFrame=win.requestAnimationFrame(()=>{rowsFrame=0;if(enabled&&visible('tools')){classifyTools();syncCells(menu('tools'));}});});
+    const toolObserver=new MutationObserver(records=>{
+        if (records.every(r => (r.type === 'attributes' && r.attributeName === 'style' && r.target === menu('tools'))
+            || r.target.closest?.('.ilg-cell-lens,.ilg-composer-tabs') || lensMutation(r))) return;
+        if(!rowsFrame)rowsFrame=win.requestAnimationFrame(()=>{rowsFrame=0;if(enabled&&visible('tools')){classifyTools();syncCells(menu('tools'));}});});
+    function lensMutation(record) {
+        return record.type === 'childList' && [...record.addedNodes,...record.removedNodes].every(n=>n.classList?.contains('ilg-cell-lens'));
+    }
     const author=el=>!!el.closest('[data-nvwa-style="author"],#catgod-oracle-qrbar');
     const simpleRow=el=>el.matches('.list-group-item')&&!author(el)&&!el.querySelector('input,select,textarea,button,iframe,details,svg,img,video,canvas,[contenteditable="true"],[role="dialog"],[data-nvwa-style="author"]')&&!/background|font|color|border|padding|position|filter/i.test(el.getAttribute('style')||'');
     function clearToolLayout(){for(const el of ownedRows)el.classList.remove('ilg-tool-row','ilg-tool-wide');for(const el of ownedGroups)el.classList.remove('ilg-tool-group');ownedRows.clear();ownedGroups.clear();}
     // Each visible cell has an empty optical plane. Keep filters off the scrollport and labels.
     const cells = new Map();
-    function mountCells(nodes) {
+    // Return same-size lenses directly to the next pane. No hidden glass survives close.
+    const sizes = new WeakMap();
+    const sizeKey = r => Math.round(r.width)+'x'+Math.round(r.height);
+    function mountCells(nodes, reuse) {
         const planes = [];
         for (const target of nodes) {
             if (cells.get(target) !== null) continue;
+            const key = sizes.get(target);
+            const cached = reuse?.get(key)?.pop();
+            if (cached) {
+                cells.set(target,cached);
+                target.append(cached);
+                continue;
+            }
             const plane = doc.createElement('span');
             plane.className = 'ilg-cell-lens';
             plane.setAttribute('aria-hidden', 'true');
@@ -43,10 +59,13 @@ export function createComposerTools({root, attachCells, messageCount, attachLens
     }
     const intersection = new IntersectionObserver(entries => {
         const entering = [];
-        for (const {target, isIntersecting} of entries) {
+        for (const {target, isIntersecting, boundingClientRect} of entries) {
             if (!cells.has(target)) continue;
             const lens = cells.get(target);
-            if (isIntersecting) entering.push(target);
+            if (isIntersecting) {
+                sizes.set(target,sizeKey(boundingClientRect));
+                if (!lens) entering.push(target);
+            }
             else if (lens) {
                 detachLens?.(lens);
                 lens.remove();
@@ -64,10 +83,15 @@ export function createComposerTools({root, attachCells, messageCount, attachLens
             for (const node of panel.querySelectorAll(selector)) if (!author(node)) next.add(node);
             for (const node of panel.querySelectorAll(':scope > .ilg-composer-tabs > button')) next.add(node);
         }
+        const reuse = new Map();
         for (const [node,lens] of cells) {
             if (next.has(node)) continue;
             intersection.unobserve(node);
-            if (lens) { detachLens?.(lens); lens.remove(); }
+            if (lens) {
+                const key = sizes.get(node);
+                if (!reuse.has(key)) reuse.set(key,[]);
+                reuse.get(key).push(lens);
+            }
             cells.delete(node);
         }
         const added = [];
@@ -82,8 +106,13 @@ export function createComposerTools({root, attachCells, messageCount, attachLens
             const bounds = panel.getBoundingClientRect();
             mountCells(added.filter(node => {
                 const r = node.getBoundingClientRect();
+                sizes.set(node,sizeKey(r));
                 return r.width && r.height && r.bottom > bounds.top && r.top < bounds.bottom;
-            }));
+            }),reuse);
+        }
+        for (const list of reuse.values()) for (const plane of list) {
+            detachLens?.(plane);
+            plane.remove();
         }
     }
     function classifyTools(){
@@ -119,6 +148,98 @@ export function createComposerTools({root, attachCells, messageCount, attachLens
         }
     }
     const motionAllowed = () => !reduceMotion.matches && !doc.body.classList.contains('reduced-motion');
+    // Use the independent translate property so Popper retains its placement transform.
+    let swipe = null, slide = null, blockedTap = null;
+    function stopSlide() {
+        slide?.cancel();
+        slide = null;
+    }
+    function settle(el, x) {
+        stopSlide();
+        if (!motionAllowed() || !el?.animate || Math.abs(x) < 1) return;
+        const animation = el.animate([{translate: x+'px 0'}, {translate: '0px 0'}],
+            {duration: Math.min(235, 145 + Math.abs(x)), easing:'cubic-bezier(.18,.8,.24,1)'});
+        slide = animation;
+        animation.onfinish = () => { if (slide === animation) slide = null; };
+    }
+    function beginSwipe(event) {
+        blockedTap = null;
+        if (!event.isPrimary) { cancelSwipe(); return; }
+        if (event.button || gesture || swipe || event.pointerType === 'mouse') return;
+        const target = event.target;
+        if (!target.closest?.('#options .options-content,#extensionsMenu,#qr--bar')) return;
+        if (target.closest('.ilg-composer-tabs,.ilg-quick-search,.qr--button-expander,input,textarea,select,button,[contenteditable=true],[role=slider],iframe') || author(target)) return;
+        const kind = panes.find(k => visible(k) && content(k)?.contains(target));
+        if (!kind) return;
+        const panel = content(kind);
+        if (kind === 'tools' && target !== panel && !target.closest('.ilg-tool-row')) return;
+        const choices = panes.filter(available);
+        if (choices.length < 2) return;
+        swipe = {panel, kind, choices, id:event.pointerId, x:event.clientX, y:event.clientY,
+            last:event.clientX, time:event.timeStamp, velocity:0, offset:0, frame:0, active:false};
+    }
+    function dragSwipe(event) {
+        const g = swipe;
+        if (!g || g.id !== event.pointerId) return;
+        const dx = event.clientX - g.x, dy = event.clientY - g.y;
+        if (!g.active) {
+            if (Math.max(Math.abs(dx),Math.abs(dy)) < 9) return;
+            if (Math.abs(dx) < Math.abs(dy)*1.35) { swipe = null; return; }
+            g.active = true;
+            g.width = g.panel.clientWidth;
+            g.startOffset = slide?.effect?.target === g.panel ? parseFloat(win.getComputedStyle(g.panel).translate) || 0 : 0;
+            stopSlide();
+            g.panel.setPointerCapture(g.id);
+        }
+        const dt = event.timeStamp - g.time;
+        if (dt > 0) g.velocity = .4*g.velocity + .6*(event.clientX-g.last)/dt;
+        g.last = event.clientX;
+        g.time = event.timeStamp;
+        const next = g.choices[g.choices.indexOf(g.kind)-Math.sign(dx)];
+        const limit = next ? g.width*.48 : 28;
+        g.offset = g.startOffset + limit*Math.tanh(dx/limit);
+        if (!g.frame && motionAllowed()) g.frame = win.requestAnimationFrame(() => {
+            g.frame = 0;
+            g.panel.style.translate = g.offset+'px 0';
+        });
+    }
+    function cancelSwipe() {
+        const g = swipe;
+        swipe = null;
+        if (!g?.active) return;
+        win.cancelAnimationFrame(g.frame);
+        g.panel.style.removeProperty('translate');
+        if (g.panel.hasPointerCapture(g.id)) g.panel.releasePointerCapture(g.id);
+    }
+    function finishSwipe(event) {
+        const g = swipe;
+        if (!g || event.pointerId !== g.id) return;
+        // The original button loses implicit touch capture when the panel takes over.
+        if (event.type === 'lostpointercapture' && event.target !== g.panel) return;
+        cancelSwipe();
+        if (!g.active) return;
+        const dx = event.clientX-g.x;
+        const dir = -Math.sign(dx);
+        const next = g.choices[g.choices.indexOf(g.kind)+dir];
+        const flick = event.timeStamp-g.time < 90 && g.velocity*dir < -.42 && Math.abs(dx)>23;
+        if (event.type === 'pointerup') blockedTap = {id:g.id,until:win.performance.now()+400};
+        if (event.type === 'pointerup' && next && available(next) && (flick || Math.abs(dx)>Math.min(80,g.width*.18))) {
+            select(next);
+        } else settle(g.panel,g.offset);
+    }
+    function swallowSwipeClick(event) {
+        if (!blockedTap || !event.detail || win.performance.now()>blockedTap.until) return;
+        if (event.pointerId > 0 && event.pointerId !== blockedTap.id) return;
+        blockedTap = null;
+        event.preventDefault();
+        event.stopImmediatePropagation();
+    }
+    function listenForSwipes(on) {
+        const method = on ? 'addEventListener' : 'removeEventListener';
+        for (const [type,handler] of [['pointerdown',beginSwipe],['pointermove',dragSwipe],
+            ['pointerup',finishSwipe],['pointercancel',finishSwipe],['lostpointercapture',finishSwipe],
+            ['click',swallowSwipeClick]]) doc[method](type,handler,true);
+    }
     function cancelTabSlide(){
         tabSlide?.animation.cancel();
         tabSlide=null;
@@ -375,6 +496,8 @@ export function createComposerTools({root, attachCells, messageCount, attachLens
         toolObserver.disconnect();
         if (visible('tools')) classifyTools();
         syncCells(open ? content(open) : null);
+        if (swipe && !visible(swipe.kind)) cancelSwipe();
+        if (!open) stopSlide();
         if(gesture&&gesture.bar!==bar)endDrag();
         setLiveLens(bar?.querySelector('.ilg-composer-lens-glass')||null);
         if(visible('tools')){toolObserver.observe(menu('tools'),{childList:true,subtree:true,characterData:true,attributes:true,attributeFilter:['data-nvwa-style','style']});}
@@ -386,13 +509,14 @@ export function createComposerTools({root, attachCells, messageCount, attachLens
         const previous=panes.find(visible);
         const switching=previous&&previous!==kind;
         const from=motionAllowed() ? dragFrom||(switching?tabLensGeometry(previous):null) : null;
-        if(switching)cancelTabSlide();
+        if(switching){cancelTabSlide();stopSlide();}
         for(const other of panes)if(other!==kind&&visible(other)){nativeClick(other);finishAnimations();}
         pane=kind;focusLauncher();if(!visible(kind))nativeClick(kind);finishAnimations();
         const el=content(kind);
         // Opening a QR pane already synchronizes the live button index via setQrOpen.
         if (el && (bars.get(el)?.parentElement !== el || (kind === 'quick' && quickSearch?.panel !== el))) decorate(el);
         refresh();
+        if (switching && visible(kind)) settle(el, Math.sign(panes.indexOf(kind)-panes.indexOf(previous))*64);
         if(from&&visible(kind))animateTabSlide(from,kind);
         if(focus)focusFrame=win.requestAnimationFrame(()=>{focusFrame=0;bars.get(content(kind))?.querySelector('[aria-selected="true"]')?.focus({preventScroll:true});});
     }
@@ -458,6 +582,7 @@ export function createComposerTools({root, attachCells, messageCount, attachLens
         if(value===enabled){if(value){syncQuickTrigger();refresh();}return;}
         if(!value){
             endDrag();setLiveLens(null);cancelTabSlide();
+            listenForSwipes(false);cancelSwipe();stopSlide();blockedTap=null;
             syncCells(null);
             observer.disconnect();toolObserver.disconnect();cancelAnimationFrame(focusFrame);cancelAnimationFrame(rowsFrame);focusFrame=rowsFrame=0;
             quickTrigger?.removeEventListener('click',quickClick,true);quickTrigger=null;
@@ -469,6 +594,7 @@ export function createComposerTools({root, attachCells, messageCount, attachLens
         plus=doc.getElementById('options_button');wand=doc.getElementById('extensionsMenuButton');
         if(!plus||!wand||!menu('chat')||!menu('tools'))return;
         enabled=true;classic=separate;
+        listenForSwipes(true);
         root.classList.add('ilg-tool-panels');
         root.classList.toggle('ilg-merged-tools',!classic);
         if(classic){

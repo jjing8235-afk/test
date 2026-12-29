@@ -43,7 +43,7 @@ window.__ilgLoaded = new URL('.', import.meta.url).pathname;
 let studioUI = null;
 let flickerCapture = null, flickerReport = null;
 const MODULE = 'iosLiquidGlass';
-const BUILD_VERSION = '2.1.1-test.16-mix.3';
+const BUILD_VERSION = '2.1.1-test.16-mix.4';
 const MAX_INNER_GLASS_BLUR = 16;
 const ENGINE_NAMES = Object.freeze({performance:'御风性能引擎',refraction:'棱光折射引擎'});
 const NS = 'http://www.w3.org/2000/svg';
@@ -3319,7 +3319,8 @@ function decorateQrEntries(bar) {
 }
 const qrMenuUiObserver = new MutationObserver(records => {
     // A filter count update shouldn't rebuild the reply index on every keystroke.
-    if (records.some(record => !record.target.closest?.('.ilg-quick-search, .ilg-quick-empty'))) syncQrPresentation(true);
+    if (records.some(record => !record.target.closest?.('.ilg-quick-search, .ilg-quick-empty')
+        && (record.type !== 'childList' || [...record.addedNodes,...record.removedNodes].some(n => !n.classList?.contains('ilg-cell-lens'))))) syncQrPresentation(true);
 });
 function syncQrPresentation(open) {
     qrMenuUiObserver.disconnect();
