@@ -7364,11 +7364,10 @@ html.ilg.ilg-tool-panels body :is(#options .options-content,#extensionsMenu,#for
 html.ilg.ilg-tool-panels body #options.ilg-page-preview { display: flex !important; }
 html.ilg.ilg-tool-panels body #extensionsMenu.ilg-page-preview { display: grid !important; }
 html.ilg.ilg-tool-panels body .ilg-page-preview { pointer-events: none !important; }
-html.ilg.ilg-tool-panels body :is(#options,#extensionsMenu,#form_sheld #qr--bar).ilg-page-preview
+html.ilg.ilg-tool-panels body :is(#options.ilg-page-preview,#options .options-content.ilg-travelling,
+    #extensionsMenu:is(.ilg-page-preview,.ilg-travelling),#form_sheld #qr--bar:is(.ilg-page-preview,.ilg-travelling))
     :is(.ilg-composer-tabs > button,.options-content > a,.ilg-tool-row,.qr--button,.ilg-quick-search):not([data-nvwa-style="author"],[data-nvwa-style="author"] *,#catgod-oracle-qrbar *) {
     background: radial-gradient(ellipse 75% 42% at 22% -15%,#ffffff25,transparent),var(--ilg-cell-tint);
-    -webkit-backdrop-filter: blur(2px);
-    backdrop-filter: blur(2px);
 }
 
 
@@ -7378,10 +7377,10 @@ html.ilg.ilg-tool-panels body .ilg-travelling .ilg-composer-lens-glass {
     -webkit-backdrop-filter: none !important;
     backdrop-filter: none !important;
 }
-html.ilg.ilg-tool-panels body:not(.no-blur) .ilg-cell-veil,
-html.ilg.ilg-tool-panels body:not(.no-blur) .ilg-travelling .ilg-cell-lens {
-    -webkit-backdrop-filter: blur(2px) !important;
-    backdrop-filter: blur(2px) !important;
+html.ilg.ilg-tool-panels body :is(.ilg-travelling,.ilg-page-preview) .ilg-cell-lens {
+    visibility: hidden;
+    -webkit-backdrop-filter: none !important;
+    backdrop-filter: none !important;
 }
 @media (pointer: coarse), (max-width: 640px) {
     html.ilg.ilg-tool-panels body :is(#options .options-content,#extensionsMenu),

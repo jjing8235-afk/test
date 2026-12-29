@@ -1,9 +1,9 @@
 {
-  "currentVersion": "2.1.1-test.16-mix.8",
-  "currentDisplayVersion": "2.1.1-test.16-mix.8",
+  "currentVersion": "2.1.1-test.16-mix.9",
+  "currentDisplayVersion": "2.1.1-test.16-mix.9",
   "mixPreview": {
-    "baseCommit": "dc287acf0804cd7c3f77395f277cfd305951affd",
-    "scope": "Isolated SillyTavern 1.19.1 in Edge. Sampled the staggered entrance and optical crossfade. Checked interrupted settling, hold, resume and 40px reverse tracking. Checked 320/360/390/412 CSS px layouts, search, scrolling, rapid tabs, touch cancellation, reverse, reduced motion and cleanup including interrupted opening. At 3x CPU slowdown cold start can still stall and delay the blend. Android touch emulation only. Mobile hardware not verified."
+    "baseCommit": "d727c5e6d742f17242bbc9484876c673142e7f35",
+    "scope": "Isolated SillyTavern 1.19.1 in Edge with emulated touch. First chat-to-tools handoff matched preview panel top and first row coordinates within 1 CSS px, including early swipe at 3x CPU slowdown. Checked lightweight motion and restored refraction, pause, 40px reversal, rapid tabs, interrupted close, cancellation, reduced motion, scrolling, search, cleanup and 320/360/390/412 CSS px layouts. No physical Android or TT device test or frame-rate guarantee."
   },
   "verification2_1_1_test_15": {
     "version": "2.1.1-test.15",
