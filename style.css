@@ -7355,6 +7355,32 @@ html.ilg.ilg-tool-panels body .ilg-page-preview { pointer-events: none !importan
 html.ilg.ilg-tool-panels body :is(#options,#extensionsMenu,#form_sheld #qr--bar).ilg-page-preview
     :is(.ilg-composer-tabs > button,.options-content > a,.ilg-tool-row,.qr--button,.ilg-quick-search):not([data-nvwa-style="author"],[data-nvwa-style="author"] *,#catgod-oracle-qrbar *) {
     background: radial-gradient(ellipse 75% 42% at 22% -15%,#ffffff25,transparent),var(--ilg-cell-tint);
-    -webkit-backdrop-filter: blur(5px) saturate(1.15);
-    backdrop-filter: blur(5px) saturate(1.15);
+    -webkit-backdrop-filter: blur(2px);
+    backdrop-filter: blur(2px);
+}
+
+
+/* Keep one rail and a consistent six-row viewport on mobile. */
+html.ilg.ilg-tool-panels body .ilg-page-preview .ilg-composer-tabs { visibility: hidden; }
+html.ilg.ilg-tool-panels body .ilg-travelling .ilg-composer-lens-glass {
+    -webkit-backdrop-filter: none !important;
+    backdrop-filter: none !important;
+}
+html.ilg.ilg-tool-panels body:not(.no-blur) .ilg-travelling .ilg-cell-lens {
+    -webkit-backdrop-filter: blur(2px) !important;
+    backdrop-filter: blur(2px) !important;
+}
+@media (pointer: coarse), (max-width: 640px) {
+    html.ilg.ilg-tool-panels body :is(#options .options-content,#extensionsMenu),
+    html.ilg.ilg-tool-panels.ilg-qrfold:is(.ilg-qr-open,.ilg-qr-preview) body #form_sheld #qr--bar {
+        height: min(var(--ilg-merged-tray-height),calc(124px + 6 * clamp(46px,5.8dvh,54px)));
+        align-content: start;
+    }
+    html.ilg.ilg-tool-panels body #options .options-content { row-gap: 10px; }
+}
+@media (prefers-reduced-motion: no-preference) {
+    html.ilg.ilg-merged-tools body:not(.reduced-motion) #form_sheld #options_button::before {
+        transition: scale 115ms ease-out;
+    }
+    html.ilg.ilg-merged-tools body:not(.reduced-motion) #form_sheld #options_button:active::before { scale: .83; }
 }

@@ -1,9 +1,9 @@
 {
-  "currentVersion": "2.1.1-test.16-mix.5",
-  "currentDisplayVersion": "2.1.1-test.16-mix.5",
+  "currentVersion": "2.1.1-test.16-mix.6",
+  "currentDisplayVersion": "2.1.1-test.16-mix.6",
   "mixPreview": {
-    "baseCommit": "a1fe516585781d1be818656b6d8f037f49f89f47",
-    "scope": "Isolated SillyTavern 1.19.1 in Edge. Chat and extension menus transparent, physical lenses attached and released. Quick replies: 9/9 physical planes on first sampled frame at 320, 360, 390 and 412 CSS px. Search and scrolling checked with 18 entries. Edge touch emulation: both directions, consecutive swipes, short drag, edge resistance, cancellation, flick, vertical scrolling, search exclusion, reduced motion and reopen. Open, close, reverse during close, rapid tab changes, adjacent menu previews, reverse drag and continuous 9/9 quick reply lenses through the 390px page transition checked. Mobile hardware not verified."
+    "baseCommit": "b693eed030f41c9021967138f168936cb4cf8c22",
+    "scope": "Isolated SillyTavern 1.19.1 in Edge. At 320, 360, 390 and 412 CSS px all nine quick replies have glass planes on the first sampled frame and physical filters at rest. Checked search, scrolling, transparent backgrounds, opening, closing, rapid tab changes, reversal, cancellation, reduced motion, fixed rail during drag and cleanup. Touch emulation includes Android UA at DPR 2.75. Cold GPU frame stalls still observed in headless Edge. Mobile hardware not verified."
   },
   "verification2_1_1_test_15": {
     "version": "2.1.1-test.15",

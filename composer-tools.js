@@ -23,7 +23,7 @@ export function createComposerTools({root, attachCells, messageCount, attachLens
             || open !== menuState[i].open || enabled !== menuState[i].enabled)) refresh(next);
     });
     const toolObserver=new MutationObserver(records=>{
-        if (records.every(r => (r.type === 'attributes' && r.attributeName === 'style' && r.target === menu('tools'))
+        if (records.every(r => (r.type === 'attributes' && r.attributeName === 'style' && (r.target === menu('tools') || movingRows.includes(r.target)))
             || r.target.closest?.('.ilg-cell-lens,.ilg-composer-tabs') || lensMutation(r))) return;
         if(!rowsFrame)rowsFrame=win.requestAnimationFrame(()=>{rowsFrame=0;if(enabled&&visible('tools')){classifyTools();syncCells(menu('tools'));}});});
     function lensMutation(record) {
@@ -37,6 +37,13 @@ export function createComposerTools({root, attachCells, messageCount, attachLens
     // Return same-size lenses directly to the next pane. No hidden glass survives close.
     const sizes = new WeakMap();
     const sizeKey = r => Math.round(r.width)+'x'+Math.round(r.height);
+    const pendingGlass = new Set();
+    function flushGlass() {
+        if (!pendingGlass.size) return;
+        const planes = [...pendingGlass].filter(el => el.isConnected);
+        pendingGlass.clear();
+        if (planes.length) attachCells?.(planes);
+    }
     function mountCells(nodes, reuse) {
         const planes = [];
         for (const target of nodes) {
@@ -55,7 +62,9 @@ export function createComposerTools({root, attachCells, messageCount, attachLens
             target.append(plane);
             planes.push(plane);
         }
-        if (planes.length) attachCells?.(planes);
+        if (motionAllowed() && (starting || movingPanel)) {
+            for (const plane of planes) pendingGlass.add(plane);
+        } else if (planes.length) attachCells?.(planes);
     }
     // Ancestor clipping during page travel is temporary. Recheck those rows at rest.
     const deferredRows = new Set();
@@ -78,6 +87,7 @@ export function createComposerTools({root, attachCells, messageCount, attachLens
             }
             else if (lens && (slide || swipe?.active)) deferredRows.add(target);
             else if (lens) {
+                pendingGlass.delete(lens);
                 detachLens?.(lens);
                 lens.remove();
                 cells.set(target, null);
@@ -122,6 +132,7 @@ export function createComposerTools({root, attachCells, messageCount, attachLens
             }),reuse);
         }
         for (const list of reuse.values()) for (const plane of list) {
+            pendingGlass.delete(plane);
             detachLens?.(plane);
             plane.remove();
         }
@@ -161,6 +172,32 @@ export function createComposerTools({root, attachCells, messageCount, attachLens
     const motionAllowed = () => !reduceMotion.matches && !doc.body.classList.contains('reduced-motion');
     // Popper owns transform. Only animate independent properties on the scrollport.
     let swipe = null, slide = null, blockedTap = null, preview = null, closing = false;
+    let starting = false, movingPanel = null, movingRows = [], rowAnimations = [];
+    function beginTravel(panel, paging = true) {
+        if (movingPanel === panel) return;
+        endTravel();
+        movingPanel = panel;
+        panel.classList.add('ilg-travelling');
+        if (!paging) return;
+        const bounds = panel.getBoundingClientRect();
+        movingRows = [...panel.children].flatMap(el => el.classList.contains('ilg-tool-group')
+            ? [...el.children] : [el]).filter(el => {
+                if (el === bars.get(panel) || el.style.translate) return false;
+                const r = el.getBoundingClientRect();
+                return r.width && r.bottom > bounds.top && r.top < bounds.bottom;
+            });
+    }
+    function endTravel() {
+        for (const animation of rowAnimations) animation.cancel();
+        rowAnimations = [];
+        for (const row of movingRows) row.style.removeProperty('translate');
+        movingPanel?.classList.remove('ilg-travelling');
+        movingPanel = null;
+        movingRows = [];
+    }
+    function travelOffset() {
+        return rowAnimations.length ? parseFloat(win.getComputedStyle(rowAnimations[0].effect.target).translate) || 0 : 0;
+    }
     function clearPreview() {
         if (!preview) return;
         const {host, panel, inert, animation, search} = preview;
@@ -190,28 +227,36 @@ export function createComposerTools({root, attachCells, messageCount, attachLens
         }
         const rect = panel.getBoundingClientRect();
         preview.x = anchor.left - rect.left;
-        preview.y = anchor.bottom - rect.bottom;
+        preview.y = anchor.top - rect.top;
         return preview;
     }
     function stopSlide() {
         slide?.cancel();
+        endTravel();
         slide = null;
         resumeRows();
         closing = false;
         clearPreview();
     }
     function expandPanel(el, hide, done) {
-        const start = {scale:'.76', translate:'0 14px', opacity:0};
-        const end = {scale:'1', translate:'0 0', opacity:1};
-        const animation = el.animate(hide ? [end,start] : [
-            start, {scale:'.96',translate:'0 -1px',opacity:1,offset:.43},
-            {scale:'1.009',translate:'0 -2px',opacity:1,offset:.74}, end
-        ], {duration: hide ? 155 : 315, fill: hide ? 'forwards' : 'none', easing:hide ? 'cubic-bezier(.4,0,.8,.6)' : 'cubic-bezier(.2,.62,.32,1)'});
+        // Animated opacity makes the scrollport a backdrop root, cutting its
+        // children off from the wallpaper. Keep all glass live from frame one.
+        beginTravel(el,false);
+        const end = {scale:'1', translate:'0 0'};
+        const animation = el.animate(hide ? [end,{scale:'.89',translate:'0 26px'}] : [
+            {scale:'.93',translate:'0 23px',easing:'cubic-bezier(.19,.65,.33,1)'},
+            {scale:'1.004',translate:'0 -1.5px',offset:.71,easing:'ease-in-out'}, end
+        ], {duration:hide ? 128 : 235, fill:hide ? 'forwards' : 'none', easing:hide ? 'ease-in' : 'linear'});
+        const bar = bars.get(el);
+        if (!hide && bar) rowAnimations.push(bar.animate([{translate:'0 8px'},{translate:'0 0'}],
+            {duration:185,delay:20,fill:'backwards',easing:'cubic-bezier(.2,.65,.3,1)'}));
         closing = hide;
         slide = animation;
         animation.onfinish = () => {
             if (slide !== animation) return;
             slide = null;
+            if (!closing) flushGlass();
+            endTravel();
             resumeRows();
             closing = false;
             done?.();
@@ -220,9 +265,16 @@ export function createComposerTools({root, attachCells, messageCount, attachLens
     }
     function settle(el, x, dir, speed = 0, y = 0) {
         const distance = Math.abs(x);
-        const duration = Math.max(155, Math.min(325, 185 + distance*.42 - Math.min(2,speed)*44));
-        const timing = {duration, easing:'cubic-bezier(.18,.74,.22,1)'};
-        const animation = el.animate([{translate:x+'px '+y+'px'}, {translate:'0 0'}],timing);
+        const duration = Math.max(135, Math.min(280, 144 + distance*.36 - Math.min(2,speed)*34));
+        const timing = {duration, easing:distance < 90 ? 'cubic-bezier(.2,.72,.25,1)'
+            : speed > .5 ? 'cubic-bezier(.16,.52,.26,1)' : 'cubic-bezier(.26,.25,.2,1)'};
+        beginTravel(el);
+        for (const row of movingRows) {
+            row.style.removeProperty('translate');
+            rowAnimations.push(row.animate([{translate:x+'px 0'}, {translate:'0 0'}],timing));
+        }
+        // Vertical alignment may differ when the host repositions a native popup.
+        const animation = el.animate([{translate:'0 '+y+'px'}, {translate:'0 0'}],timing);
         slide = animation;
         if (preview) {
             const p = preview;
@@ -233,6 +285,8 @@ export function createComposerTools({root, attachCells, messageCount, attachLens
         animation.onfinish = () => {
             if (slide !== animation) return;
             slide = null;
+            if (!closing) flushGlass();
+            endTravel();
             resumeRows();
             clearPreview();
         };
@@ -262,9 +316,14 @@ export function createComposerTools({root, attachCells, messageCount, attachLens
             if (Math.abs(dx) < Math.abs(dy)*1.35) { swipe = null; return; }
             g.active = true;
             g.width = g.panel.clientWidth;
-            g.startOffset = slide?.effect?.target === g.panel ? parseFloat(win.getComputedStyle(g.panel).translate) || 0 : 0;
+            g.startOffset = travelOffset();
             stopSlide();
             g.anchor = g.panel.getBoundingClientRect();
+            if (motionAllowed()) {
+                beginTravel(g.panel);
+                cancelTabSlide();
+                g.tab = tabLensGeometry(g.kind);
+            }
             g.panel.setPointerCapture(g.id);
         }
         const dt = event.timeStamp - g.time;
@@ -283,16 +342,21 @@ export function createComposerTools({root, attachCells, messageCount, attachLens
                 const p = showPreview(adjacent,g.anchor);
                 if (p) p.panel.style.translate = (p.x+g.offset+direction*(g.width+12))+'px '+p.y+'px';
             }
-            g.panel.style.translate = g.offset+'px 0';
+            for (const row of movingRows) row.style.translate = g.offset+'px 0';
+            if (g.tab) {
+                const step = (g.tab.track.width+10)/3;
+                const delta = adjacent ? panes.indexOf(adjacent)-panes.indexOf(g.kind) : 0;
+                g.tab.lens.style.translate = (delta*step*Math.abs(g.offset)/g.width)+'px 0';
+            }
         });
     }
     function cancelSwipe(keepPreview = false) {
         const g = swipe;
         swipe = null;
         if (!g?.active) return;
-        if (!keepPreview) { clearPreview(); resumeRows(); }
+        if (!keepPreview) { if (visible(g.kind)) flushGlass(); endTravel(); clearPreview(); resumeRows(); }
         win.cancelAnimationFrame(g.frame);
-        g.panel.style.removeProperty('translate');
+        g.tab?.lens.style.removeProperty('translate');
         if (g.panel.hasPointerCapture(g.id)) g.panel.releasePointerCapture(g.id);
     }
     function finishSwipe(event) {
@@ -300,6 +364,7 @@ export function createComposerTools({root, attachCells, messageCount, attachLens
         if (!g || event.pointerId !== g.id) return;
         // The original button loses implicit touch capture when the panel takes over.
         if (event.type === 'lostpointercapture' && event.target !== g.panel) return;
+        const from = g.tab && tabLensGeometry(g.kind);
         cancelSwipe(true);
         if (!g.active) return;
         const dx = event.clientX-g.x;
@@ -310,9 +375,11 @@ export function createComposerTools({root, attachCells, messageCount, attachLens
         const reverse = event.timeStamp-g.time < 90 && g.velocity*dir > .45;
         if (event.type === 'pointerup' && next && available(next) && !reverse &&
             (flick || Math.abs(dx)>Math.min(88,g.width*.23))) {
-            select(next, {offset:g.offset, speed:Math.abs(g.velocity)});
-        } else if (motionAllowed()) settle(g.panel,g.offset,Math.sign(g.offset));
-        else clearPreview();
+            select(next, {offset:g.offset, speed:Math.abs(g.velocity),dragFrom:from});
+        } else if (motionAllowed()) {
+            settle(g.panel,g.offset,Math.sign(g.offset));
+            if (from) animateTabSlide(from,g.kind);
+        } else stopSlide();
     }
     function swallowSwipeClick(event) {
         if (!blockedTap || !event.detail || win.performance.now()>blockedTap.until) return;
@@ -595,12 +662,11 @@ export function createComposerTools({root, attachCells, messageCount, attachLens
         if (toggle && closing && visible(kind) && slide?.effect?.target === content(kind)) {
             const animation = slide;
             closing = false;
-            animation.onfinish = () => { if (slide === animation) stopSlide(); };
+            animation.onfinish = () => { if (slide === animation) { flushGlass(); stopSlide(); } };
             animation.reverse();
             return;
         }
-        const previousSlide = slide?.effect?.target;
-        const carry = previousSlide && !closing ? parseFloat(win.getComputedStyle(previousSlide).translate) || 0 : 0;
+        const carry = travelOffset();
         stopSlide();
         const animate = motionAllowed() && !!content(kind)?.animate;
         if (toggle && visible(kind)) {
@@ -618,11 +684,13 @@ export function createComposerTools({root, attachCells, messageCount, attachLens
         const anchor = switching && animate ? content(previous).getBoundingClientRect() : null;
         if(switching)cancelTabSlide();
         for(const other of panes)if(other!==kind&&visible(other)){nativeClick(other);finishAnimations();}
+        starting = animate && (!previous || switching);
         pane=kind;focusLauncher();if(!visible(kind))nativeClick(kind);finishAnimations();
         const el=content(kind);
         // Opening a QR pane already synchronizes the live button index via setQrOpen.
         if (el && (bars.get(el)?.parentElement !== el || (kind === 'quick' && quickSearch?.panel !== el))) decorate(el);
         refresh();
+        starting = false;
         if (animate && visible(kind)) {
             if (!previous) expandPanel(el,false);
             else if (switching) {
@@ -630,9 +698,10 @@ export function createComposerTools({root, attachCells, messageCount, attachLens
                 const rect = el.getBoundingClientRect();
                 showPreview(previous,rect);
                 const start = dir*(el.clientWidth+12) + (offset ?? carry) + anchor.left-rect.left;
-                settle(el,start,dir,speed,anchor.bottom-rect.bottom);
+                settle(el,start,dir,speed,anchor.top-rect.top);
             }
         }
+        if (!slide) flushGlass();
         if(from&&visible(kind))animateTabSlide(from,kind);
         if(focus)focusFrame=win.requestAnimationFrame(()=>{focusFrame=0;bars.get(content(kind))?.querySelector('[aria-selected="true"]')?.focus({preventScroll:true});});
     }
