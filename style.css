@@ -6316,6 +6316,18 @@ html.ilg.ilg-tool-panels body .ilg-composer-lens-glass > .ilg-lens-wallpaper {
     opacity: .76;
     mask-image: linear-gradient(90deg,#000,rgba(0,0,0,.55) 13%,rgba(0,0,0,.18) 31%,rgba(0,0,0,.18) 69%,rgba(0,0,0,.55) 87%,#000);
 }
+@media (prefers-reduced-motion: no-preference) {
+    html.ilg.ilg-tool-panels body:not(.reduced-motion) .ilg-composer-tab-lens::after {
+        background-repeat: no-repeat;
+        transition: background-position 135ms ease-out;
+    }
+    html.ilg.ilg-tool-panels body:not(.reduced-motion) .ilg-composer-tab-lens[data-ilg-lean="right"]::after {
+        background-position: 8px 0, -5px 0;
+    }
+    html.ilg.ilg-tool-panels body:not(.reduced-motion) .ilg-composer-tab-lens[data-ilg-lean="left"]::after {
+        background-position: -8px 0, 5px 0;
+    }
+}
 html.ilg.ilg-tool-panels body .ilg-composer-tabs [aria-selected="true"] {cursor: grab;}
 html.ilg.ilg-tool-panels body .ilg-composer-tabs.ilg-tab-drag > button {cursor: grabbing;}
 html.ilg.ilg-tool-panels body .ilg-tab-drag .ilg-composer-tab-lens {

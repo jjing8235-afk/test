@@ -36,6 +36,7 @@ export function createComposerTools({root, attachCells, messageCount, attachLens
     const cells = new Map();
     // Return same-size lenses directly to the next pane. No hidden glass survives close.
     const sizes = new WeakMap();
+    const entranceDelay = new WeakMap();
     const sizeKey = r => Math.round(r.width)+'x'+Math.round(r.height);
     const pendingGlass = new Set();
     function flushGlass() {
@@ -130,6 +131,7 @@ export function createComposerTools({root, attachCells, messageCount, attachLens
             mountCells(added.filter(node => {
                 const r = node.getBoundingClientRect();
                 sizes.set(node,sizeKey(r));
+                if (starting) entranceDelay.set(node, Math.min(54, Math.max(0, (bounds.bottom-r.bottom)*.15)));
                 return r.width && r.height && r.bottom > bounds.top && r.top < bounds.bottom;
             }),reuse);
         }
@@ -175,6 +177,20 @@ export function createComposerTools({root, attachCells, messageCount, attachLens
     // Popper owns transform. Only animate independent properties on the scrollport.
     let swipe = null, slide = null, blockedTap = null, preview = null, closing = false;
     let starting = false, movingPanel = null, movingRows = [], rowAnimations = [];
+    // Sample a damped oscillator once per release. The browser interpolates
+    // the same curve for both pages, without a JS loop during settling.
+    const sampledEasing = win.CSS.supports('animation-timing-function','linear(0,1)');
+    function spring(initial) {
+        if (!sampledEasing) return 'cubic-bezier(.18,.76,.22,1)';
+        const v = Math.max(-1.5,Math.min(6,initial));
+        const samples = Array.from({length:33}, (_,i) => {
+            const t = i/32;
+            if (i === 32) return 1;
+            return (1-Math.exp(-6.6*t)*(Math.cos(4.3*t)+(6.6-v)/4.3*Math.sin(4.3*t))).toFixed(5);
+        });
+        return 'linear('+samples.join(',')+')';
+    }
+    const rise = spring(3.4);
     function beginTravel(panel, paging = true) {
         if (movingPanel === panel) return;
         endTravel();
@@ -185,7 +201,7 @@ export function createComposerTools({root, attachCells, messageCount, attachLens
         const bounds = panel.getBoundingClientRect();
         movingRows = [...panel.children].flatMap(el => el.classList.contains('ilg-tool-group')
             ? [...el.children] : [el]).filter(el => {
-                if (el === bars.get(panel) || el.style.translate) return false;
+                if (el === bars.get(panel) || el.style.translate || el.style.scale) return false;
                 const r = el.getBoundingClientRect();
                 return r.width && r.bottom > bounds.top && r.top < bounds.bottom;
             });
@@ -232,13 +248,16 @@ export function createComposerTools({root, attachCells, messageCount, attachLens
         glassFrame = 0;
         for (const animation of rowAnimations) animation.cancel();
         rowAnimations = [];
-        for (const row of movingRows) row.style.removeProperty('translate');
+        for (const row of movingRows) {
+            row.style.removeProperty('translate');
+            row.style.removeProperty('scale');
+        }
         movingPanel?.classList.remove('ilg-travelling');
         movingPanel = null;
         movingRows = [];
     }
     function travelOffset() {
-        return rowAnimations.length ? parseFloat(win.getComputedStyle(rowAnimations[0].effect.target).translate) || 0 : 0;
+        return movingRows.length && rowAnimations.length ? parseFloat(win.getComputedStyle(rowAnimations[0].effect.target).translate) || 0 : 0;
     }
     function clearPreview() {
         if (!preview) return;
@@ -284,15 +303,21 @@ export function createComposerTools({root, attachCells, messageCount, attachLens
         // Animated opacity makes the scrollport a backdrop root, cutting its
         // children off from the wallpaper. Keep all glass live from frame one.
         beginTravel(el,false);
-        const duration = hide ? 128 : 235;
+        const duration = hide ? 155 : 280;
         const end = {scale:'1', translate:'0 0'};
-        const animation = el.animate(hide ? [end,{scale:'.89',translate:'0 26px'}] : [
-            {scale:'.93',translate:'0 23px',easing:'cubic-bezier(.19,.65,.33,1)'},
-            {scale:'1.004',translate:'0 -1.5px',offset:.71,easing:'ease-in-out'}, end
-        ], {duration, fill:hide ? 'forwards' : 'none', easing:hide ? 'ease-in' : 'linear'});
-        const bar = bars.get(el);
-        if (!hide && bar) rowAnimations.push(bar.animate([{translate:'0 8px'},{translate:'0 0'}],
-            {duration:185,delay:20,fill:'backwards',easing:'cubic-bezier(.2,.65,.3,1)'}));
+        const animation = el.animate(hide ? [end,{scale:'.86',translate:'0 32px'}] : [
+            {scale:'.865',translate:'0 31px'}, end
+        ], {duration, fill:hide ? 'forwards' : 'none', easing:hide ? 'cubic-bezier(.4,0,.7,.35)' : rise});
+        if (!hide) {
+            const bar = bars.get(el);
+            const lift = [{translate:'0 10px'}, {translate:'0 0'}];
+            for (const [node,plane] of cells) {
+                if (!plane || bar?.contains(node) || node.style.translate) continue;
+                rowAnimations.push(node.animate(lift,{duration:218,delay:entranceDelay.get(node) || 0,
+                    fill:'backwards',easing:rise}));
+            }
+            if (bar) rowAnimations.push(bar.animate(lift,{duration:224,delay:52,fill:'backwards',easing:rise}));
+        }
         if (!hide) blendGlass(el,duration);
         closing = hide;
         slide = animation;
@@ -307,15 +332,17 @@ export function createComposerTools({root, attachCells, messageCount, attachLens
             if (hide) animation.cancel();
         };
     }
-    function settle(el, x, dir, speed = 0, y = 0) {
+    function settle(el, x, dir, velocity = 0, y = 0) {
         const distance = Math.abs(x);
-        const duration = Math.max(135, Math.min(280, 144 + distance*.36 - Math.min(2,speed)*34));
-        const timing = {duration, easing:distance < 90 ? 'cubic-bezier(.2,.72,.25,1)'
-            : speed > .5 ? 'cubic-bezier(.16,.52,.26,1)' : 'cubic-bezier(.26,.25,.2,1)'};
+        const toward = -Math.sign(x)*velocity;
+        const duration = Math.max(175, Math.min(315, 210 + distance*.28 - Math.max(0,toward)*24));
+        const timing = {duration, easing:spring(velocity ? toward*duration/Math.max(24,distance) : 1.6)};
         beginTravel(el);
+        const depth = 1 - .015*Math.min(1,distance/Math.max(1,el.clientWidth));
         for (const row of movingRows) {
             row.style.removeProperty('translate');
-            rowAnimations.push(row.animate([{translate:x+'px 0'}, {translate:'0 0'}],timing));
+            row.style.removeProperty('scale');
+            rowAnimations.push(row.animate([{translate:x+'px 0',scale:String(depth)}, {translate:'0 0',scale:'1'}],timing));
         }
         // Vertical alignment may differ when the host repositions a native popup.
         const animation = el.animate([{translate:'0 '+y+'px'}, {translate:'0 0'}],timing);
@@ -349,7 +376,11 @@ export function createComposerTools({root, attachCells, messageCount, attachLens
         if (kind === 'tools' && target !== panel && !target.closest('.ilg-tool-row')) return;
         const choices = panes.filter(available);
         if (choices.length < 2) return;
-        swipe = {panel, kind, choices, id:event.pointerId, x:event.clientX, y:event.clientY,
+        // Hold the current presentation under the finger until the axis is known.
+        const held = slide && movingRows.length && motionAllowed()
+            ? [slide,...rowAnimations,preview?.animation,tabSlide?.animation].filter(a=>a?.playState==='running') : [];
+        for (const animation of held) animation.pause();
+        swipe = {panel, kind, choices, held, id:event.pointerId, x:event.clientX, y:event.clientY,
             last:event.clientX, time:event.timeStamp, velocity:0, offset:0, frame:0, active:false};
     }
     function dragSwipe(event) {
@@ -358,10 +389,11 @@ export function createComposerTools({root, attachCells, messageCount, attachLens
         const dx = event.clientX - g.x, dy = event.clientY - g.y;
         if (!g.active) {
             if (Math.max(Math.abs(dx),Math.abs(dy)) < 9) return;
-            if (Math.abs(dx) < Math.abs(dy)*1.35) { swipe = null; return; }
+            if (Math.abs(dx) < Math.abs(dy)*1.35) { cancelSwipe(); return; }
             g.active = true;
             g.width = g.panel.clientWidth;
             g.startOffset = travelOffset();
+            g.held.length = 0;
             stopSlide();
             g.anchor = g.panel.getBoundingClientRect();
             if (motionAllowed()) {
@@ -375,9 +407,9 @@ export function createComposerTools({root, attachCells, messageCount, attachLens
         if (dt > 0) g.velocity = .4*g.velocity + .6*(event.clientX-g.last)/dt;
         g.last = event.clientX;
         g.time = event.timeStamp;
-        const next = g.choices[g.choices.indexOf(g.kind)-Math.sign(dx)];
-        g.offset = next ? Math.max(-g.width, Math.min(g.width, g.startOffset + dx))
-            : g.startOffset + 32*Math.tanh(dx/32);
+        const raw = g.startOffset + dx;
+        const next = g.choices[g.choices.indexOf(g.kind)-Math.sign(raw)];
+        g.offset = next ? Math.max(-g.width, Math.min(g.width,raw)) : 38*Math.tanh(raw/38);
         if (!g.frame && motionAllowed()) g.frame = win.requestAnimationFrame(() => {
             g.frame = 0;
             const direction = -Math.sign(g.offset);
@@ -387,10 +419,15 @@ export function createComposerTools({root, attachCells, messageCount, attachLens
                 const p = showPreview(adjacent,g.anchor);
                 if (p) p.panel.style.translate = (p.x+g.offset+direction*(g.width+12))+'px '+p.y+'px';
             }
-            for (const row of movingRows) row.style.translate = g.offset+'px 0';
+            const depth = String(1-.015*Math.abs(g.offset)/g.width);
+            for (const row of movingRows) {
+                row.style.translate = g.offset+'px 0';
+                row.style.scale = depth;
+            }
             if (g.tab) {
                 const step = (g.tab.track.width+10)/3;
                 const delta = adjacent ? panes.indexOf(adjacent)-panes.indexOf(g.kind) : 0;
+                leanLens(g.tab.lens,delta);
                 g.tab.lens.style.translate = (delta*step*Math.abs(g.offset)/g.width)+'px 0';
             }
         });
@@ -398,9 +435,13 @@ export function createComposerTools({root, attachCells, messageCount, attachLens
     function cancelSwipe(keepPreview = false) {
         const g = swipe;
         swipe = null;
-        if (!g?.active) return;
+        if (!g?.active) {
+            for (const animation of g?.held || []) if (animation.playState==='paused') animation.play();
+            return;
+        }
         if (!keepPreview) { if (visible(g.kind)) flushGlass(); endTravel(); clearPreview(); resumeRows(); }
         win.cancelAnimationFrame(g.frame);
+        if (g.tab) leanLens(g.tab.lens,0);
         g.tab?.lens.style.removeProperty('translate');
         if (g.panel.hasPointerCapture(g.id)) g.panel.releasePointerCapture(g.id);
     }
@@ -415,14 +456,16 @@ export function createComposerTools({root, attachCells, messageCount, attachLens
         const dx = event.clientX-g.x;
         const dir = -Math.sign(dx);
         const next = g.choices[g.choices.indexOf(g.kind)+dir];
-        const flick = event.timeStamp-g.time < 90 && g.velocity*dir < -.42 && Math.abs(dx)>23;
+        const velocity = event.type==='pointerup' && event.timeStamp-g.time < 90
+            ? Math.max(-3,Math.min(3,g.velocity)) : 0;
+        const flick = velocity*dir < -.42 && Math.abs(dx)>23;
         if (event.type === 'pointerup') blockedTap = {id:g.id,until:win.performance.now()+400};
-        const reverse = event.timeStamp-g.time < 90 && g.velocity*dir > .45;
+        const reverse = velocity*dir > .45;
         if (event.type === 'pointerup' && next && available(next) && !reverse &&
             (flick || Math.abs(dx)>Math.min(88,g.width*.23))) {
-            select(next, {offset:g.offset, speed:Math.abs(g.velocity),dragFrom:from});
+            select(next, {offset:g.offset, velocity,dragFrom:from});
         } else if (motionAllowed()) {
-            settle(g.panel,g.offset,Math.sign(g.offset));
+            settle(g.panel,g.offset,Math.sign(g.offset),velocity);
             if (from) animateTabSlide(from,g.kind);
         } else stopSlide();
     }
@@ -439,7 +482,14 @@ export function createComposerTools({root, attachCells, messageCount, attachLens
             ['pointerup',finishSwipe],['pointercancel',finishSwipe],['lostpointercapture',finishSwipe],
             ['click',swallowSwipeClick]]) doc[method](type,handler,true);
     }
+    // Change the rim only on direction changes, never repaint it per pixel.
+    function leanLens(lens, direction) {
+        const side = direction > 0 ? 'right' : 'left';
+        if (!direction) lens.removeAttribute('data-ilg-lean');
+        else if (lens.dataset.ilgLean !== side) lens.dataset.ilgLean = side;
+    }
     function cancelTabSlide(){
+        if (tabSlide) leanLens(tabSlide.animation.effect.target,0);
         tabSlide?.animation.cancel();
         tabSlide=null;
     }
@@ -460,12 +510,20 @@ export function createComposerTools({root, attachCells, messageCount, attachLens
         const distance=center-(target.rect.left+target.rect.width/2);
         const scale=from.rect.width*ratio/target.rect.width;
         if(Math.abs(distance)<.5 && Math.abs(scale-1)<.005)return;
+        const stretch = Math.min(.065,Math.abs(distance)*.00065);
+        cancelTabSlide();
         const animation=target.lens.animate([
             {transform:`translateX(${distance}px) scaleX(${scale})`},
-            {transform:'none'},
-        ],{duration:Math.min(330,190+Math.abs(distance)*.48),easing:'cubic-bezier(.18,.78,.22,1)'});
+            {transform:`translateX(${distance*.56}px) scaleX(${1+stretch})`,offset:.44},
+            {transform:'translateX(0px) scaleX(1)'},
+        ],{duration:Math.min(315,205+Math.abs(distance)*.55),easing:rise});
+        leanLens(target.lens,-distance);
         tabSlide={animation,kind};moveLens?.();
-        animation.onfinish=()=>{if(tabSlide?.animation===animation)tabSlide=null;};
+        animation.onfinish=()=>{
+            if (tabSlide?.animation!==animation) return;
+            leanLens(target.lens,0);
+            tabSlide=null;
+        };
     }
     function setLiveLens(next) {
         if(next===liveLens)return;
@@ -478,6 +536,7 @@ export function createComposerTools({root, attachCells, messageCount, attachLens
         const g=gesture;
         gesture=null;
         win.cancelAnimationFrame(g.frame);
+        leanLens(g.lens,0);
         g.lens.style.removeProperty('translate');
         g.bar.classList.remove('ilg-tab-drag');
         g.preview?.classList.remove('ilg-tab-preview');
@@ -493,6 +552,7 @@ export function createComposerTools({root, attachCells, messageCount, attachLens
             preview.classList.add('ilg-tab-preview');
             g.preview=preview;
         }
+        leanLens(g.lens,x-g.home);
         g.lens.style.translate=`${x-g.home}px 0`;
         moveLens?.();
     }
@@ -701,14 +761,14 @@ export function createComposerTools({root, attachCells, messageCount, attachLens
         setLiveLens(bar?.querySelector('.ilg-composer-lens-glass')||null);
         if(visible('tools')){toolObserver.observe(menu('tools'),{childList:true,subtree:true,characterData:true,attributes:true,attributeFilter:['data-nvwa-style','style']});}
     }
-    function select(kind,{toggle=false,focus=false,dragFrom=null,offset=null,speed=0}={}){
+    function select(kind,{toggle=false,focus=false,dragFrom=null,offset=null,velocity=0}={}){
         if(!enabled||!available(kind))return;
         cancelAnimationFrame(focusFrame);focusFrame=0;finishAnimations();
         if (toggle && closing && visible(kind) && slide?.effect?.target === content(kind)) {
             const animation = slide;
             closing = false;
             animation.onfinish = () => { if (slide === animation) { flushGlass(); stopSlide(); } };
-            blendGlass(content(kind),128);
+            blendGlass(content(kind),animation.effect.getTiming().duration);
             animation.reverse();
             return;
         }
@@ -744,7 +804,7 @@ export function createComposerTools({root, attachCells, messageCount, attachLens
                 const rect = el.getBoundingClientRect();
                 showPreview(previous,rect);
                 const start = dir*(el.clientWidth+12) + (offset ?? carry) + anchor.left-rect.left;
-                settle(el,start,dir,speed,anchor.top-rect.top);
+                settle(el,start,dir,velocity,anchor.top-rect.top);
             }
         }
         if (!slide) flushGlass();
