@@ -7100,32 +7100,39 @@ html.ilg.ilg-tool-panels.ilg-qrfold:is(.ilg-qr-open,.ilg-qr-preview) body #form_
     backdrop-filter: none !important;
     border-radius: 0;
     --ilg-tray-shadow: none;
-    --ilg-cell-ink: #fff;
-    --ilg-cell-tint: rgb(17 21 31 / .54);
-    --ilg-cell-core: rgb(17 21 31 / .47);
-    --ilg-cell-text: 0 1px 3px #070a12a6;
-    --ilg-cell-line: #ffffff9c;
-    --ilg-cell-edge: #d2e6ff47;
-    --ilg-cell-shade: #0c0c1c47;
-    --ilg-cell-crown: #fffaf06b;
-    --ilg-cell-foot: #badfff50;
-    --ilg-cell-selected: #ffffffd9;
-    --ilg-cell-depth: inset 0 1px 0 var(--ilg-cell-line), inset 0 -1px 0 var(--ilg-cell-edge),
-        inset 0 0 0 1px #ffffff1f, inset 0 -3px 5px #ffffff0d,
-        0 2px 5px -2px var(--ilg-cell-shade);
+    --ilg-cell-ink: var(--ilg-tray-ink);
+    --ilg-cell-tint: rgb(22 29 40 / .52);
+    --ilg-cell-core: rgb(14 20 32 / .56);
+    --ilg-cell-text: 0 1px 2px #0a101b87;
+    --ilg-cell-line: #f1f8ffb5;
+    --ilg-cell-foot: #d1e7ff55;
+    --ilg-cell-shade: #0a112075;
+    --ilg-cell-glint: #e4f4ffa1;
+    --ilg-cell-bounce: #bddfff1c;
+    --ilg-cell-lip: #ddeeff46;
+    --ilg-cell-cast: #a8d4ff45;
+    --ilg-cell-key: #25425d9c;
+    --ilg-cell-key-core: #1429398c;
+    --ilg-cell-depth: inset 0 1px 1px var(--ilg-panel-rim), inset -1px 3px 5px -2px var(--ilg-panel-foot),
+        inset 2px -3px 2px -1px var(--ilg-cell-foot), inset -1px 0 1px var(--ilg-panel-rim),
+        inset 1px -1px 0 var(--ilg-panel-rim),
+        -2px 4px 5px -3px var(--ilg-panel-foot), -4px 10px 12px -6px var(--ilg-cell-shade);
 }
 html.ilg.ilg-light.ilg-tool-panels body :is(#options .options-content,#extensionsMenu),
 html.ilg.ilg-light.ilg-tool-panels.ilg-qrfold:is(.ilg-qr-open,.ilg-qr-preview) body #form_sheld #qr--bar {
-    --ilg-cell-ink: #151821;
-    --ilg-cell-tint: rgb(239 241 246 / .59);
-    --ilg-cell-core: rgb(255 252 249 / .53);
-    --ilg-cell-text: 0 1px 2px #ffffff94;
-    --ilg-cell-line: #fffffff5;
-    --ilg-cell-edge: #ffffffbf;
-    --ilg-cell-shade: #2824364a;
-    --ilg-cell-crown: #ffffffb0;
-    --ilg-cell-foot: #ffffff8f;
-    --ilg-cell-selected: #39445496;
+    --ilg-cell-tint: rgb(232 235 238 / .48);
+    --ilg-cell-core: rgb(243 243 242 / .57);
+    --ilg-panel-foot: rgb(52 68 78 / .19);
+    --ilg-cell-text: 0 1px 1px #ffffff59;
+    --ilg-cell-line: #fff;
+    --ilg-cell-foot: #fffffff2;
+    --ilg-cell-shade: #34374340;
+    --ilg-cell-glint: #fff;
+    --ilg-cell-bounce: #a6b0b51f;
+    --ilg-cell-lip: #fff9;
+    --ilg-cell-cast: #76a7d64a;
+    --ilg-cell-key: #b4d2d299;
+    --ilg-cell-key-core: #dce9e9c7;
 }
 html.ilg.ilg-tool-panels body :is(#options .options-content,#extensionsMenu),
 html.ilg.ilg-tool-panels.ilg-qrfold:is(.ilg-qr-open,.ilg-qr-preview) body #form_sheld #qr--bar {
@@ -7157,22 +7164,27 @@ html.ilg.ilg-tool-panels.ilg-qrfold:is(.ilg-qr-open,.ilg-qr-preview) body #form_
 html.ilg.ilg-tool-panels body .ilg-composer-tabs > button {
     border: none;
     border-radius: 999px;
+    /* Short glints across opposing arcs and a thicker lower lip. */
     background:
-        radial-gradient(ellipse 47% 36% at 23% -7%,var(--ilg-cell-crown),transparent 96%),
-        radial-gradient(ellipse 51% 31% at 76% 106%,var(--ilg-cell-foot),transparent 98%),
-        linear-gradient(180deg,#fff2,transparent 28%,transparent 79%,#fff1),
-        radial-gradient(ellipse 71% 65%,var(--ilg-cell-core) 50%,transparent 94%),
+        radial-gradient(ellipse 36px 15px at calc(100% - 9px) -1px,var(--ilg-cell-glint) 14%,transparent 76%),
+        radial-gradient(ellipse 49px 18px at 6px calc(100% + 2px),var(--ilg-cell-line) 12%,transparent 81%),
+        linear-gradient(180deg,var(--ilg-tab-track-glint),transparent 31%,transparent 75%,var(--ilg-cell-bounce) 91%,var(--ilg-cell-lip)),
+        radial-gradient(ellipse 74% 66%,var(--ilg-cell-core) 53%,transparent 97%),
         var(--ilg-cell-tint);
     color: var(--ilg-cell-ink);
     box-shadow: var(--ilg-cell-depth);
     text-shadow: var(--ilg-cell-text);
     transition: none;
 }
-html.ilg.ilg-tool-panels body #options .options-content > a#option_delete_mes { grid-column: span 1; color: var(--ilg-tray-danger); }
+html.ilg.ilg-tool-panels body #options .options-content > a#option_delete_mes {
+    grid-column: span 1;
+    color: var(--ilg-tray-danger);
+}
 html.ilg.ilg-tool-panels body #options .options-content > a#option_select_chat {
     grid-column: 1/-1;
     order: 0;
     font-size: 15px;
+    font-weight: 600;
     padding-inline: 18px;
 }
 html.ilg.ilg-tool-panels body #options .options-content > a:not(#option_select_chat) { order: 1; }
@@ -7201,16 +7213,17 @@ html.ilg.ilg-tool-panels body #options .options-content > a#option_continue {
     flex-direction: row-reverse;
     justify-content: space-between;
     font-size: 17px;
+    font-weight: 650;
+    --ilg-cell-tint: var(--ilg-cell-key);
+    --ilg-cell-core: var(--ilg-cell-key-core);
+    box-shadow: var(--ilg-cell-depth),inset 2px -4px 2px -1px var(--ilg-cell-line);
     padding: 7px 9px 7px 22px;
 }
 html.ilg.ilg-tool-panels body #options .options-content > a#option_continue > i {
-    background: #060606;
-    color: white;
-    border-radius: 50%;
+    color: inherit;
     width: 36px;
     height: 36px;
     flex: 0 0 36px;
-    box-shadow: 0 2px 5px #0004,inset 0 1px 1px #fff3;
 }
 html.ilg.ilg-tool-panels body #options .options-content > a#option_continue > i::before {
     content: "" !important;
@@ -7220,7 +7233,7 @@ html.ilg.ilg-tool-panels body #options .options-content > a#option_continue > i:
     background: transparent;
     -webkit-mask: none;
     mask: none;
-    border: solid white;
+    border: solid currentColor;
     border-width: 2px 2px 0 0;
     transform: translateX(-2px) rotate(45deg);
 }
@@ -7238,8 +7251,9 @@ html.ilg.ilg-tool-panels body .ilg-composer-tabs > .ilg-composer-tab-lens {
     inline-size: calc(var(--ilg-tab-width) - 10px);
     inset-block: 0;
     z-index: 1;
-    background: linear-gradient(160deg,#ffffff54,#ffffff0b 60%,#ffffff26);
-    box-shadow: inset 0 0 0 1.5px var(--ilg-cell-selected),inset 0 0 8px #fff3;
+    background: linear-gradient(168deg,var(--ilg-cell-cast),var(--ilg-panel-wash) 70%,transparent);
+    box-shadow: inset 0 2px 2px var(--ilg-panel-rule), inset -2px -1px 2px var(--ilg-cell-cast),
+        inset 3px -4px 3px var(--ilg-tab-lens-glint), -3px 7px 9px -5px var(--ilg-tab-lens-contact);
 }
 html.ilg.ilg-tool-panels body .ilg-composer-tabs > button[aria-selected="true"] { color: var(--ilg-cell-ink); }
 html.ilg.ilg-tool-panels body .ilg-composer-tabs-scrolled::before,
@@ -7262,9 +7276,13 @@ html.ilg.ilg-tool-panels body #options .options-content > a#option_start_new_cha
     mask: none;
     -webkit-mask: none;
 }
+html.ilg.ilg-tool-panels body #options .options-content > a#option_continue > i,
 html.ilg.ilg-tool-panels body #options .options-content > a#option_start_new_chat > i {
     border-radius: 50%;
-    box-shadow: var(--ilg-cell-depth);
+    background: radial-gradient(ellipse 35% 30% at 77% 17%,var(--ilg-cell-glint),transparent),var(--ilg-panel-tile);
+    box-shadow: inset -1px 2px 3px #40435233, inset 2px -2px 2px var(--ilg-cell-foot),-2px 4px 6px -2px var(--ilg-cell-shade);
+}
+html.ilg.ilg-tool-panels body #options .options-content > a#option_start_new_chat > i {
     width: 30px;
     height: 30px;
     flex-basis: 30px;
