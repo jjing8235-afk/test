@@ -11,6 +11,23 @@ export function createComposerTools({root, messageCount}) {
     const trigger=kind=>kind==='chat'?plus:kind==='tools'?wand:doc.getElementById('ilg-qr-toggle');
     const visible=kind=>kind==='quick'?root.classList.contains('ilg-qr-open')&&!!menu(kind):!!menu(kind)&&menu(kind).style.display!=='none'&&!menu(kind).hidden;
     const available=kind=>!!menu(kind)&&!!trigger(kind)&&(kind!=='quick'||root.classList.contains('ilg-qrfold'));
+    // Decode once, outside the input path. A late texture waits for a closed
+    // menu, so even a slow first load never changes material mid-gesture.
+    let bevel, bevelReady = false;
+    function useBevelWhenClosed() {
+        if (enabled && bevelReady && !root.style.getPropertyValue('--ilg-composer-bevel') && !panes.some(visible)) {
+            root.style.setProperty('--ilg-composer-bevel', 'url("' + bevel.src + '")');
+        }
+    }
+    function warmBevel() {
+        if (bevel || !win.HTMLImageElement.prototype.decode) return;
+        bevel = new win.Image();
+        bevel.src = new URL('./composer-bevel.png', import.meta.url).href;
+        bevel.decode().then(() => {
+            bevelReady = true;
+            useBevelWhenClosed();
+        }, () => { bevel = null; }); // Keep the CSS finish until the next enable.
+    }
     // Host positioning changes inline styles repeatedly, and typing changes
     // root classes. Only pane visibility and availability affect the tabs.
     let menuState;
@@ -605,6 +622,7 @@ export function createComposerTools({root, messageCount}) {
         }
         for(const [el,bar]of bars)updateBar(el,bar);
         const open=panes.find(visible),bar=open&&bars.get(content(open));
+        if (!open && bevel) useBevelWhenClosed();
         prepareTools();
         if (swipe && !visible(swipe.kind)) cancelSwipe();
         if (!open || (slide && slide.effect?.target !== content(open))) stopSlide();
@@ -727,6 +745,7 @@ export function createComposerTools({root, messageCount}) {
         if(enabled && value && classic!==separate)setEnabled(false);
         if(value===enabled){if(value){syncQuickTrigger();refresh();}return;}
         if(!value){
+            root.style.removeProperty('--ilg-composer-bevel');
             endDrag();cancelTabSlide();
             listenForSwipes(false);cancelSwipe();stopSlide();blockedTap=null;
             observer.disconnect();toolObserver.disconnect();observedTools=null;cancelAnimationFrame(focusFrame);cancelAnimationFrame(rowsFrame);focusFrame=rowsFrame=0;
@@ -739,6 +758,7 @@ export function createComposerTools({root, messageCount}) {
         plus=doc.getElementById('options_button');wand=doc.getElementById('extensionsMenuButton');
         if(!plus||!wand||!menu('chat')||!menu('tools'))return;
         enabled=true;classic=separate;
+        warmBevel();
         listenForSwipes(true);
         root.classList.add('ilg-tool-panels');
         root.classList.toggle('ilg-merged-tools',!classic);
