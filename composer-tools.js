@@ -57,6 +57,16 @@ export function createComposerTools({root, attachCells, messageCount, attachLens
         }
         if (planes.length) attachCells?.(planes);
     }
+    // Ancestor clipping during page travel is temporary. Recheck those rows at rest.
+    const deferredRows = new Set();
+    function resumeRows() {
+        for (const row of deferredRows) {
+            if (!cells.has(row)) continue;
+            intersection.unobserve(row);
+            intersection.observe(row);
+        }
+        deferredRows.clear();
+    }
     const intersection = new IntersectionObserver(entries => {
         const entering = [];
         for (const {target, isIntersecting, boundingClientRect} of entries) {
@@ -66,6 +76,7 @@ export function createComposerTools({root, attachCells, messageCount, attachLens
                 sizes.set(target,sizeKey(boundingClientRect));
                 if (!lens) entering.push(target);
             }
+            else if (lens && (slide || swipe?.active)) deferredRows.add(target);
             else if (lens) {
                 detachLens?.(lens);
                 lens.remove();
@@ -148,24 +159,88 @@ export function createComposerTools({root, attachCells, messageCount, attachLens
         }
     }
     const motionAllowed = () => !reduceMotion.matches && !doc.body.classList.contains('reduced-motion');
-    // Use the independent translate property so Popper retains its placement transform.
-    let swipe = null, slide = null, blockedTap = null;
+    // Popper owns transform. Only animate independent properties on the scrollport.
+    let swipe = null, slide = null, blockedTap = null, preview = null, closing = false;
+    function clearPreview() {
+        if (!preview) return;
+        const {host, panel, inert, animation, search} = preview;
+        preview = null;
+        animation?.cancel();
+        search?.release();
+        panel.style.removeProperty('translate');
+        host.classList.remove('ilg-page-preview');
+        host.inert = inert;
+        root.classList.remove('ilg-qr-preview');
+    }
+    // The adjacent menu is visual only. Do not fire its launcher or clone action nodes.
+    function showPreview(kind, anchor) {
+        if (preview?.kind === kind) return preview;
+        clearPreview();
+        const host = menu(kind), panel = content(kind);
+        if (!panel || !host || visible(kind) || author(panel) || host.inert) return;
+        preview = {kind, host, panel, inert:host.inert};
+        host.inert = true;
+        host.classList.add('ilg-page-preview');
+        if (kind === 'tools') classifyTools();
+        if (kind === 'quick') {
+            root.classList.add('ilg-qr-preview');
+            decorate(panel);
+            preview.search = createQuickSearch(panel);
+            preview.search.refreshEntries(bars.get(panel));
+        }
+        const rect = panel.getBoundingClientRect();
+        preview.x = anchor.left - rect.left;
+        preview.y = anchor.bottom - rect.bottom;
+        return preview;
+    }
     function stopSlide() {
         slide?.cancel();
         slide = null;
+        resumeRows();
+        closing = false;
+        clearPreview();
     }
-    function settle(el, x) {
-        stopSlide();
-        if (!motionAllowed() || !el?.animate || Math.abs(x) < 1) return;
-        const animation = el.animate([{translate: x+'px 0'}, {translate: '0px 0'}],
-            {duration: Math.min(235, 145 + Math.abs(x)), easing:'cubic-bezier(.18,.8,.24,1)'});
+    function expandPanel(el, hide, done) {
+        const start = {scale:'.76', translate:'0 14px', opacity:0};
+        const end = {scale:'1', translate:'0 0', opacity:1};
+        const animation = el.animate(hide ? [end,start] : [
+            start, {scale:'.96',translate:'0 -1px',opacity:1,offset:.43},
+            {scale:'1.009',translate:'0 -2px',opacity:1,offset:.74}, end
+        ], {duration: hide ? 155 : 315, fill: hide ? 'forwards' : 'none', easing:hide ? 'cubic-bezier(.4,0,.8,.6)' : 'cubic-bezier(.2,.62,.32,1)'});
+        closing = hide;
         slide = animation;
-        animation.onfinish = () => { if (slide === animation) slide = null; };
+        animation.onfinish = () => {
+            if (slide !== animation) return;
+            slide = null;
+            resumeRows();
+            closing = false;
+            done?.();
+            if (hide) animation.cancel();
+        };
+    }
+    function settle(el, x, dir, speed = 0, y = 0) {
+        const distance = Math.abs(x);
+        const duration = Math.max(155, Math.min(325, 185 + distance*.42 - Math.min(2,speed)*44));
+        const timing = {duration, easing:'cubic-bezier(.18,.74,.22,1)'};
+        const animation = el.animate([{translate:x+'px '+y+'px'}, {translate:'0 0'}],timing);
+        slide = animation;
+        if (preview) {
+            const p = preview;
+            const end = p.x - dir*(el.clientWidth+12);
+            p.animation = p.panel.animate([{translate:(end+x)+'px '+(p.y+y)+'px'},
+                {translate:end+'px '+p.y+'px'}],timing);
+        }
+        animation.onfinish = () => {
+            if (slide !== animation) return;
+            slide = null;
+            resumeRows();
+            clearPreview();
+        };
     }
     function beginSwipe(event) {
         blockedTap = null;
         if (!event.isPrimary) { cancelSwipe(); return; }
-        if (event.button || gesture || swipe || event.pointerType === 'mouse') return;
+        if (closing || event.button || gesture || swipe || event.pointerType === 'mouse') return;
         const target = event.target;
         if (!target.closest?.('#options .options-content,#extensionsMenu,#qr--bar')) return;
         if (target.closest('.ilg-composer-tabs,.ilg-quick-search,.qr--button-expander,input,textarea,select,button,[contenteditable=true],[role=slider],iframe') || author(target)) return;
@@ -189,6 +264,7 @@ export function createComposerTools({root, attachCells, messageCount, attachLens
             g.width = g.panel.clientWidth;
             g.startOffset = slide?.effect?.target === g.panel ? parseFloat(win.getComputedStyle(g.panel).translate) || 0 : 0;
             stopSlide();
+            g.anchor = g.panel.getBoundingClientRect();
             g.panel.setPointerCapture(g.id);
         }
         const dt = event.timeStamp - g.time;
@@ -196,17 +272,25 @@ export function createComposerTools({root, attachCells, messageCount, attachLens
         g.last = event.clientX;
         g.time = event.timeStamp;
         const next = g.choices[g.choices.indexOf(g.kind)-Math.sign(dx)];
-        const limit = next ? g.width*.48 : 28;
-        g.offset = g.startOffset + limit*Math.tanh(dx/limit);
+        g.offset = next ? Math.max(-g.width, Math.min(g.width, g.startOffset + dx))
+            : g.startOffset + 32*Math.tanh(dx/32);
         if (!g.frame && motionAllowed()) g.frame = win.requestAnimationFrame(() => {
             g.frame = 0;
+            const direction = -Math.sign(g.offset);
+            const adjacent = g.choices[g.choices.indexOf(g.kind)+direction];
+            if (!direction || !adjacent) clearPreview();
+            else {
+                const p = showPreview(adjacent,g.anchor);
+                if (p) p.panel.style.translate = (p.x+g.offset+direction*(g.width+12))+'px '+p.y+'px';
+            }
             g.panel.style.translate = g.offset+'px 0';
         });
     }
-    function cancelSwipe() {
+    function cancelSwipe(keepPreview = false) {
         const g = swipe;
         swipe = null;
         if (!g?.active) return;
+        if (!keepPreview) { clearPreview(); resumeRows(); }
         win.cancelAnimationFrame(g.frame);
         g.panel.style.removeProperty('translate');
         if (g.panel.hasPointerCapture(g.id)) g.panel.releasePointerCapture(g.id);
@@ -216,16 +300,19 @@ export function createComposerTools({root, attachCells, messageCount, attachLens
         if (!g || event.pointerId !== g.id) return;
         // The original button loses implicit touch capture when the panel takes over.
         if (event.type === 'lostpointercapture' && event.target !== g.panel) return;
-        cancelSwipe();
+        cancelSwipe(true);
         if (!g.active) return;
         const dx = event.clientX-g.x;
         const dir = -Math.sign(dx);
         const next = g.choices[g.choices.indexOf(g.kind)+dir];
         const flick = event.timeStamp-g.time < 90 && g.velocity*dir < -.42 && Math.abs(dx)>23;
         if (event.type === 'pointerup') blockedTap = {id:g.id,until:win.performance.now()+400};
-        if (event.type === 'pointerup' && next && available(next) && (flick || Math.abs(dx)>Math.min(80,g.width*.18))) {
-            select(next);
-        } else settle(g.panel,g.offset);
+        const reverse = event.timeStamp-g.time < 90 && g.velocity*dir > .45;
+        if (event.type === 'pointerup' && next && available(next) && !reverse &&
+            (flick || Math.abs(dx)>Math.min(88,g.width*.23))) {
+            select(next, {offset:g.offset, speed:Math.abs(g.velocity)});
+        } else if (motionAllowed()) settle(g.panel,g.offset,Math.sign(g.offset));
+        else clearPreview();
     }
     function swallowSwipeClick(event) {
         if (!blockedTap || !event.detail || win.performance.now()>blockedTap.until) return;
@@ -497,26 +584,55 @@ export function createComposerTools({root, attachCells, messageCount, attachLens
         if (visible('tools')) classifyTools();
         syncCells(open ? content(open) : null);
         if (swipe && !visible(swipe.kind)) cancelSwipe();
-        if (!open) stopSlide();
+        if (!open || (slide && slide.effect?.target !== content(open))) stopSlide();
         if(gesture&&gesture.bar!==bar)endDrag();
         setLiveLens(bar?.querySelector('.ilg-composer-lens-glass')||null);
         if(visible('tools')){toolObserver.observe(menu('tools'),{childList:true,subtree:true,characterData:true,attributes:true,attributeFilter:['data-nvwa-style','style']});}
     }
-    function select(kind,{toggle=false,focus=false,dragFrom=null}={}){
+    function select(kind,{toggle=false,focus=false,dragFrom=null,offset=null,speed=0}={}){
         if(!enabled||!available(kind))return;
         cancelAnimationFrame(focusFrame);focusFrame=0;finishAnimations();
-        if(toggle&&visible(kind)){nativeClick(kind);finishAnimations();focusLauncher();refresh();return;}
+        if (toggle && closing && visible(kind) && slide?.effect?.target === content(kind)) {
+            const animation = slide;
+            closing = false;
+            animation.onfinish = () => { if (slide === animation) stopSlide(); };
+            animation.reverse();
+            return;
+        }
+        const previousSlide = slide?.effect?.target;
+        const carry = previousSlide && !closing ? parseFloat(win.getComputedStyle(previousSlide).translate) || 0 : 0;
+        stopSlide();
+        const animate = motionAllowed() && !!content(kind)?.animate;
+        if (toggle && visible(kind)) {
+            const close = () => {
+                if (!enabled || !visible(kind)) return;
+                nativeClick(kind);finishAnimations();focusLauncher();refresh();
+            };
+            if (animate) expandPanel(content(kind),true,close);
+            else close();
+            return;
+        }
         const previous=panes.find(visible);
         const switching=previous&&previous!==kind;
         const from=motionAllowed() ? dragFrom||(switching?tabLensGeometry(previous):null) : null;
-        if(switching){cancelTabSlide();stopSlide();}
+        const anchor = switching && animate ? content(previous).getBoundingClientRect() : null;
+        if(switching)cancelTabSlide();
         for(const other of panes)if(other!==kind&&visible(other)){nativeClick(other);finishAnimations();}
         pane=kind;focusLauncher();if(!visible(kind))nativeClick(kind);finishAnimations();
         const el=content(kind);
         // Opening a QR pane already synchronizes the live button index via setQrOpen.
         if (el && (bars.get(el)?.parentElement !== el || (kind === 'quick' && quickSearch?.panel !== el))) decorate(el);
         refresh();
-        if (switching && visible(kind)) settle(el, Math.sign(panes.indexOf(kind)-panes.indexOf(previous))*64);
+        if (animate && visible(kind)) {
+            if (!previous) expandPanel(el,false);
+            else if (switching) {
+                const dir = Math.sign(panes.indexOf(kind)-panes.indexOf(previous));
+                const rect = el.getBoundingClientRect();
+                showPreview(previous,rect);
+                const start = dir*(el.clientWidth+12) + (offset ?? carry) + anchor.left-rect.left;
+                settle(el,start,dir,speed,anchor.bottom-rect.bottom);
+            }
+        }
         if(from&&visible(kind))animateTabSlide(from,kind);
         if(focus)focusFrame=win.requestAnimationFrame(()=>{focusFrame=0;bars.get(content(kind))?.querySelector('[aria-selected="true"]')?.focus({preventScroll:true});});
     }
