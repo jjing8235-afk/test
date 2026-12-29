@@ -27,7 +27,7 @@ export function createComposerTools({root, attachCells, messageCount, attachLens
             || r.target.closest?.('.ilg-cell-lens,.ilg-composer-tabs') || lensMutation(r))) return;
         if(!rowsFrame)rowsFrame=win.requestAnimationFrame(()=>{rowsFrame=0;if(enabled&&visible('tools')){classifyTools();syncCells(menu('tools'));}});});
     function lensMutation(record) {
-        return record.type === 'childList' && [...record.addedNodes,...record.removedNodes].every(n=>n.classList?.contains('ilg-cell-lens'));
+        return record.type === 'childList' && [...record.addedNodes,...record.removedNodes].every(n=>n.matches?.('.ilg-cell-lens,.ilg-cell-veil'));
     }
     const author=el=>!!el.closest('[data-nvwa-style="author"],#catgod-oracle-qrbar');
     const simpleRow=el=>el.matches('.list-group-item')&&!author(el)&&!el.querySelector('input,select,textarea,button,iframe,details,svg,img,video,canvas,[contenteditable="true"],[role="dialog"],[data-nvwa-style="author"]')&&!/background|font|color|border|padding|position|filter/i.test(el.getAttribute('style')||'');
@@ -62,7 +62,7 @@ export function createComposerTools({root, attachCells, messageCount, attachLens
             target.append(plane);
             planes.push(plane);
         }
-        if (motionAllowed() && (starting || movingPanel)) {
+        if (motionAllowed() && (starting || movingPanel?.classList.contains('ilg-travelling'))) {
             for (const plane of planes) pendingGlass.add(plane);
         } else if (planes.length) attachCells?.(planes);
     }
@@ -87,6 +87,7 @@ export function createComposerTools({root, attachCells, messageCount, attachLens
             }
             else if (lens && (slide || swipe?.active)) deferredRows.add(target);
             else if (lens) {
+                clearBlend(lens);
                 pendingGlass.delete(lens);
                 detachLens?.(lens);
                 lens.remove();
@@ -109,6 +110,7 @@ export function createComposerTools({root, attachCells, messageCount, attachLens
             if (next.has(node)) continue;
             intersection.unobserve(node);
             if (lens) {
+                clearBlend(lens);
                 const key = sizes.get(node);
                 if (!reuse.has(key)) reuse.set(key,[]);
                 reuse.get(key).push(lens);
@@ -176,6 +178,7 @@ export function createComposerTools({root, attachCells, messageCount, attachLens
     function beginTravel(panel, paging = true) {
         if (movingPanel === panel) return;
         endTravel();
+        for (const plane of blends.keys()) clearBlend(plane);
         movingPanel = panel;
         panel.classList.add('ilg-travelling');
         if (!paging) return;
@@ -187,7 +190,46 @@ export function createComposerTools({root, attachCells, messageCount, attachLens
                 return r.width && r.bottom > bounds.top && r.top < bounds.bottom;
             });
     }
+    // Give the lightweight first frame a chance to paint. Crossfade only
+    // the optical planes: opacity on the scrollport would isolate the backdrop.
+    let glassFrame = 0;
+    const blends = new Map();
+    function clearBlend(plane) {
+        const blend = blends.get(plane);
+        if (!blend) return;
+        blends.delete(plane);
+        blend.fadeIn.cancel();
+        blend.fadeOut.cancel();
+        blend.veil.remove();
+    }
+    function blendGlass(panel, duration) {
+        glassFrame = win.requestAnimationFrame(() => {
+            glassFrame = win.requestAnimationFrame(() => {
+                glassFrame = 0;
+                flushGlass();
+                const planes = [...cells.values()].filter(p => p?.classList.contains('ilg-phys'));
+                if (planes.length && motionAllowed() && !doc.body.classList.contains('no-blur')) {
+                    const timing = {duration:Math.min(145, duration * .62), easing:'ease-in-out'};
+                    for (const plane of planes) {
+                        const veil = doc.createElement('span');
+                        veil.className = 'ilg-cell-veil';
+                        veil.setAttribute('aria-hidden','true');
+                        plane.before(veil);
+                        const fadeOut = veil.animate([{opacity:1},{opacity:0}],{...timing,fill:'forwards'});
+                        const fadeIn = plane.animate([{opacity:0},{opacity:1}],timing);
+                        blends.set(plane,{veil,fadeIn,fadeOut});
+                        fadeIn.onfinish = () => {
+                            if (blends.get(plane)?.fadeIn === fadeIn) clearBlend(plane);
+                        };
+                    }
+                }
+                panel.classList.remove('ilg-travelling');
+            });
+        });
+    }
     function endTravel() {
+        win.cancelAnimationFrame(glassFrame);
+        glassFrame = 0;
         for (const animation of rowAnimations) animation.cancel();
         rowAnimations = [];
         for (const row of movingRows) row.style.removeProperty('translate');
@@ -242,14 +284,16 @@ export function createComposerTools({root, attachCells, messageCount, attachLens
         // Animated opacity makes the scrollport a backdrop root, cutting its
         // children off from the wallpaper. Keep all glass live from frame one.
         beginTravel(el,false);
+        const duration = hide ? 128 : 235;
         const end = {scale:'1', translate:'0 0'};
         const animation = el.animate(hide ? [end,{scale:'.89',translate:'0 26px'}] : [
             {scale:'.93',translate:'0 23px',easing:'cubic-bezier(.19,.65,.33,1)'},
             {scale:'1.004',translate:'0 -1.5px',offset:.71,easing:'ease-in-out'}, end
-        ], {duration:hide ? 128 : 235, fill:hide ? 'forwards' : 'none', easing:hide ? 'ease-in' : 'linear'});
+        ], {duration, fill:hide ? 'forwards' : 'none', easing:hide ? 'ease-in' : 'linear'});
         const bar = bars.get(el);
         if (!hide && bar) rowAnimations.push(bar.animate([{translate:'0 8px'},{translate:'0 0'}],
             {duration:185,delay:20,fill:'backwards',easing:'cubic-bezier(.2,.65,.3,1)'}));
+        if (!hide) blendGlass(el,duration);
         closing = hide;
         slide = animation;
         animation.onfinish = () => {
@@ -276,6 +320,7 @@ export function createComposerTools({root, attachCells, messageCount, attachLens
         // Vertical alignment may differ when the host repositions a native popup.
         const animation = el.animate([{translate:'0 '+y+'px'}, {translate:'0 0'}],timing);
         slide = animation;
+        blendGlass(el,duration);
         if (preview) {
             const p = preview;
             const end = p.x - dir*(el.clientWidth+12);
@@ -663,6 +708,7 @@ export function createComposerTools({root, attachCells, messageCount, attachLens
             const animation = slide;
             closing = false;
             animation.onfinish = () => { if (slide === animation) { flushGlass(); stopSlide(); } };
+            blendGlass(content(kind),128);
             animation.reverse();
             return;
         }

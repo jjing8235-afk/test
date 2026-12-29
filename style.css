@@ -7165,7 +7165,7 @@ html.ilg.ilg-tool-panels body .ilg-composer-tabs > button {
     box-shadow: var(--ilg-cell-depth);
     text-shadow: var(--ilg-cell-text);
 }
-html.ilg.ilg-tool-panels body :is(#options,#extensionsMenu,#form_sheld #qr--bar) .ilg-cell-lens {
+html.ilg.ilg-tool-panels body :is(#options,#extensionsMenu,#form_sheld #qr--bar) :is(.ilg-cell-lens,.ilg-cell-veil) {
     position: absolute;
     pointer-events: none;
     inset: 0;
@@ -7366,6 +7366,7 @@ html.ilg.ilg-tool-panels body .ilg-travelling .ilg-composer-lens-glass {
     -webkit-backdrop-filter: none !important;
     backdrop-filter: none !important;
 }
+html.ilg.ilg-tool-panels body:not(.no-blur) .ilg-cell-veil,
 html.ilg.ilg-tool-panels body:not(.no-blur) .ilg-travelling .ilg-cell-lens {
     -webkit-backdrop-filter: blur(2px) !important;
     backdrop-filter: blur(2px) !important;
