@@ -157,7 +157,7 @@ export function createComposerTools({root, messageCount}) {
             || open !== menuState[i].open || enabled !== menuState[i].enabled)) refresh(next);
     });
     const toolObserver=new MutationObserver(records=>{
-        if (records.every(r => (r.type === 'attributes' && r.attributeName === 'style' && (r.target === menu('tools') || movingRows.includes(r.target)))
+        if (records.every(r => (r.type === 'attributes' && r.attributeName === 'style' && (r.target === menu('tools') || movingRows.includes(r.target) || preview?.rows?.includes(r.target)))
             || r.target.closest?.('.ilg-composer-tabs'))) return;
         toolsDirty = true;
         if(!rowsFrame)rowsFrame=win.requestAnimationFrame(()=>{
@@ -216,22 +216,15 @@ export function createComposerTools({root, messageCount}) {
     const motionAllowed = () => !reduceMotion.matches && !doc.body.classList.contains('reduced-motion');
     // Use separate animations for the rim and the native content.
     let swipe = null, slide = null, blockedTap = null, preview = null, closing = false;
-    let movingPanel = null, movingRows = [], rowAnimations = [], liftedPanel = null;
+    let movingPanel = null, movingRows = [], liftedPanel = null;
     let handoff = null;
-    // Sample a damped oscillator once per release. The browser interpolates
-    // the same curve for both pages, without a JS loop during settling.
-    const sampledEasing = win.CSS.supports('animation-timing-function','linear(0,1)');
-    function spring(initial) {
-        if (!sampledEasing) return 'cubic-bezier(.18,.76,.22,1)';
-        const v = Math.max(-1.5,Math.min(6,initial));
-        const samples = Array.from({length:33}, (_,i) => {
-            const t = i/32;
-            if (i === 32) return 1;
-            return (1-Math.exp(-6.6*t)*(Math.cos(4.3*t)+(6.6-v)/4.3*Math.sin(4.3*t))).toFixed(5);
-        });
-        return 'linear('+samples.join(',')+')';
+    function springProgress(t,v) {
+        if (t >= 1) return 1;
+        return 1-Math.exp(-6.6*t)*(Math.cos(4.3*t)+(6.6-v)/4.3*Math.sin(4.3*t));
     }
-    const rise = spring(3.4);
+    const rise = win.CSS.supports('animation-timing-function','linear(0,1)')
+        ? 'linear('+Array.from({length:33},(_,i)=>springProgress(i/32,3.4).toFixed(5)).join(',')+')'
+        : 'cubic-bezier(.18,.76,.22,1)';
     function beginTravel(panel) {
         if (movingPanel !== panel) {
             endTravel();
@@ -251,8 +244,6 @@ export function createComposerTools({root, messageCount}) {
     }
     function endTravel() {
         clearDragPosition();
-        for (const animation of rowAnimations) animation.cancel();
-        rowAnimations = [];
         movingPanel = null;
         movingRows = [];
     }
@@ -269,10 +260,9 @@ export function createComposerTools({root, messageCount}) {
     }
     function clearPreview() {
         if (!preview) return;
-        const {host, inert, rows, animations, search} = preview;
+        const {host, inert, rows, search} = preview;
         preview.rise?.cancel();
         preview = null;
-        for (const animation of animations) animation.cancel();
         for (const row of rows) row.style.removeProperty('translate');
         search?.release();
         host.classList.remove('ilg-page-preview');
@@ -285,7 +275,7 @@ export function createComposerTools({root, messageCount}) {
         clearPreview();
         const host = menu(kind), panel = content(kind);
         if (!panel || !host || visible(kind) || author(panel) || host.inert) return;
-        preview = {kind, host, panel, inert:host.inert, animations:[]};
+        preview = {kind, host, panel, inert:host.inert};
         host.inert = true;
         host.classList.add('ilg-page-preview');
         if (kind === 'tools') prepareTools();
@@ -304,7 +294,7 @@ export function createComposerTools({root, messageCount}) {
     }
     function stopSlide() {
         handoff = null;
-        slide?.cancel();
+        if (slide) win.cancelAnimationFrame(slide.frame);
         endTravel();
         slide = null;
         clearPreview();
@@ -348,28 +338,47 @@ export function createComposerTools({root, messageCount}) {
         const distance = Math.abs(x);
         const toward = -Math.sign(x)*velocity;
         const duration = Math.max(165, Math.min(285, 195 + distance*.26 - Math.max(0,toward)*24));
-        const timing = {duration, fill:'both', easing:spring(velocity ? toward*duration/Math.max(24,distance) : 1.6)};
+        const speed = velocity ? toward*duration/Math.max(24,distance) : 1.6;
+        const v = Math.max(-1.5, Math.min(6,speed));
         beginTravel(el);
-        clearDragPosition();
-        el.style.removeProperty('translate');
-        for (const row of movingRows) {
-            rowAnimations.push(row.animate([{translate:x+'px 0'}, {translate:'0 0'}],timing));
+        const outgoing = exit && preview;
+        const state = {panel:el, start:win.performance.now(), frame:0, paused:null};
+        slide = state;
+        // Continue the drag on the same elements. Avoid retiring a separate
+        // compositor animation for every row in the same frame on Android.
+        function paint(t) {
+            const remaining = 1 - springProgress(t,v);
+            const shift = x*remaining+'px 0';
+            for (const row of movingRows) row.style.translate = shift;
+            if (y) {
+                liftedPanel = el;
+                el.style.translate = '0 '+y*remaining+'px';
+            }
+            if (outgoing) {
+                const left = exit.end+(exit.x-exit.end)*remaining;
+                const top = outgoing.y+(exit.y-outgoing.y)*remaining;
+                for (const row of outgoing.rows) row.style.translate = left+'px '+top+'px';
+            }
         }
-        const animation = el.animate(y ? [{translate:'0 '+y+'px'}, {translate:'0 0'}] : [{},{}],timing);
-        slide = animation;
-        if (preview && exit) {
-            const p = preview;
-            for (const row of p.rows) row.style.removeProperty('translate');
-            p.animations = p.rows.map(row=>row.animate([{translate:exit.x+'px '+exit.y+'px'},
-                {translate:exit.end+'px '+p.y+'px'}],timing));
+        function tick(now) {
+            if (slide !== state) return;
+            const t = Math.max(0,(now-state.start)/duration);
+            paint(t);
+            state.frame = win.requestAnimationFrame(t < 1 ? tick : finish);
         }
-        animation.onfinish = () => {
-            if (slide !== animation) return;
+        function finish() {
+            if (slide !== state) return;
             slide = null;
-            animation.cancel();
             endTravel();
             clearPreview();
+        }
+        state.resume = () => {
+            state.start += win.performance.now()-state.paused;
+            state.paused = null;
+            state.frame = win.requestAnimationFrame(tick);
         };
+        paint(0);
+        state.frame = win.requestAnimationFrame(tick);
     }
     function beginSwipe(event) {
         blockedTap = null;
@@ -385,9 +394,13 @@ export function createComposerTools({root, messageCount}) {
         const choices = panes.filter(available);
         if (choices.length < 2) return;
         // Hold the current presentation under the finger until the axis is known.
-        const held = slide && motionAllowed()
-            ? [slide,...rowAnimations,...(preview?.animations || []),tabSlide?.animation].filter(a=>a?.playState==='running') : [];
-        for (const animation of held) animation.pause();
+        const held = slide && motionAllowed() ? slide : null;
+        if (held) {
+            held.paused = win.performance.now();
+            win.cancelAnimationFrame(held.frame);
+            held.lens = tabSlide?.animation;
+            held.lens?.pause();
+        }
         swipe = {panel, kind, choices, held, id:event.pointerId, x:event.clientX, y:event.clientY,
             last:event.clientX, time:event.timeStamp, velocity:0, offset:0, frame:0, active:false};
     }
@@ -401,7 +414,7 @@ export function createComposerTools({root, messageCount}) {
             g.active = true;
             g.width = g.panel.clientWidth;
             [g.startOffset,g.lift] = travelOffset(g.panel);
-            g.held.length = 0;
+            g.held = null;
             stopSlide();
             g.anchor = g.panel.getBoundingClientRect();
             if (reveal.length) g.anchor = sheet.getBoundingClientRect();
@@ -450,7 +463,10 @@ export function createComposerTools({root, messageCount}) {
         const g = swipe;
         swipe = null;
         if (!g?.active) {
-            for (const animation of g?.held || []) if (animation.playState==='paused') animation.play();
+            if (g?.held && slide === g.held) {
+                g.held.resume();
+                if (g.held.lens?.playState === 'paused') g.held.lens.play();
+            }
             return;
         }
         if (!keepPreview) { endTravel(); clearPreview(); }
@@ -782,7 +798,7 @@ export function createComposerTools({root, messageCount}) {
             pull = null;
         }
         if (swipe && !visible(swipe.kind)) cancelSwipe();
-        if (!open || (slide && slide.effect?.target !== content(open))) stopSlide();
+        if (!open || (slide && slide.panel !== content(open))) stopSlide();
         if (reveal.length && reveal[0].effect.target !== content(open)) cancelReveal();
         if(gesture&&gesture.bar!==bar)endDrag();
     }

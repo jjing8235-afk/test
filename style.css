@@ -6242,20 +6242,6 @@ html.ilg.ilg-tool-panels body #qr--bar > .ilg-composer-tabs {
     isolation: isolate;
     opacity: 1;
 }
-html.ilg.ilg-tool-panels body .ilg-composer-tabs-scrolled::before,
-html.ilg.ilg-tool-panels body .ilg-composer-tabs-scrolled ~ .ilg-quick-search::before {
-    content: ''; position: absolute; z-index: -1; pointer-events: none;
-    inset: -10px -10px -4px; background: var(--ilg-panel-rail);
-}
-html.ilg.ilg-tool-panels body .ilg-composer-tabs-scrolled ~ .ilg-quick-search::before {
-    inset-block-start: -4px; border-bottom: 1px solid var(--ilg-panel-rule);
-}
-/* Filter the rows under the rail on a sibling layer so the lens can still sample the tab labels. */
-html.ilg.ilg-tool-panels body:not(.no-blur) .ilg-composer-tabs-scrolled::before,
-html.ilg.ilg-tool-panels body:not(.no-blur) .ilg-composer-tabs-scrolled ~ .ilg-quick-search::before {
-    -webkit-backdrop-filter: blur(5px);
-    backdrop-filter: blur(5px);
-}
 html.ilg.ilg-tool-panels body .ilg-composer-tabs:has(> [data-pane="tools"][aria-selected="true"]) { --ilg-tab-slot: 1; }
 html.ilg.ilg-tool-panels body .ilg-composer-tabs:has(> [data-pane="quick"][aria-selected="true"]) { --ilg-tab-slot: 2; }
 /* The selection highlight follows the gesture independently of the labels. */
@@ -7371,8 +7357,38 @@ html.ilg.ilg-tool-panels body .ilg-composer-tabs > .ilg-composer-tab-lens {
 html.ilg.ilg-tool-panels body .ilg-composer-tabs > button { color:var(--ilg-sheet-ink);font-size:14px;opacity:.7;font-weight:500; }
 html.ilg.ilg-tool-panels body .ilg-composer-tabs > button[aria-selected=true],
 html.ilg.ilg-tool-panels body .ilg-composer-tabs > button.ilg-tab-preview {font-weight:650;opacity:1;color:var(--ilg-sheet-ink);}
-html.ilg.ilg-tool-panels body .ilg-composer-tabs-scrolled::before,
-html.ilg.ilg-tool-panels body .ilg-composer-tabs-scrolled ~ .ilg-quick-search::before {inset:-3px -25px -1px;}
+/* Only the sticky header samples the moving list. One continuous fade
+   behind both the tabs and the search field keeps their labels sharp. */
+@media (min-height:521px) {
+    html.ilg.ilg-tool-panels body :is(#options,#extensionsMenu,#qr--bar:not(.ilg-quick-many)) .ilg-composer-tabs::before,
+    html.ilg.ilg-tool-panels body #qr--bar .ilg-quick-search::before {
+        content:"";
+        position:absolute;
+        pointer-events:none;
+        z-index:-1;
+        inset:-2px calc(0px - var(--ilg-sheet-gutter)) -32px;
+        background:var(--ilg-panel-rail);
+        --ilg-edge-mask:linear-gradient(to bottom,#000 calc(100% - 40px),#000d calc(100% - 30px),#0005 calc(100% - 16px),transparent);
+        -webkit-mask-image:var(--ilg-edge-mask);
+        mask-image:var(--ilg-edge-mask);
+        opacity:0;
+    }
+    html.ilg.ilg-tool-panels body #qr--bar .ilg-quick-search::before { top:-72px; }
+    html.ilg.ilg-tool-panels body :is(#options,#extensionsMenu,#qr--bar:not(.ilg-quick-many)) .ilg-composer-tabs-scrolled::before,
+    html.ilg.ilg-tool-panels body #qr--bar .ilg-composer-tabs-scrolled ~ .ilg-quick-search::before { opacity:1; }
+    @supports ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))) {
+        html.ilg.ilg-tool-panels body:not(.no-blur) :is(#options,#extensionsMenu,#qr--bar:not(.ilg-quick-many)) .ilg-composer-tabs::before,
+        html.ilg.ilg-tool-panels body:not(.no-blur) #qr--bar .ilg-quick-search::before {
+            background:color-mix(in srgb,var(--ilg-sheet-base) 24%,transparent);
+            -webkit-backdrop-filter:blur(10px) saturate(1.15);
+            backdrop-filter:blur(10px) saturate(1.15);
+        }
+    }
+    @media (prefers-reduced-motion:no-preference) {
+        html.ilg.ilg-tool-panels body:not(.reduced-motion) :is(#options,#extensionsMenu,#qr--bar:not(.ilg-quick-many)) .ilg-composer-tabs::before,
+        html.ilg.ilg-tool-panels body:not(.reduced-motion) #qr--bar .ilg-quick-search::before { transition:opacity 120ms ease-out; }
+    }
+}
 html.ilg.ilg-tool-panels body #extensionsMenu .ilg-tool-row.ilg-tool-wide { grid-column:1/-1; }
 html.ilg.ilg-tool-panels body #extensionsMenu .ilg-tool-row { min-height:58px; }
 html.ilg.ilg-tool-panels.ilg-qrfold:is(.ilg-qr-open,.ilg-qr-preview) body #form_sheld #qr--bar .ilg-quick-search {
@@ -7484,4 +7500,10 @@ html.ilg.ilg-tool-panels body #options .options-content {
     html.ilg.ilg-tool-panels body :is(#options.ilg-page-preview .options-content,#extensionsMenu.ilg-page-preview,#qr--bar.ilg-page-preview) {
         clip-path:inset(62px 0 0);
     }
+}
+
+/* Keep the active scrollport composited across drag, settle and preview removal. */
+html.ilg.ilg-sheet-open body #options:is(.ilg-composer-open,.ilg-page-preview) .options-content,
+html.ilg.ilg-sheet-open body :is(#extensionsMenu,#qr--bar):is(.ilg-composer-open,.ilg-page-preview) {
+    will-change:transform;
 }

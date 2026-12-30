@@ -1,9 +1,9 @@
 {
-  "currentVersion": "2.1.1-test.16-mix.14",
-  "currentDisplayVersion": "2.1.1-test.16-mix.14",
+  "currentVersion": "2.1.1-test.16-mix.15",
+  "currentDisplayVersion": "2.1.1-test.16-mix.15",
   "mixPreview": {
-    "baseCommit": "6a2742b9373c660c37e37c0c64bf84408a3d8365",
-    "scope": "Isolated SillyTavern 1.19.1 in Edge with emulated touch. Checked synchronized menu edges during opening, character chat with 24 sample messages, bidirectional swipes through all three panes, cancellation, reverse swipe, rapid tab changes, interrupted close, pull to dismiss, keyboard dismissal and quick reply search. Checked 320, 390, 412, 844 and 1280 CSS px viewports, both themes, three composer layouts and reduced motion. No physical Android or TT device test."
+    "baseCommit": "5634111c3aafa3c439c16bb014383ddd13cb80ac",
+    "scope": "Isolated SillyTavern 1.19.1, Edge emulated touch. 12 horizontal switches at 350x803, no blank tab strip detected in 532 captured frames. Checked early swipe, cancellation, rapid tab changes, quick reply search, pull and keyboard dismissal. Inspected long lists in light and dark at 390x844. No physical Android or TT retest."
   },
   "verification2_1_1_test_15": {
     "version": "2.1.1-test.15",
