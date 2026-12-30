@@ -7278,6 +7278,7 @@ html.ilg.ilg-tool-panels body #extensionsMenu .ilg-tool-row > :is(i,.extensionsM
 html.ilg.ilg-icons.ilg-tool-panels body #options .options-content > a[id] > i::before {
     width:20px;height:20px;flex:none;
 }
+html.ilg.ilg-tool-panels body #options .options-content > a { min-height:44px; }
 html.ilg.ilg-tool-panels body #options .options-content > a#option_select_chat {
     grid-column:1/-1;
     order:0;
@@ -7285,7 +7286,7 @@ html.ilg.ilg-tool-panels body #options .options-content > a#option_select_chat {
     padding:8px 12px;
     font-size:17px;
     font-weight:650;
-    min-height:68px;
+    min-height:52px;
     margin:2px 0 4px;
 }
 html.ilg.ilg-tool-panels body #options .options-content > a#option_select_chat > i { opacity:1; }
@@ -7320,7 +7321,7 @@ html.ilg.ilg-tool-panels body #options .options-content > a#option_continue {
     font-size:17px;
     font-weight:650;
     padding:8px 9px 4px 12px;
-    min-height:58px;
+    min-height:48px;
     margin-top:4px;
 }
 html.ilg.ilg-tool-panels body #options .options-content > a#option_continue::before {
@@ -7472,4 +7473,15 @@ html.ilg.ilg-sheet-open body #form_sheld #nonQRFormItems #send_textarea:placehol
     overflow:hidden;
     white-space:nowrap;
     text-overflow:ellipsis;
+}
+
+/* A character chat adds bookmark and group actions. Share spare height across shorter lists. */
+html.ilg.ilg-tool-panels body #options .options-content {
+    align-content:stretch;
+    grid-template-rows: max-content;
+}
+@media (min-height:521px) {
+    html.ilg.ilg-tool-panels body :is(#options.ilg-page-preview .options-content,#extensionsMenu.ilg-page-preview,#qr--bar.ilg-page-preview) {
+        clip-path:inset(62px 0 0);
+    }
 }

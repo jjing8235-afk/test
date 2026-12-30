@@ -80,6 +80,7 @@ export function createComposerTools({root, messageCount}) {
         for (const key of ['x','y','w','h','input','local-x','local-y']) root.style.removeProperty('--ilg-sheet-'+key);
     }
     function cancelReveal() {
+        preview?.rise?.cancel();
         for (const a of reveal) a.cancel();
         reveal = [];
         closing = false;
@@ -263,12 +264,13 @@ export function createComposerTools({root, messageCount}) {
     function travelOffset(panel) {
         if (!panel || movingPanel !== panel) return [0,0];
         const x = movingRows.length ? parseFloat(win.getComputedStyle(movingRows[0]).translate) : 0;
-        const y = parseFloat(win.getComputedStyle(panel).translate.split(' ')[1]);
+        const y = reveal.length ? 0 : parseFloat(win.getComputedStyle(panel).translate.split(' ')[1]);
         return [x || 0,y || 0];
     }
     function clearPreview() {
         if (!preview) return;
         const {host, inert, rows, animations, search} = preview;
+        preview.rise?.cancel();
         preview = null;
         for (const animation of animations) animation.cancel();
         for (const row of rows) row.style.removeProperty('translate');
@@ -297,6 +299,7 @@ export function createComposerTools({root, messageCount}) {
         preview.rows = visibleRows(panel);
         preview.x = anchor.left - rect.left;
         preview.y = anchor.top - rect.top;
+        syncPreviewRise();
         return preview;
     }
     function stopSlide() {
@@ -305,6 +308,19 @@ export function createComposerTools({root, messageCount}) {
         endTravel();
         slide = null;
         clearPreview();
+    }
+    // Keep both native scrollports inside the same rising glass edge.
+    function syncPreviewRise() {
+        const source = reveal[0];
+        if (!source || !preview) return;
+        const effect = new win.KeyframeEffect(source.effect);
+        effect.target = preview.panel;
+        const mirror = new win.Animation(effect, source.timeline);
+        preview.rise = mirror;
+        if (source.playState === 'paused') mirror.pause();
+        else mirror.play();
+        if (source.startTime != null) mirror.startTime = source.startTime;
+        else mirror.currentTime = source.currentTime;
     }
     function expandPanel(el,hide,done,start = hide ? 1 : 0) {
         cancelReveal();
@@ -320,6 +336,7 @@ export function createComposerTools({root, messageCount}) {
         const animation = el.animate(frames(false),timing);
         const rim = sheet.firstChild.animate([{translate:pullOffset(start)},{translate:pullOffset(end)}],timing);
         reveal = [animation,sheet.animate(frames(true),timing),rim];
+        syncPreviewRise();
         closing = hide;
         animation.onfinish = () => {
             if (reveal[0] !== animation) return;
@@ -338,7 +355,7 @@ export function createComposerTools({root, messageCount}) {
         for (const row of movingRows) {
             rowAnimations.push(row.animate([{translate:x+'px 0'}, {translate:'0 0'}],timing));
         }
-        const animation = el.animate([{translate:'0 '+y+'px'}, {translate:'0 0'}],timing);
+        const animation = el.animate(y ? [{translate:'0 '+y+'px'}, {translate:'0 0'}] : [{},{}],timing);
         slide = animation;
         if (preview && exit) {
             const p = preview;
@@ -387,7 +404,7 @@ export function createComposerTools({root, messageCount}) {
             g.held.length = 0;
             stopSlide();
             g.anchor = g.panel.getBoundingClientRect();
-            if (reveal.length) g.anchor = {left:g.anchor.left,top:g.anchor.top-(1-openFraction())*extent,width:g.anchor.width};
+            if (reveal.length) g.anchor = sheet.getBoundingClientRect();
             if (motionAllowed()) {
                 beginTravel(g.panel);
                 cancelTabSlide();
@@ -482,10 +499,18 @@ export function createComposerTools({root, messageCount}) {
         event.preventDefault();
         event.stopImmediatePropagation();
     }
+    // QR lives inside #sheld. Its synthetic swipe bubbles after pointerup,
+    // when the newly opened menu may already own the sheet.
+    function containQuickSwipe(event) {
+        if (sheet && !sheet.hidden && event.target.closest?.('#qr--bar') && !author(event.target)) {
+            event.stopPropagation();
+        }
+    }
     function listenForSwipes(on) {
         const method = on ? 'addEventListener' : 'removeEventListener';
         for (const [type,handler] of [['pointerdown',beginSwipe],['pointermove',dragSwipe],
             ['pointerup',finishSwipe],['pointercancel',finishSwipe],['lostpointercapture',finishSwipe],
+            ['swiped-left',containQuickSwipe],['swiped-right',containQuickSwipe],
             ['click',swallowSwipeClick]]) doc[method](type,handler,true);
     }
     // Change the rim only on direction changes, never repaint it per pixel.
@@ -770,6 +795,7 @@ export function createComposerTools({root, messageCount}) {
         const from=motionAllowed() ? dragFrom||(switching?tabLensGeometry(previous):null) : null;
         const [carry,lift] = travelOffset(outgoing);
         const fraction = progress ?? openFraction();
+        const rising = switching && reveal.length && !closing;
         const reopening = closing && reveal[0]?.effect?.target === outgoing;
         cancelReveal();
         stopSlide();
@@ -786,7 +812,7 @@ export function createComposerTools({root, messageCount}) {
             else close();
             return;
         }
-        const anchor = switching && animate ? release?.anchor || outgoing.getBoundingClientRect() : null;
+        const anchor = switching && animate ? release?.anchor || (rising ? sheet : outgoing).getBoundingClientRect() : null;
         if(switching)cancelTabSlide();
         for(const other of panes)if(other!==kind&&visible(other)){nativeClick(other);finishAnimations();}
         pane=kind;focusLauncher();if(!visible(kind))nativeClick(kind);finishAnimations();
@@ -813,6 +839,7 @@ export function createComposerTools({root, messageCount}) {
                 const exit = p && {x:p.x+left-rect.left, y:p.y+top-rect.top, end:p.x-dir*step};
                 settle(el,(incoming?.left ?? left+dir*step)-rect.left,
                     (incoming?.top ?? top)-rect.top,velocity,exit);
+                if (rising && fraction < 1) expandPanel(el,false,null,fraction);
                 if (from) animateTabSlide(from,kind);
             });
         } else {
