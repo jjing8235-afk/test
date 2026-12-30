@@ -43,7 +43,7 @@ window.__ilgLoaded = new URL('.', import.meta.url).pathname;
 let studioUI = null;
 let flickerCapture = null, flickerReport = null;
 const MODULE = 'iosLiquidGlass';
-const BUILD_VERSION = '2.1.1-test.16-mix.12';
+const BUILD_VERSION = '2.1.1-test.16-mix.13';
 const MAX_INNER_GLASS_BLUR = 16;
 const ENGINE_NAMES = Object.freeze({performance:'御风性能引擎',refraction:'棱光折射引擎'});
 const NS = 'http://www.w3.org/2000/svg';
@@ -865,7 +865,7 @@ function syncAdaptedPanel(el, it) {
     el.classList.toggle('ilg-preset-glass', panel?.id === 'nvwa-panel');
 }
 function trackable(el) {
-    // The composer grid is a transparent scrollport. Only its cells and tab lens draw glass.
+    // The composer grid is a transparent scrollport. A shared sheet behind the input owns the glass.
     if (root.classList.contains('ilg-tool-panels') && composerGlassSurface(el)) return false;
     const popup = el.closest('dialog, .popup, [role="dialog"]:not(.ilg-recent)');
     return (!popup || !popup.classList.contains('ilg-message-delete-popup') && isNativePopup(popup) && !popupOwnsStyle(popup))

@@ -11,22 +11,138 @@ export function createComposerTools({root, messageCount}) {
     const trigger=kind=>kind==='chat'?plus:kind==='tools'?wand:doc.getElementById('ilg-qr-toggle');
     const visible=kind=>kind==='quick'?root.classList.contains('ilg-qr-open')&&!!menu(kind):!!menu(kind)&&menu(kind).style.display!=='none'&&!menu(kind).hidden;
     const available=kind=>!!menu(kind)&&!!trigger(kind)&&(kind!=='quick'||root.classList.contains('ilg-qrfold'));
-    // Decode once, outside the input path. A late texture waits for a closed
-    // menu, so even a slow first load never changes material mid-gesture.
-    let bevel, bevelReady = false;
-    function useBevelWhenClosed() {
-        if (enabled && bevelReady && !root.style.getPropertyValue('--ilg-composer-bevel') && !panes.some(visible)) {
-            root.style.setProperty('--ilg-composer-bevel', 'url("' + bevel.src + '")');
+    // A single empty glass surface under the three native menus and the input.
+    // Do not move host controls or make the form itself a filtered containing block.
+    let sheet, dock, sizing, resizeFrame = 0, pull = null;
+    let reveal = [], extent = 0;
+    const edge = 30;
+    function measureSheet() {
+        resizeFrame = 0;
+        if (!sheet || sheet.hidden) return;
+        const r = dock.getBoundingClientRect();
+        const vv = win.visualViewport;
+        const safeTop = Math.max(58, (vv?.offsetTop || 0) + 16);
+        extent = Math.round(Math.max(0,Math.min(402, r.top - safeTop)));
+        const width = Math.min(r.width, 680);
+        const parent = sheet.parentElement.getBoundingClientRect();
+        const geometry = {
+            '--ilg-sheet-x': r.left, '--ilg-sheet-y': r.top - extent,
+            '--ilg-sheet-w': width, '--ilg-sheet-h': extent,
+            '--ilg-sheet-input': r.height, '--ilg-sheet-local-x': r.left - parent.left,
+            '--ilg-sheet-local-y': r.top - parent.top - extent,
+        };
+        for (const [name,value] of Object.entries(geometry)) {
+            const px = value+'px';
+            if (root.style.getPropertyValue(name) !== px) root.style.setProperty(name,px);
+        }
+        sheet.classList.toggle('ilg-sheet-wide',width < r.width - 1);
+    }
+    function scheduleSheet() {
+        if (sheet && !sheet.hidden && !resizeFrame) resizeFrame = win.requestAnimationFrame(measureSheet);
+    }
+    function syncSheet(open) {
+        if (!sheet || !dock || sheet.hidden === !open) return;
+        sheet.hidden = !open;
+        root.classList.toggle('ilg-sheet-open',open);
+        if (open) {
+            measureSheet();
+            sizing.observe(dock);
+            sizing.observe(sheet.parentElement);
+            win.addEventListener('resize',scheduleSheet);
+            win.visualViewport?.addEventListener('resize',scheduleSheet);
+            win.visualViewport?.addEventListener('scroll',scheduleSheet);
+        } else {
+            cancelReveal();
+            if (pull) clearPull(pull.el);
+            pull = null;
+            sizing.disconnect();
+            win.removeEventListener('resize',scheduleSheet);
+            win.visualViewport?.removeEventListener('resize',scheduleSheet);
+            win.visualViewport?.removeEventListener('scroll',scheduleSheet);
+            win.cancelAnimationFrame(resizeFrame);
+            resizeFrame = 0;
         }
     }
-    function warmBevel() {
-        if (bevel || !win.HTMLImageElement.prototype.decode) return;
-        bevel = new win.Image();
-        bevel.src = new URL('./composer-bevel.png', import.meta.url).href;
-        bevel.decode().then(() => {
-            bevelReady = true;
-            useBevelWhenClosed();
-        }, () => { bevel = null; }); // Keep the CSS finish until the next enable.
+    function mountSheet() {
+        dock = doc.getElementById('nonQRFormItems');
+        sheet = doc.createElement('div');
+        sheet.id = 'ilg-sheet';
+        sheet.hidden = true;
+        sheet.append(doc.createElement('span'));
+        sheet.setAttribute('aria-hidden','true');
+        dock.parentElement.insertBefore(sheet,dock);
+        sizing = new win.ResizeObserver(scheduleSheet);
+    }
+    function unmountSheet() {
+        syncSheet(false);
+        sheet?.remove();
+        sheet = dock = sizing = null;
+        for (const key of ['x','y','w','h','input','local-x','local-y']) root.style.removeProperty('--ilg-sheet-'+key);
+    }
+    function cancelReveal() {
+        for (const a of reveal) a.cancel();
+        reveal = [];
+        closing = false;
+    }
+    function openFraction() {
+        if (!reveal.length) return 1;
+        const cut = parseFloat(win.getComputedStyle(sheet).clipPath.split('(')[1]);
+        return Number.isFinite(cut) && extent ? 1 - cut/extent : 1;
+    }
+    function maskAt(fraction,glass) {
+        const cut = Math.max(0,(1-fraction)*extent);
+        const left = glass && root.classList.contains('ilg-composer-split') ? Math.max(0,1-3*fraction)*64 : 0;
+        if (!glass) return 'inset(0px 0px '+cut+'px 0px round 30px 30px 0px 0px)';
+        return 'inset('+cut+'px 0px 0px '+left+'px round '+edge+'px '+edge+'px 28px 28px)';
+    }
+    const pullOffset = f => '0 '+((1-f)*extent)+'px';
+    function paintPull(el,fraction) {
+        el.style.translate = sheet.firstChild.style.translate = pullOffset(fraction);
+        el.style.clipPath = maskAt(fraction,false);
+        sheet.style.clipPath = maskAt(fraction,true);
+    }
+    function clearPull(el) {
+        el?.style.removeProperty('translate');
+        sheet.firstChild.style.removeProperty('translate');
+        el?.style.removeProperty('clip-path');
+        sheet?.style.removeProperty('clip-path');
+    }
+    function wirePull(bar) {
+        const grip = doc.createElement('span');
+        grip.className = 'ilg-sheet-grip';
+        grip.setAttribute('aria-hidden','true');
+        bar.prepend(grip);
+        grip.addEventListener('pointerdown',event=>{
+            if (!event.isPrimary || event.button || swipe || gesture || pull || closing) return;
+            const el = bar.parentElement;
+            if (!el || el.closest('[inert]')) return;
+            pull = {id:event.pointerId,el,y:event.clientY,start:openFraction(),dy:0,time:event.timeStamp};
+            stopSlide();
+            cancelReveal();
+            if (motionAllowed()) paintPull(el,pull.start);
+            grip.setPointerCapture(event.pointerId);
+        });
+        grip.addEventListener('pointermove',event=>{
+            if (pull?.id !== event.pointerId) return;
+            pull.dy = Math.max(0,event.clientY-pull.y);
+            if (Math.abs(event.clientY-pull.y)>5) pull.moved = true;
+            pull.fraction = Math.max(0,pull.start-pull.dy/Math.max(extent,1));
+            if (motionAllowed()) paintPull(pull.el,pull.fraction);
+        });
+        function finish(event) {
+            if (pull?.id !== event.pointerId) return;
+            const g = pull;
+            pull = null;
+            clearPull(g.el);
+            const close = event.type === 'pointerup' && (g.dy > Math.min(95,extent*.28) ||
+                (g.dy>32 && g.dy/(event.timeStamp-g.time+1)>.55) || !g.moved);
+            const kind = panes.find(k=>content(k)===g.el && visible(k));
+            if (!kind) return;
+            if (close) select(kind,{toggle:true,progress:g.fraction ?? g.start});
+            else if (motionAllowed()) expandPanel(g.el,false,null,g.fraction ?? g.start);
+        }
+        for (const type of ['pointerup','pointercancel','lostpointercapture']) grip.addEventListener(type,finish);
+        grip.addEventListener('click',e=>{e.preventDefault();e.stopPropagation();});
     }
     // Host positioning changes inline styles repeatedly, and typing changes
     // root classes. Only pane visibility and availability affect the tabs.
@@ -97,7 +213,7 @@ export function createComposerTools({root, messageCount}) {
         }
     }
     const motionAllowed = () => !reduceMotion.matches && !doc.body.classList.contains('reduced-motion');
-    // Popper owns transform. Only animate independent properties on the scrollport.
+    // Use separate animations for the rim and the native content.
     let swipe = null, slide = null, blockedTap = null, preview = null, closing = false;
     let movingPanel = null, movingRows = [], rowAnimations = [], liftedPanel = null;
     let handoff = null;
@@ -115,14 +231,17 @@ export function createComposerTools({root, messageCount}) {
         return 'linear('+samples.join(',')+')';
     }
     const rise = spring(3.4);
-    function beginTravel(panel, paging = false) {
+    function beginTravel(panel) {
         if (movingPanel !== panel) {
             endTravel();
             movingPanel = panel;
         }
-        if (!paging || movingRows.length) return;
+        if (movingRows.length) return;
+        movingRows = visibleRows(panel);
+    }
+    function visibleRows(panel) {
         const bounds = panel.getBoundingClientRect();
-        movingRows = [...panel.children].flatMap(el => el.classList.contains('ilg-tool-group')
+        return [...panel.children].flatMap(el => el.classList.contains('ilg-tool-group')
             ? [...el.children] : [el]).filter(el => {
                 if (el === bars.get(panel) || el.style.translate) return false;
                 const r = el.getBoundingClientRect();
@@ -149,11 +268,11 @@ export function createComposerTools({root, messageCount}) {
     }
     function clearPreview() {
         if (!preview) return;
-        const {host, panel, inert, animation, search} = preview;
+        const {host, inert, rows, animations, search} = preview;
         preview = null;
-        animation?.cancel();
+        for (const animation of animations) animation.cancel();
+        for (const row of rows) row.style.removeProperty('translate');
         search?.release();
-        panel.style.removeProperty('translate');
         host.classList.remove('ilg-page-preview');
         host.inert = inert;
         root.classList.remove('ilg-qr-preview');
@@ -164,7 +283,7 @@ export function createComposerTools({root, messageCount}) {
         clearPreview();
         const host = menu(kind), panel = content(kind);
         if (!panel || !host || visible(kind) || author(panel) || host.inert) return;
-        preview = {kind, host, panel, inert:host.inert};
+        preview = {kind, host, panel, inert:host.inert, animations:[]};
         host.inert = true;
         host.classList.add('ilg-page-preview');
         if (kind === 'tools') prepareTools();
@@ -175,6 +294,7 @@ export function createComposerTools({root, messageCount}) {
             preview.search.refreshEntries(bars.get(panel));
         }
         const rect = panel.getBoundingClientRect();
+        preview.rows = visibleRows(panel);
         preview.x = anchor.left - rect.left;
         preview.y = anchor.top - rect.top;
         return preview;
@@ -184,23 +304,27 @@ export function createComposerTools({root, messageCount}) {
         slide?.cancel();
         endTravel();
         slide = null;
-        closing = false;
         clearPreview();
     }
-    function expandPanel(el, hide, done, lift = hide ? 0 : 24) {
-        beginTravel(el);
-        const duration = hide ? 145 : 235;
-        const animation = el.animate([{translate:'0 '+lift+'px'}, {translate:hide ? '0 24px' : '0 0'}],
-            {duration, fill:'both', easing:hide ? 'cubic-bezier(.4,0,.7,.35)' : rise});
+    function expandPanel(el,hide,done,start = hide ? 1 : 0) {
+        cancelReveal();
+        const end = hide ? 0 : 1;
+        const duration = Math.max(85,(hide ? 202 : 340)*Math.sqrt(Math.abs(end-start)));
+        const timing = {duration,fill:'both',easing:hide ? 'cubic-bezier(.45,0,.68,.3)' : 'cubic-bezier(.2,.8,.22,1)'};
+        const frames = glass => [0,.32,1].map(t=>{
+            const f = start+(end-start)*t;
+            const frame = {offset:t,clipPath:maskAt(f,glass)};
+            if (!glass) Object.assign(frame,{translate:pullOffset(f),opacity:Math.min(1,2.6*f)});
+            return frame;
+        });
+        const animation = el.animate(frames(false),timing);
+        const rim = sheet.firstChild.animate([{translate:pullOffset(start)},{translate:pullOffset(end)}],timing);
+        reveal = [animation,sheet.animate(frames(true),timing),rim];
         closing = hide;
-        slide = animation;
         animation.onfinish = () => {
-            if (slide !== animation) return;
-            slide = null;
-            closing = false;
-            endTravel();
+            if (reveal[0] !== animation) return;
+            cancelReveal();
             if (hide) done?.();
-            animation.cancel();
         };
     }
     function settle(el, x, y, velocity, exit) {
@@ -208,7 +332,7 @@ export function createComposerTools({root, messageCount}) {
         const toward = -Math.sign(x)*velocity;
         const duration = Math.max(165, Math.min(285, 195 + distance*.26 - Math.max(0,toward)*24));
         const timing = {duration, fill:'both', easing:spring(velocity ? toward*duration/Math.max(24,distance) : 1.6)};
-        beginTravel(el,true);
+        beginTravel(el);
         clearDragPosition();
         el.style.removeProperty('translate');
         for (const row of movingRows) {
@@ -218,9 +342,9 @@ export function createComposerTools({root, messageCount}) {
         slide = animation;
         if (preview && exit) {
             const p = preview;
-            p.panel.style.removeProperty('translate');
-            p.animation = p.panel.animate([{translate:exit.x+'px '+exit.y+'px'},
-                {translate:exit.end+'px '+p.y+'px'}],timing);
+            for (const row of p.rows) row.style.removeProperty('translate');
+            p.animations = p.rows.map(row=>row.animate([{translate:exit.x+'px '+exit.y+'px'},
+                {translate:exit.end+'px '+p.y+'px'}],timing));
         }
         animation.onfinish = () => {
             if (slide !== animation) return;
@@ -233,7 +357,7 @@ export function createComposerTools({root, messageCount}) {
     function beginSwipe(event) {
         blockedTap = null;
         if (!event.isPrimary) { cancelSwipe(); return; }
-        if (closing || event.button || gesture || swipe || event.pointerType === 'mouse') return;
+        if (closing || pull || event.button || gesture || swipe || event.pointerType === 'mouse') return;
         const target = event.target;
         if (!target.closest?.('#options .options-content,#extensionsMenu,#qr--bar')) return;
         if (target.closest('.ilg-composer-tabs,.ilg-quick-search,.qr--button-expander,input,textarea,select,button,[contenteditable=true],[role=slider],iframe') || author(target)) return;
@@ -245,7 +369,7 @@ export function createComposerTools({root, messageCount}) {
         if (choices.length < 2) return;
         // Hold the current presentation under the finger until the axis is known.
         const held = slide && motionAllowed()
-            ? [slide,...rowAnimations,preview?.animation,tabSlide?.animation].filter(a=>a?.playState==='running') : [];
+            ? [slide,...rowAnimations,...(preview?.animations || []),tabSlide?.animation].filter(a=>a?.playState==='running') : [];
         for (const animation of held) animation.pause();
         swipe = {panel, kind, choices, held, id:event.pointerId, x:event.clientX, y:event.clientY,
             last:event.clientX, time:event.timeStamp, velocity:0, offset:0, frame:0, active:false};
@@ -263,8 +387,9 @@ export function createComposerTools({root, messageCount}) {
             g.held.length = 0;
             stopSlide();
             g.anchor = g.panel.getBoundingClientRect();
+            if (reveal.length) g.anchor = {left:g.anchor.left,top:g.anchor.top-(1-openFraction())*extent,width:g.anchor.width};
             if (motionAllowed()) {
-                beginTravel(g.panel,true);
+                beginTravel(g.panel);
                 cancelTabSlide();
                 g.tab = tabLensGeometry(g.kind);
                 if (g.lift) {
@@ -291,11 +416,14 @@ export function createComposerTools({root, messageCount}) {
         if (!direction || !adjacent) clearPreview();
         else {
             const p = showPreview(adjacent,g.anchor);
-            if (p) p.panel.style.translate = (p.x+g.painted+direction*(g.width+12))+'px '+(p.y+g.lift)+'px';
+            if (p) {
+                p.offset = p.x+g.painted+direction*(g.width+12);
+                for (const row of p.rows) row.style.translate = p.offset+'px '+(p.y+g.lift)+'px';
+            }
         }
         for (const row of movingRows) row.style.translate = g.painted+'px 0';
         if (g.tab) {
-            const step = (g.tab.track.width+10)/3;
+            const step = g.tab.track.width/3;
             const delta = adjacent ? panes.indexOf(adjacent)-panes.indexOf(g.kind) : 0;
             leanLens(g.tab.lens,delta);
             g.tab.lens.style.translate = (delta*step*Math.abs(g.painted)/g.width)+'px 0';
@@ -325,7 +453,7 @@ export function createComposerTools({root, messageCount}) {
         }
         const from = g.tab && tabLensGeometry(g.kind);
         const painted = g.painted ?? 0;
-        const adjacent = preview?.panel.getBoundingClientRect();
+        const adjacent = g.active && preview && {left:g.anchor.left+preview.offset-preview.x,top:g.anchor.top+g.lift};
         cancelSwipe(true);
         if (!g.active) return;
         const dx = event.clientX-g.x;
@@ -429,7 +557,7 @@ export function createComposerTools({root, messageCount}) {
     function wireDrag(bar,lens) {
         let suppressClick=false;
         bar.addEventListener('pointerdown',event=>{
-            if(!event.isPrimary||event.button!==0||gesture)return;
+            if(!event.isPrimary||event.button!==0||gesture||pull)return;
             suppressClick=false;
             const capture=event.target.closest('[role="tab"]');
             const active=bar.querySelector('[aria-selected="true"]');
@@ -622,13 +750,18 @@ export function createComposerTools({root, messageCount}) {
         }
         for(const [el,bar]of bars)updateBar(el,bar);
         const open=panes.find(visible),bar=open&&bars.get(content(open));
-        if (!open && bevel) useBevelWhenClosed();
+        syncSheet(!!open);
         prepareTools();
+        if (pull && pull.el !== content(open)) {
+            clearPull(pull.el);
+            pull = null;
+        }
         if (swipe && !visible(swipe.kind)) cancelSwipe();
         if (!open || (slide && slide.effect?.target !== content(open))) stopSlide();
+        if (reveal.length && reveal[0].effect.target !== content(open)) cancelReveal();
         if(gesture&&gesture.bar!==bar)endDrag();
     }
-    function select(kind,{toggle=false,focus=false,dragFrom=null,release=null,velocity=0}={}){
+    function select(kind,{toggle=false,focus=false,dragFrom=null,release=null,velocity=0,progress=null}={}){
         if(!enabled||!available(kind))return;
         cancelAnimationFrame(focusFrame);focusFrame=0;finishAnimations();
         const previous=panes.find(visible), outgoing=content(previous);
@@ -636,18 +769,20 @@ export function createComposerTools({root, messageCount}) {
         const animate = motionAllowed() && !!content(kind)?.animate;
         const from=motionAllowed() ? dragFrom||(switching?tabLensGeometry(previous):null) : null;
         const [carry,lift] = travelOffset(outgoing);
-        const reopening = closing && slide?.effect?.target === outgoing;
+        const fraction = progress ?? openFraction();
+        const reopening = closing && reveal[0]?.effect?.target === outgoing;
+        cancelReveal();
         stopSlide();
         if (toggle && visible(kind)) {
             if (reopening && kind === previous) {
-                if (animate) expandPanel(outgoing,false,null,lift);
+                if (animate) expandPanel(outgoing,false,null,fraction);
                 return;
             }
             const close = () => {
                 if (!enabled || !visible(kind)) return;
                 nativeClick(kind);finishAnimations();focusLauncher();refresh();
             };
-            if (animate) expandPanel(content(kind),true,close,lift);
+            if (animate) expandPanel(content(kind),true,close,fraction);
             else close();
             return;
         }
@@ -663,8 +798,7 @@ export function createComposerTools({root, messageCount}) {
         else if (animate && visible(kind) && switching) {
             const pending = {};
             handoff = pending;
-            // Native click schedules Popper positioning in a microtask. Measure its
-            // settled coordinates before paint, while both pages still share the drag pose.
+            // Let the host finish toggling its menus before measuring visible rows.
             win.queueMicrotask(() => {
                 if (handoff !== pending) return;
                 handoff = null;
@@ -717,6 +851,7 @@ export function createComposerTools({root, messageCount}) {
         if(!bar){
             bar=doc.createElement('div');bar.className='ilg-composer-tabs';bar.setAttribute('role','tablist');bar.setAttribute('aria-label','输入工具');
             const lens=doc.createElement('span');lens.className='ilg-composer-tab-lens';lens.setAttribute('aria-hidden','true');bar.append(lens);
+            wirePull(bar);
             wireDrag(bar,lens);
             for(const kind of panes){const b=doc.createElement('button');b.type='button';b.dataset.pane=kind;b.textContent=labels[kind];b.setAttribute('role','tab');b.id='ilg-composer-tab-'+(el.id==='extensionsMenu'?'tools':el.id==='qr--bar'?'quick':'chat')+'-'+kind;b.setAttribute('aria-controls',kind==='chat'?'options':kind==='tools'?'extensionsMenu':'qr--bar');b.addEventListener('click',event=>{event.preventDefault();event.stopImmediatePropagation();select(kind,{focus:true});});bar.append(b);}
             bar.addEventListener('keydown',event=>{if(!['ArrowLeft','ArrowRight','Home','End'].includes(event.key))return;event.preventDefault();event.stopPropagation();const choices=panes.filter(available),active=el.id==='extensionsMenu'?'tools':el.id==='qr--bar'?'quick':'chat',i=choices.indexOf(active);select(event.key==='Home'?choices[0]:event.key==='End'?choices.at(-1):choices[(i+(event.key==='ArrowLeft'?-1:1)+choices.length)%choices.length],{focus:true});});bars.set(el,bar);
@@ -745,7 +880,7 @@ export function createComposerTools({root, messageCount}) {
         if(enabled && value && classic!==separate)setEnabled(false);
         if(value===enabled){if(value){syncQuickTrigger();refresh();}return;}
         if(!value){
-            root.style.removeProperty('--ilg-composer-bevel');
+            unmountSheet();
             endDrag();cancelTabSlide();
             listenForSwipes(false);cancelSwipe();stopSlide();blockedTap=null;
             observer.disconnect();toolObserver.disconnect();observedTools=null;cancelAnimationFrame(focusFrame);cancelAnimationFrame(rowsFrame);focusFrame=rowsFrame=0;
@@ -756,9 +891,9 @@ export function createComposerTools({root, messageCount}) {
             for(const item of saved)if(item.el.getAttribute(item.name)===item.value||item.name==='aria-expanded'){if(item.before===null)item.el.removeAttribute(item.name);else item.el.setAttribute(item.name,item.before);}saved=[];plus=null;wand=null;return;
         }
         plus=doc.getElementById('options_button');wand=doc.getElementById('extensionsMenuButton');
-        if(!plus||!wand||!menu('chat')||!menu('tools'))return;
+        if(!plus||!wand||!doc.getElementById('nonQRFormItems')||!menu('chat')||!menu('tools'))return;
         enabled=true;classic=separate;
-        warmBevel();
+        mountSheet();
         listenForSwipes(true);
         root.classList.add('ilg-tool-panels');
         root.classList.toggle('ilg-merged-tools',!classic);

@@ -1,9 +1,9 @@
 {
-  "currentVersion": "2.1.1-test.16-mix.12",
-  "currentDisplayVersion": "2.1.1-test.16-mix.12",
+  "currentVersion": "2.1.1-test.16-mix.13",
+  "currentDisplayVersion": "2.1.1-test.16-mix.13",
   "mixPreview": {
-    "baseCommit": "9d39a805274be6c5b5fa9fd4108d4845ebd43e1c",
-    "scope": "Isolated SillyTavern 1.19.1 in Edge with emulated touch. At 3x CPU slowdown the sampled chat capsule retained one bevel source from first visible frame through rest. Early swipe preserved first-row position within 1 CSS px. Tested delayed decode, missing texture and normal loading across all three panes, one texture request per page load. Checked both themes and patterned backgrounds, rapid tabs, interrupted close, hold and reversal, cancellation, reduced motion, scrolling, search and 320/360/390/412 CSS px layouts. No physical Android or TT device test."
+    "baseCommit": "d7a0544744762ba5f66435b9a876de73df871688",
+    "scope": "Isolated SillyTavern 1.19.1 in Edge with emulated touch. Checked opening during swipe, cancellation, reverse swipe, rapid tab changes, interrupted close, pull to dismiss, keyboard dismissal and quick reply search. Checked 320, 390, 412, 844 and 1280 CSS px viewports, both themes, three composer layouts and reduced motion. No physical Android or TT device test."
   },
   "verification2_1_1_test_15": {
     "version": "2.1.1-test.15",
