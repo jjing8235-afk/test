@@ -98,11 +98,13 @@ export function createComposerTools({root, messageCount}) {
     }
     const pullOffset = f => '0 '+((1-f)*extent)+'px';
     function paintPull(el,fraction) {
+        el.style.opacity = Math.min(1,3*fraction);
         el.style.translate = sheet.firstChild.style.translate = pullOffset(fraction);
         el.style.clipPath = maskAt(fraction,false);
         sheet.style.clipPath = maskAt(fraction,true);
     }
     function clearPull(el) {
+        el?.style.removeProperty('opacity');
         el?.style.removeProperty('translate');
         sheet.firstChild.style.removeProperty('translate');
         el?.style.removeProperty('clip-path');
@@ -117,7 +119,7 @@ export function createComposerTools({root, messageCount}) {
             if (!event.isPrimary || event.button || swipe || gesture || pull || closing) return;
             const el = bar.parentElement;
             if (!el || el.closest('[inert]')) return;
-            pull = {id:event.pointerId,el,y:event.clientY,start:openFraction(),dy:0,time:event.timeStamp};
+            pull = {id:event.pointerId,el,y:event.clientY,start:openFraction(),dy:0,speed:0,time:event.timeStamp};
             stopSlide();
             cancelReveal();
             if (motionAllowed()) paintPull(el,pull.start);
@@ -125,7 +127,16 @@ export function createComposerTools({root, messageCount}) {
         });
         grip.addEventListener('pointermove',event=>{
             if (pull?.id !== event.pointerId) return;
-            pull.dy = Math.max(0,event.clientY-pull.y);
+            const dy = Math.max(0,event.clientY-pull.y);
+            const elapsed = event.timeStamp-pull.time;
+            if (elapsed > 0) {
+                const weight = 1-Math.exp(-elapsed/28);
+                const sample = (dy-pull.dy)/elapsed;
+                if (sample*pull.speed < 0) pull.speed = 0;
+                pull.speed += weight*(sample-pull.speed);
+                pull.time = event.timeStamp;
+            }
+            pull.dy = dy;
             if (Math.abs(event.clientY-pull.y)>5) pull.moved = true;
             pull.fraction = Math.max(0,pull.start-pull.dy/Math.max(extent,1));
             if (motionAllowed()) paintPull(pull.el,pull.fraction);
@@ -135,12 +146,13 @@ export function createComposerTools({root, messageCount}) {
             const g = pull;
             pull = null;
             clearPull(g.el);
-            const close = event.type === 'pointerup' && (g.dy > Math.min(95,extent*.28) ||
-                (g.dy>32 && g.dy/(event.timeStamp-g.time+1)>.55) || !g.moved);
+            const speed = event.type === 'pointerup' && event.timeStamp-g.time < 80 ? g.speed : 0;
+            const close = event.type === 'pointerup' && ((g.dy > Math.min(95,extent*.28) && speed > -.45) ||
+                (g.dy>32 && speed>.55) || !g.moved);
             const kind = panes.find(k=>content(k)===g.el && visible(k));
             if (!kind) return;
-            if (close) select(kind,{toggle:true,progress:g.fraction ?? g.start});
-            else if (motionAllowed()) expandPanel(g.el,false,null,g.fraction ?? g.start);
+            if (close) select(kind,{toggle:true,progress:g.fraction ?? g.start,pullSpeed:speed});
+            else if (motionAllowed()) expandPanel(g.el,false,null,g.fraction ?? g.start,speed);
         }
         for (const type of ['pointerup','pointercancel','lostpointercapture']) grip.addEventListener(type,finish);
         grip.addEventListener('click',e=>{e.preventDefault();e.stopPropagation();});
@@ -312,20 +324,34 @@ export function createComposerTools({root, messageCount}) {
         if (source.startTime != null) mirror.startTime = source.startTime;
         else mirror.currentTime = source.currentTime;
     }
-    function expandPanel(el,hide,done,start = hide ? 1 : 0) {
+    // Sample one trajectory for content, clip and rim. Positive speed is down in px/ms.
+    function expandPanel(el,hide,done,start = hide ? 1 : 0,speed = 0) {
         cancelReveal();
         const end = hide ? 0 : 1;
-        const duration = Math.max(85,(hide ? 202 : 340)*Math.sqrt(Math.abs(end-start)));
-        const timing = {duration,fill:'both',easing:hide ? 'cubic-bezier(.45,0,.68,.3)' : 'cubic-bezier(.2,.8,.22,1)'};
-        const frames = glass => [0,.32,1].map(t=>{
-            const f = start+(end-start)*t;
-            const frame = {offset:t,clipPath:maskAt(f,glass)};
-            if (!glass) Object.assign(frame,{translate:pullOffset(f),opacity:Math.min(1,2.6*f)});
-            return frame;
+        const distance = Math.abs(end-start);
+        if (distance < .001) { done?.(); return; }
+        const toward = (hide ? 1 : -1)*speed;
+        const duration = Math.round((hide ? 115+120*Math.sqrt(distance) : 160+228*Math.sqrt(distance))
+            / (1+Math.min(.32,Math.max(0,toward)*.14)));
+        const velocity = toward*duration/Math.max(1,distance*extent);
+        const initial = Math.max(0,Math.min(hide ? 2.4 : 6,velocity));
+        const launch = !hide && start === 0 ? 2.2 : initial;
+        // A damped approach lands with zero velocity without overshooting the dock.
+        // Dismissal follows the release and brakes as the content disappears.
+        const steps = Math.ceil(duration/8);
+        const path = Array.from({length:steps+1},(_,i)=>{
+            const t = i/steps, u = 1-t;
+            const progress = hide
+                ? t*t*(3-2*t) + launch*t*u*u - 1.4*t*t*u*u
+                : 1-u*u*(1+(7.4-launch)*t)*Math.exp(-5.4*t);
+            return start+(end-start)*progress;
         });
-        const animation = el.animate(frames(false),timing);
-        const rim = sheet.firstChild.animate([{translate:pullOffset(start)},{translate:pullOffset(end)}],timing);
-        reveal = [animation,sheet.animate(frames(true),timing),rim];
+        const timing = {duration,fill:'both',easing:'linear'};
+        const animation = el.animate(path.map(f=>({
+            translate:pullOffset(f),clipPath:maskAt(f,false),opacity:Math.min(1,3*f),
+        })),timing);
+        const rim = sheet.firstChild.animate(path.map(f=>({translate:pullOffset(f)})),timing);
+        reveal = [animation,sheet.animate(path.map(f=>({clipPath:maskAt(f,true)})),timing),rim];
         syncPreviewRise();
         closing = hide;
         animation.onfinish = () => {
@@ -802,7 +828,7 @@ export function createComposerTools({root, messageCount}) {
         if (reveal.length && reveal[0].effect.target !== content(open)) cancelReveal();
         if(gesture&&gesture.bar!==bar)endDrag();
     }
-    function select(kind,{toggle=false,focus=false,dragFrom=null,release=null,velocity=0,progress=null}={}){
+    function select(kind,{toggle=false,focus=false,dragFrom=null,release=null,velocity=0,progress=null,pullSpeed=0}={}){
         if(!enabled||!available(kind))return;
         cancelAnimationFrame(focusFrame);focusFrame=0;finishAnimations();
         const previous=panes.find(visible), outgoing=content(previous);
@@ -824,7 +850,7 @@ export function createComposerTools({root, messageCount}) {
                 if (!enabled || !visible(kind)) return;
                 nativeClick(kind);finishAnimations();focusLauncher();refresh();
             };
-            if (animate) expandPanel(content(kind),true,close,fraction);
+            if (animate) expandPanel(content(kind),true,close,fraction,pullSpeed);
             else close();
             return;
         }
@@ -881,8 +907,9 @@ export function createComposerTools({root, messageCount}) {
         }
         if(!panes.some(kind=>visible(kind)&&(menu(kind)?.contains(target)||trigger(kind)?.contains(target)||plus?.contains(target))))return;
         if(target.closest?.('dialog,[role="dialog"],[role="alertdialog"],[data-nvwa-style="author"],.ctx-menu,.select2-container'))return;
-        event.preventDefault();event.stopPropagation();cancelAnimationFrame(focusFrame);focusFrame=0;finishAnimations();
-        for(const kind of panes)if(visible(kind))nativeClick(kind);finishAnimations();focusLauncher();refresh();
+        event.preventDefault();
+        event.stopPropagation();
+        if (!closing) select(panes.find(visible),{toggle:true});
     }
     function updateTrackScroll(event){
         const panel=event.currentTarget;
