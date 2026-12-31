@@ -1,6 +1,6 @@
 // One launcher for native chat, extension and quick-reply menus. Host action nodes stay in place.
 export function createComposerTools({root, messageCount}) {
-    const doc=root.ownerDocument, win=doc.defaultView, bars=new Map(), ownedRows=new Set(), ownedGroups=new Set();
+    const doc=root.ownerDocument, win=doc.defaultView, slots=new Map(), ownedRows=new Set(), ownedGroups=new Set();
     const panes=['chat','tools','quick'], labels={chat:'聊天',tools:'扩展',quick:'快捷'};
     let enabled=false,classic=false,pane='chat',routing=false,plus=null,wand=null,saved=[],focusFrame=0,rowsFrame=0;
     let quickTrigger=null;
@@ -13,9 +13,9 @@ export function createComposerTools({root, messageCount}) {
     const available=kind=>!!menu(kind)&&!!trigger(kind)&&(kind!=='quick'||root.classList.contains('ilg-qrfold'));
     // A single empty glass surface under the three native menus and the input.
     // Do not move host controls or make the form itself a filtered containing block.
-    let sheet, dock, sizing, resizeFrame = 0, pull = null;
+    let sheet, dock, tabs, sizing, resizeFrame = 0, pull = null;
     let reveal = [], extent = 0;
-    const edge = 30;
+    const edge = 30, headerHeight = 62;
     function measureSheet() {
         resizeFrame = 0;
         if (!sheet || sheet.hidden) return;
@@ -42,7 +42,7 @@ export function createComposerTools({root, messageCount}) {
     }
     function syncSheet(open) {
         if (!sheet || !dock || sheet.hidden === !open) return;
-        sheet.hidden = !open;
+        sheet.hidden = tabs.hidden = !open;
         root.classList.toggle('ilg-sheet-open',open);
         if (open) {
             measureSheet();
@@ -71,12 +71,16 @@ export function createComposerTools({root, messageCount}) {
         sheet.append(doc.createElement('span'));
         sheet.setAttribute('aria-hidden','true');
         dock.parentElement.insertBefore(sheet,dock);
+        tabs = createTabs();
+        tabs.hidden = true;
+        doc.body.append(tabs);
         sizing = new win.ResizeObserver(scheduleSheet);
     }
     function unmountSheet() {
         syncSheet(false);
         sheet?.remove();
-        sheet = dock = sizing = null;
+        tabs?.remove();
+        sheet = dock = tabs = sizing = null;
         for (const key of ['x','y','w','h','input','local-x','local-y']) root.style.removeProperty('--ilg-sheet-'+key);
     }
     function cancelReveal() {
@@ -97,8 +101,23 @@ export function createComposerTools({root, messageCount}) {
         return 'inset('+cut+'px 0px 0px '+left+'px round '+edge+'px '+edge+'px 28px 28px)';
     }
     const pullOffset = f => '0 '+((1-f)*extent)+'px';
+    // Preserve the native input and its layout. Fade only the two empty glass
+    // planes as the sheet grows over the gap beside the launcher.
+    function inputPlanes() {
+        return sheet.classList.contains('ilg-sheet-wide') ? [] :
+            [...dock.querySelectorAll(':scope > .ilg-composer-glass')];
+    }
+    const blend = f => Math.min(1,Math.max(0,f*3));
+    function headerFrame(f) {
+        const cut = Math.max(0,headerHeight-extent*f);
+        return {translate:pullOffset(f), opacity:blend(f), clipPath:'inset(0 0 '+cut+'px)'};
+    }
     function paintPull(el,fraction) {
-        el.style.opacity = Math.min(1,3*fraction);
+        Object.assign(tabs.style,headerFrame(fraction));
+        const planes = inputPlanes();
+        if (planes.length) sheet.style.opacity = blend(fraction);
+        for (const plane of planes) plane.style.opacity = 1-blend(fraction);
+        el.style.opacity = blend(fraction);
         el.style.translate = sheet.firstChild.style.translate = pullOffset(fraction);
         el.style.clipPath = maskAt(fraction,false);
         sheet.style.clipPath = maskAt(fraction,true);
@@ -109,6 +128,9 @@ export function createComposerTools({root, messageCount}) {
         sheet.firstChild.style.removeProperty('translate');
         el?.style.removeProperty('clip-path');
         sheet?.style.removeProperty('clip-path');
+        sheet.style.removeProperty('opacity');
+        for (const plane of dock.querySelectorAll(':scope > .ilg-composer-glass')) plane.style.removeProperty('opacity');
+        for (const prop of ['translate','clip-path','opacity']) tabs.style.removeProperty(prop);
     }
     function wirePull(bar) {
         const grip = doc.createElement('span');
@@ -117,7 +139,8 @@ export function createComposerTools({root, messageCount}) {
         bar.prepend(grip);
         grip.addEventListener('pointerdown',event=>{
             if (!event.isPrimary || event.button || swipe || gesture || pull || closing) return;
-            const el = bar.parentElement;
+            const kind = panes.find(visible);
+            const el = kind && content(kind);
             if (!el || el.closest('[inert]')) return;
             pull = {id:event.pointerId,el,y:event.clientY,start:openFraction(),dy:0,speed:0,time:event.timeStamp};
             stopSlide();
@@ -125,6 +148,11 @@ export function createComposerTools({root, messageCount}) {
             if (motionAllowed()) paintPull(el,pull.start);
             grip.setPointerCapture(event.pointerId);
         });
+        // The grip already handles taps and flings via pointer events. A native
+        // fling here can consume the next tap on the launcher in Chromium.
+        grip.addEventListener('touchstart',event=>{
+            if (pull && event.touches.length === 1 && event.cancelable) event.preventDefault();
+        },{passive:false});
         grip.addEventListener('pointermove',event=>{
             if (pull?.id !== event.pointerId) return;
             const dy = Math.max(0,event.clientY-pull.y);
@@ -170,7 +198,7 @@ export function createComposerTools({root, messageCount}) {
     });
     const toolObserver=new MutationObserver(records=>{
         if (records.every(r => (r.type === 'attributes' && r.attributeName === 'style' && (r.target === menu('tools') || movingRows.includes(r.target) || preview?.rows?.includes(r.target)))
-            || r.target.closest?.('.ilg-composer-tabs'))) return;
+            || r.target.closest?.('.ilg-tab-space'))) return;
         toolsDirty = true;
         if(!rowsFrame)rowsFrame=win.requestAnimationFrame(()=>{
             rowsFrame=0;
@@ -212,9 +240,8 @@ export function createComposerTools({root, messageCount}) {
     function finishAnimations(){const jq=win.jQuery;if(typeof jq==='function')for(const kind of ['chat','tools'])jq(menu(kind)).stop?.(true,true);}
     function nativeClick(kind){const button=trigger(kind);if(!button)return;routing=true;try{button.click();}finally{routing=false;}}
     function focusLauncher(){(classic ? trigger(pane) : plus)?.focus({preventScroll:true});}
-    function updateBar(el, bar) {
-        const active = el.id === 'extensionsMenu' ? 'tools' : el.id === 'qr--bar' ? 'quick' : 'chat';
-        for (const button of bar.querySelectorAll('[role="tab"]')) {
+    function updateBar(active) {
+        for (const button of tabs.querySelectorAll('[role="tab"]')) {
             const kind = button.dataset.pane;
             const selected = kind === active, disabled = !available(kind);
             const index = selected ? 0 : -1;
@@ -249,7 +276,7 @@ export function createComposerTools({root, messageCount}) {
         const bounds = panel.getBoundingClientRect();
         return [...panel.children].flatMap(el => el.classList.contains('ilg-tool-group')
             ? [...el.children] : [el]).filter(el => {
-                if (el === bars.get(panel) || el.style.translate) return false;
+                if (el === slots.get(panel) || el.style.translate) return false;
                 const r = el.getBoundingClientRect();
                 return r.width && r.bottom > bounds.top && r.top < bounds.bottom;
             });
@@ -295,7 +322,7 @@ export function createComposerTools({root, messageCount}) {
             root.classList.add('ilg-qr-preview');
             decorate(panel);
             preview.search = createQuickSearch(panel);
-            preview.search.refreshEntries(bars.get(panel));
+            preview.search.refreshEntries(slots.get(panel));
         }
         const rect = panel.getBoundingClientRect();
         preview.rows = visibleRows(panel);
@@ -348,10 +375,15 @@ export function createComposerTools({root, messageCount}) {
         });
         const timing = {duration,fill:'both',easing:'linear'};
         const animation = el.animate(path.map(f=>({
-            translate:pullOffset(f),clipPath:maskAt(f,false),opacity:Math.min(1,3*f),
+            translate:pullOffset(f),clipPath:maskAt(f,false),opacity:blend(f),
         })),timing);
         const rim = sheet.firstChild.animate(path.map(f=>({translate:pullOffset(f)})),timing);
-        reveal = [animation,sheet.animate(path.map(f=>({clipPath:maskAt(f,true)})),timing),rim];
+        const planes = inputPlanes();
+        const glass = sheet.animate(path.map(f=>({
+            clipPath:maskAt(f,true),opacity:planes.length ? blend(f) : 1,
+        })),timing);
+        reveal = [animation,glass,rim,tabs.animate(path.map(headerFrame),timing)];
+        for (const plane of planes) reveal.push(plane.animate(path.map(f=>({opacity:1-blend(f)})),timing));
         syncPreviewRise();
         closing = hide;
         animation.onfinish = () => {
@@ -447,7 +479,7 @@ export function createComposerTools({root, messageCount}) {
             if (motionAllowed()) {
                 beginTravel(g.panel);
                 cancelTabSlide();
-                g.tab = tabLensGeometry(g.kind);
+                g.tab = tabLensGeometry();
                 if (g.lift) {
                     liftedPanel = g.panel;
                     g.panel.style.translate = '0 '+g.lift+'px';
@@ -510,7 +542,7 @@ export function createComposerTools({root, messageCount}) {
             win.cancelAnimationFrame(g.frame);
             paintSwipe(g);
         }
-        const from = g.tab && tabLensGeometry(g.kind);
+        const from = g.tab && tabLensGeometry();
         const painted = g.painted ?? 0;
         const adjacent = g.active && preview && {left:g.anchor.left+preview.offset-preview.x,top:g.anchor.top+g.lift};
         cancelSwipe(true);
@@ -544,7 +576,7 @@ export function createComposerTools({root, messageCount}) {
     // QR lives inside #sheld. Its synthetic swipe bubbles after pointerup,
     // when the newly opened menu may already own the sheet.
     function containQuickSwipe(event) {
-        if (sheet && !sheet.hidden && event.target.closest?.('#qr--bar') && !author(event.target)) {
+        if (sheet && !sheet.hidden && event.target.closest?.('#qr--bar,#ilg-sheet-tabs') && !author(event.target)) {
             event.stopPropagation();
         }
     }
@@ -566,22 +598,20 @@ export function createComposerTools({root, messageCount}) {
         tabSlide?.animation.cancel();
         tabSlide=null;
     }
-    function tabLensGeometry(kind){
-        const bar=bars.get(content(kind));
-        const lens=bar?.querySelector('.ilg-composer-tab-lens');
+    function tabLensGeometry(){
+        const lens=tabs?.querySelector('.ilg-composer-tab-lens');
         if(!lens)return null;
-        const track=bar.getBoundingClientRect(),rect=lens.getBoundingClientRect();
+        const track=tabs.getBoundingClientRect(),rect=lens.getBoundingClientRect();
         return track.width&&rect.width ? {lens,track,rect} : null;
     }
     function animateTabSlide(from,kind){
-        const target=tabLensGeometry(kind);
+        const target=tabLensGeometry();
         if(!from||!target||!target.lens.animate)return;
-        // Menus remain native. Carry the painted lens position across their separate tracks.
+        // The native panels switch underneath the same track.
         // Sampling the animated rect lets a rapid reversal continue where the lens is now.
-        const ratio=target.track.width/from.track.width;
-        const center=target.track.left+(from.rect.left+from.rect.width/2-from.track.left)*ratio;
+        const center=from.rect.left+from.rect.width/2;
         const distance=center-(target.rect.left+target.rect.width/2);
-        const scale=from.rect.width*ratio/target.rect.width;
+        const scale=from.rect.width/target.rect.width;
         if(Math.abs(distance)<.5 && Math.abs(scale-1)<.005)return;
         const stretch = Math.min(.065,Math.abs(distance)*.00065);
         cancelTabSlide();
@@ -636,7 +666,7 @@ export function createComposerTools({root, messageCount}) {
                 if(event.clientX<r.left||event.clientX>r.right||event.clientY<r.top||event.clientY>r.bottom)return;
             }
             capture.setPointerCapture(event.pointerId);
-            gesture={bar,lens,capture,id:event.pointerId,x:event.clientX,y:event.clientY,frame:0,moved:false};
+            gesture={bar,lens,capture,active:active.dataset.pane,id:event.pointerId,x:event.clientX,y:event.clientY,frame:0,moved:false};
         });
         bar.addEventListener('pointermove',event=>{
             const g=gesture;
@@ -672,8 +702,7 @@ export function createComposerTools({root, messageCount}) {
             win.cancelAnimationFrame(g.frame);
             g.dx=event.clientX-g.x;
             paintDrag(g);
-            const active=bar.querySelector('[aria-selected="true"]').dataset.pane;
-            const from=tabLensGeometry(active);
+            const from=tabLensGeometry();
             const next=g.preview.dataset.pane;
             endDrag();
             suppressClick=true;
@@ -684,7 +713,7 @@ export function createComposerTools({root, messageCount}) {
             if(!g||g.bar!==bar||g.id!==event.pointerId)return;
             if(type==='lostpointercapture'&&event.target!==g.capture)return;
             const active=bar.querySelector('[aria-selected="true"]').dataset.pane;
-            const from=g.moved && motionAllowed() ? tabLensGeometry(active) : null;
+            const from=g.moved && motionAllowed() ? tabLensGeometry() : null;
             endDrag();
             if(from)animateTabSlide(from,active);
         });
@@ -768,8 +797,8 @@ export function createComposerTools({root, messageCount}) {
             }
         });
         clear.addEventListener('click', () => { input.focus({preventScroll:true}); reset(); });
-        function refreshEntries(tabs) {
-            if (row.parentElement !== panel || empty.parentElement !== panel) tabs.after(row, empty);
+        function refreshEntries(slot) {
+            if (row.parentElement !== panel || empty.parentElement !== panel) slot.after(row, empty);
             const buttons = [...panel.querySelectorAll('.qr--button')].filter(button =>
                 !author(button) && !button.closest('[hidden], .displayNone, .qr--hidden'));
             const current = new Set(buttons);
@@ -815,8 +844,11 @@ export function createComposerTools({root, messageCount}) {
             const expanded = String(panes.some(visible));
             if (plus.getAttribute('aria-expanded') !== expanded) plus.setAttribute('aria-expanded', expanded);
         }
-        for(const [el,bar]of bars)updateBar(el,bar);
-        const open=panes.find(visible),bar=open&&bars.get(content(open));
+        const open=panes.find(visible);
+        if (open) {
+            updateBar(open);
+            syncTabScroll(content(open));
+        }
         syncSheet(!!open);
         prepareTools();
         if (pull && pull.el !== content(open)) {
@@ -826,7 +858,7 @@ export function createComposerTools({root, messageCount}) {
         if (swipe && !visible(swipe.kind)) cancelSwipe();
         if (!open || (slide && slide.panel !== content(open))) stopSlide();
         if (reveal.length && reveal[0].effect.target !== content(open)) cancelReveal();
-        if(gesture&&gesture.bar!==bar)endDrag();
+        if (gesture && (!open || gesture.active !== open)) endDrag();
     }
     function select(kind,{toggle=false,focus=false,dragFrom=null,release=null,velocity=0,progress=null,pullSpeed=0}={}){
         if(!enabled||!available(kind))return;
@@ -834,7 +866,7 @@ export function createComposerTools({root, messageCount}) {
         const previous=panes.find(visible), outgoing=content(previous);
         const switching=previous&&previous!==kind;
         const animate = motionAllowed() && !!content(kind)?.animate;
-        const from=motionAllowed() ? dragFrom||(switching?tabLensGeometry(previous):null) : null;
+        const from=motionAllowed() ? dragFrom||(switching?tabLensGeometry():null) : null;
         const [carry,lift] = travelOffset(outgoing);
         const fraction = progress ?? openFraction();
         const rising = switching && reveal.length && !closing;
@@ -860,7 +892,7 @@ export function createComposerTools({root, messageCount}) {
         pane=kind;focusLauncher();if(!visible(kind))nativeClick(kind);finishAnimations();
         const el=content(kind);
         // Opening a QR pane already synchronizes the live button index via setQrOpen.
-        if (el && (bars.get(el)?.parentElement !== el || (kind === 'quick' && quickSearch?.panel !== el))) decorate(el);
+        if (el && (slots.get(el)?.parentElement !== el || (kind === 'quick' && quickSearch?.panel !== el))) decorate(el);
         refresh();
         if (animate && visible(kind) && !previous) expandPanel(el,false);
         else if (animate && visible(kind) && switching) {
@@ -887,7 +919,7 @@ export function createComposerTools({root, messageCount}) {
         } else {
             if (from && visible(kind)) animateTabSlide(from,kind);
         }
-        if(focus)focusFrame=win.requestAnimationFrame(()=>{focusFrame=0;bars.get(content(kind))?.querySelector('[aria-selected="true"]')?.focus({preventScroll:true});});
+        if(focus)focusFrame=win.requestAnimationFrame(()=>{focusFrame=0;tabs?.querySelector('[aria-selected="true"]')?.focus({preventScroll:true});});
     }
     function launcherClick(event){if(routing||!enabled)return;event.preventDefault();event.stopImmediatePropagation();select(!classic&&available(pane)?pane:'chat',{toggle:true});}
     function toolsClick(event){if(routing||!enabled)return;event.preventDefault();event.stopImmediatePropagation();select('tools',{toggle:true});}
@@ -905,44 +937,96 @@ export function createComposerTools({root, messageCount}) {
         if (quickSearch && target === quickSearch.input && target.value) {
             event.preventDefault(); event.stopPropagation(); quickSearch.reset(); return;
         }
-        if(!panes.some(kind=>visible(kind)&&(menu(kind)?.contains(target)||trigger(kind)?.contains(target)||plus?.contains(target))))return;
+        if(!tabs.contains(target)&&!panes.some(kind=>visible(kind)&&(menu(kind)?.contains(target)||trigger(kind)?.contains(target)||plus?.contains(target))))return;
         if(target.closest?.('dialog,[role="dialog"],[role="alertdialog"],[data-nvwa-style="author"],.ctx-menu,.select2-container'))return;
         event.preventDefault();
         event.stopPropagation();
         if (!closing) select(panes.find(visible),{toggle:true});
     }
+    // One track stays mounted while ST swaps its independently positioned menus.
+    // Each scrollport only owns a spacer and the blur over its scrolling rows.
+    function createTabs() {
+        const bar = doc.createElement('div');
+        bar.className = 'ilg-composer-tabs';
+        bar.id = 'ilg-sheet-tabs';
+        bar.setAttribute('role','tablist');
+        bar.setAttribute('aria-label','输入工具');
+        const lens = doc.createElement('span');
+        lens.className = 'ilg-composer-tab-lens';
+        lens.setAttribute('aria-hidden','true');
+        bar.append(lens);
+        wirePull(bar);
+        wireDrag(bar,lens);
+        for (const kind of panes) {
+            const button = doc.createElement('button');
+            button.type = 'button';
+            button.dataset.pane = kind;
+            button.textContent = labels[kind];
+            button.setAttribute('role','tab');
+            button.id = 'ilg-composer-tab-'+kind+'-'+kind;
+            button.setAttribute('aria-controls',kind==='chat'?'options':kind==='tools'?'extensionsMenu':'qr--bar');
+            button.addEventListener('click', event=>{
+                event.preventDefault();
+                event.stopImmediatePropagation();
+                if (!visible(kind) || closing) select(kind,{focus:true});
+            });
+            bar.append(button);
+        }
+        bar.addEventListener('keydown',event=>{
+            // The shared tabs sit outside the native menus in document order.
+            if (event.key === 'Tab' && !event.shiftKey) {
+                const panel = content(panes.find(visible));
+                const first = [...panel.querySelectorAll('button,input,select,textarea,a[href],[tabindex]')]
+                    .find(el=>el.tabIndex >= 0 && !el.disabled && el.offsetWidth && !el.closest('[inert]'));
+                if (first) {
+                    event.preventDefault();
+                    first.focus();
+                }
+                return;
+            }
+            if (!['ArrowLeft','ArrowRight','Home','End'].includes(event.key)) return;
+            event.preventDefault();
+            event.stopPropagation();
+            const choices = panes.filter(available), i = choices.findIndex(visible);
+            select(event.key==='Home'?choices[0]:event.key==='End'?choices.at(-1):
+                choices[(i+(event.key==='ArrowLeft'?-1:1)+choices.length)%choices.length],{focus:true});
+        });
+        return bar;
+    }
+    function syncTabScroll(panel) {
+        const offset = Math.max(0,Math.min(headerHeight,panel.scrollTop))+'px';
+        if (tabs.style.getPropertyValue('--ilg-tab-scroll') !== offset) tabs.style.setProperty('--ilg-tab-scroll',offset);
+    }
     function updateTrackScroll(event){
         const panel=event.currentTarget;
-        bars.get(panel)?.classList.toggle('ilg-composer-tabs-scrolled',panel.scrollTop>1);
+        slots.get(panel)?.classList.toggle('ilg-composer-tabs-scrolled',panel.scrollTop>1);
+        if (panel.closest('.ilg-composer-open')) syncTabScroll(panel);
     }
     function decorate(el){
         if(!enabled||!el.matches('#options .options-content,#extensionsMenu,#qr--bar')||author(el))return;
-        let bar=bars.get(el);
-        if(!bar){
-            bar=doc.createElement('div');bar.className='ilg-composer-tabs';bar.setAttribute('role','tablist');bar.setAttribute('aria-label','输入工具');
-            const lens=doc.createElement('span');lens.className='ilg-composer-tab-lens';lens.setAttribute('aria-hidden','true');bar.append(lens);
-            wirePull(bar);
-            wireDrag(bar,lens);
-            for(const kind of panes){const b=doc.createElement('button');b.type='button';b.dataset.pane=kind;b.textContent=labels[kind];b.setAttribute('role','tab');b.id='ilg-composer-tab-'+(el.id==='extensionsMenu'?'tools':el.id==='qr--bar'?'quick':'chat')+'-'+kind;b.setAttribute('aria-controls',kind==='chat'?'options':kind==='tools'?'extensionsMenu':'qr--bar');b.addEventListener('click',event=>{event.preventDefault();event.stopImmediatePropagation();select(kind,{focus:true});});bar.append(b);}
-            bar.addEventListener('keydown',event=>{if(!['ArrowLeft','ArrowRight','Home','End'].includes(event.key))return;event.preventDefault();event.stopPropagation();const choices=panes.filter(available),active=el.id==='extensionsMenu'?'tools':el.id==='qr--bar'?'quick':'chat',i=choices.indexOf(active);select(event.key==='Home'?choices[0]:event.key==='End'?choices.at(-1):choices[(i+(event.key==='ArrowLeft'?-1:1)+choices.length)%choices.length],{focus:true});});bars.set(el,bar);
+        let slot=slots.get(el);
+        if(!slot){
+            slot=doc.createElement('div');
+            slot.className='ilg-tab-space';
+            slot.setAttribute('aria-hidden','true');
+            slots.set(el,slot);
             el.addEventListener('scroll',updateTrackScroll,{passive:true});
         }
-        bar.classList.toggle('ilg-composer-tabs-scrolled',el.scrollTop>1);
-        updateBar(el,bar);if(bar.parentElement!==el)el.prepend(bar);
+        slot.classList.toggle('ilg-composer-tabs-scrolled',el.scrollTop>1);
+        if(slot.parentElement!==el)el.prepend(slot);
         if (el.id === 'qr--bar' && visible('quick')) {
             if (quickSearch?.panel !== el) {
                 quickSearch?.release(); quickSearch = createQuickSearch(el);
             }
-            quickSearch.refreshEntries(bar);
+            quickSearch.refreshEntries(slot);
         }
     }
     function release(el){
         el.querySelector('#option_select_chat')?.removeAttribute('data-ilg-count');
         if (quickSearch?.panel === el) { quickSearch.release(); quickSearch = null; }
-        const bar=bars.get(el);
-        if(bar&&gesture?.bar===bar)endDrag();
+        const slot=slots.get(el);
         el.removeEventListener('scroll',updateTrackScroll);
-        bar?.remove(); bars.delete(el);
+        slot?.remove(); slots.delete(el);
         if(el===menu('tools')){toolObserver.disconnect();clearToolLayout();}
     }
     function ownAttribute(el,name,value){saved.push({el,name,before:el.getAttribute(name),value});el.setAttribute(name,value);}
@@ -957,7 +1041,7 @@ export function createComposerTools({root, messageCount}) {
             quickTrigger?.removeEventListener('click',quickClick,true);quickTrigger=null;
             plus?.removeEventListener('click',launcherClick,true);wand?.removeEventListener('click',toolsClick,true);doc.removeEventListener('keydown',keydown,true);
             finishAnimations();for(const kind of panes)if(visible(kind))nativeClick(kind);finishAnimations();enabled=false;root.classList.remove('ilg-merged-tools','ilg-tool-panels');
-            for(const el of [...bars.keys()])release(el);for(const kind of panes)menu(kind)?.classList.remove('ilg-composer-open');clearToolLayout();
+            for(const el of [...slots.keys()])release(el);for(const kind of panes)menu(kind)?.classList.remove('ilg-composer-open');clearToolLayout();
             for(const item of saved)if(item.el.getAttribute(item.name)===item.value||item.name==='aria-expanded'){if(item.before===null)item.el.removeAttribute(item.name);else item.el.setAttribute(item.name,item.before);}saved=[];plus=null;wand=null;return;
         }
         plus=doc.getElementById('options_button');wand=doc.getElementById('extensionsMenuButton');

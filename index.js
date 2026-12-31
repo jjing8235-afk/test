@@ -43,7 +43,7 @@ window.__ilgLoaded = new URL('.', import.meta.url).pathname;
 let studioUI = null;
 let flickerCapture = null, flickerReport = null;
 const MODULE = 'iosLiquidGlass';
-const BUILD_VERSION = '2.1.1-test.16-mix.16';
+const BUILD_VERSION = '2.1.1-test.16-mix.17';
 const MAX_INNER_GLASS_BLUR = 16;
 const ENGINE_NAMES = Object.freeze({performance:'御风性能引擎',refraction:'棱光折射引擎'});
 const NS = 'http://www.w3.org/2000/svg';
@@ -3349,7 +3349,7 @@ document.getElementById('form_sheld').addEventListener('click', e => {
 });
 document.addEventListener('pointerdown', e => {
     if (!root.classList.contains('ilg-qr-open')) return;
-    if ((root.classList.contains('ilg-merged-tools') && document.getElementById('options_button')?.contains(e.target)) || qrBar()?.contains(e.target) || qrToggle.contains(e.target) || e.target.closest?.('.ctx-menu, .list-group')) return;
+    if ((root.classList.contains('ilg-merged-tools') && document.getElementById('options_button')?.contains(e.target)) || e.target.closest?.('#ilg-sheet-tabs') || qrBar()?.contains(e.target) || qrToggle.contains(e.target) || e.target.closest?.('.ctx-menu, .list-group')) return;
     setQrOpen(false);
 }, true);
 document.addEventListener('keydown', e => { if (e.key === 'Escape') setQrOpen(false); });
