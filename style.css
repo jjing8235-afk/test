@@ -7107,13 +7107,27 @@ html.ilg.ilg-sheet-open body #ilg-sheet {
     width: var(--ilg-sheet-w);
     height: calc(var(--ilg-sheet-h) + var(--ilg-sheet-input));
     border-radius: 31px 31px 28px 28px;
+    --ilg-rim-edge:#e9eeff2b;
+    --ilg-rim-shade:#0c071f65;
+    --ilg-rim-glow:#dbeaff36;
+    --ilg-rim-bounce:#ffe4ce26;
     background:
+        radial-gradient(ellipse 74px 18px at 90% 100%,var(--ilg-rim-bounce),transparent),
+        radial-gradient(ellipse 14px 67px at 0 98%,#c0dbff17,transparent),
         radial-gradient(ellipse 85% 52% at 2% -8%,#fff2,transparent 73%),
         radial-gradient(ellipse 62% 65% at 110% 106%,#ffffff0f,transparent 89%),
         linear-gradient(153deg,var(--ilg-sheet-fade),transparent 54%),
         var(--ilg-sheet-base);
-    box-shadow: inset 0 -1px 2px #ffffff36,
-        inset 0 0 0 1px #fff2, inset 1px 2px 6px #ffffff0f, 0 14px 40px -9px var(--ilg-sheet-shadow);
+    box-shadow: inset 0 0 0 .8px var(--ilg-rim-edge),
+        inset 0 0 2px 2px #ffffff10, inset 0 0 7px 1.8px var(--ilg-rim-shade),
+        inset 0 0 15px #eeeaff16,
+        0 2px 5px -1px #08061c26, 0 14px 40px -9px var(--ilg-sheet-shadow);
+}
+html.ilg.ilg-sheet-open.ilg-light body #ilg-sheet {
+    --ilg-rim-edge:#ffffffd9;
+    --ilg-rim-shade:#3f36543a;
+    --ilg-rim-glow:#fffffff5;
+    --ilg-rim-bounce:#fffcf7d9;
 }
 html.ilg.ilg-sheet-open body #ilg-sheet.ilg-sheet-wide {
     height:var(--ilg-sheet-h);
@@ -7126,26 +7140,61 @@ html.ilg.ilg-sheet-open body #ilg-sheet.ilg-sheet-wide {
         -webkit-backdrop-filter:blur(18px) saturate(1.28);
     }
 }
+/* The existing pull animation moves this top edge. Side and bottom reflections stay on the sheet. */
 html.ilg.ilg-sheet-open body #ilg-sheet > span {
-    position:absolute;inset:0 0 auto;
-    height:34px;
-    border-radius:31px 31px 0 0;
-    box-shadow:inset 0 1.4px 1px var(--ilg-sheet-shine);
-    background:linear-gradient(177deg,#ffffff12,transparent 56%);
-    mask:linear-gradient(black 12%,transparent 100%);
+    position:absolute;
+    inset:0 0 auto;
+    height:76px;
+    border-radius:inherit;
+    border-bottom-left-radius:0;
+    border-bottom-right-radius:0;
+    box-shadow:inset 0 1px 1px #ffffff30;
+    background:
+        radial-gradient(ellipse 85px 21px at 27px 0,var(--ilg-rim-glow),transparent),
+        radial-gradient(ellipse 15px 42px at 100% 23px,var(--ilg-rim-bounce),transparent),
+        linear-gradient(180deg,#ffffff15,transparent 12px);
+    -webkit-mask:linear-gradient(#000 42%,transparent);
+    mask:linear-gradient(#000 42%,transparent);
 }
+/* Inner reflection tapers away before the arc meets either straight edge. */
+html.ilg.ilg-sheet-open body #ilg-sheet > span::after {
+    content:'';
+    position:absolute;
+    inset:0 auto auto 0;
+    width:32px;
+    height:32px;
+    background:radial-gradient(circle at 31px 31px,transparent 24px,#b8ddff40 27px,#f6fbffc2 28.5px,transparent 30px);
+    -webkit-mask:radial-gradient(circle at 13px 9px,#000 3px,transparent 20px);
+    mask:radial-gradient(circle at 13px 9px,#000 3px,transparent 20px);
+}
+html.ilg.ilg-sheet-open body #ilg-sheet > span::before,
 html.ilg.ilg-sheet-open body #ilg-sheet::before {
     content:'';
     position:absolute;
     inset:0;
-    padding:1.3px;
+    padding:1.8px;
     border-radius:inherit;
-    background:linear-gradient(134deg,#fff 0%,#ffffff52 15%,transparent 29%,#ffffff14 53%,transparent 68%,#ffffff9c 92%,#fff);
     -webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);
     mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);
     -webkit-mask-composite:xor;
     mask-composite:exclude;
 }
+html.ilg.ilg-sheet-open body #ilg-sheet > span::before {
+    background:
+        radial-gradient(circle at 15px 5px,#fff 3px,#e9f6ffce 10px,#b2d8ff4a 19px,transparent 36px),
+        radial-gradient(ellipse 115px 2.7px at 49px 0,#fff,transparent),
+        radial-gradient(ellipse 18px 34px at right 4px top 23px,#fff8ecc4,#ffe7d630 60%,transparent),
+        linear-gradient(180deg,#ffffff58,transparent 1.4px);
+}
+html.ilg.ilg-sheet-open body #ilg-sheet::before {
+    background:
+        radial-gradient(ellipse 22px 30px at right 12px bottom 8px,#fff8edd6,#ffdfc551 57%,transparent),
+        radial-gradient(ellipse 135px 2px at 84% 100%,#ffe7d5b5,transparent),
+        radial-gradient(ellipse 17px 32px at 4px calc(100% - 14px),#cce5ff7d,transparent),
+        linear-gradient(0deg,#ffffff66,transparent 1.6px),
+        linear-gradient(90deg,#b6daff21,transparent 1.2px calc(100% - 1.2px),#ffe0df1c);
+}
+
 html.ilg.ilg-sheet-open body #ilg-sheet:not(.ilg-sheet-wide)::after {
     content:'';
     position:absolute;

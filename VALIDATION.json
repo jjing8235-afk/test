@@ -1,9 +1,9 @@
 {
-  "currentVersion": "2.1.1-test.16-mix.19",
-  "currentDisplayVersion": "2.1.1-test.16-mix.19",
+  "currentVersion": "2.1.1-test.16-mix.20",
+  "currentDisplayVersion": "2.1.1-test.16-mix.20",
   "mixPreview": {
-    "baseCommit": "785be01d88e9bb39ddb3ca180d6be954fc5d2a47",
-    "scope": "Isolated SillyTavern 1.19.1 in Edge with emulated Android touch. Verified floor label and box centers at 320, 360 and 390 CSS px on first open, scroll, click to latest, and avatar/top switching. Checked reload at 360 x 744 DPR 4. Used simulated message IDs 0 and 12345. No physical phone or TT test."
+    "baseCommit": "59409377315cdcc2703cca3f6ddf51f97fad13be",
+    "scope": "Isolated SillyTavern 1.19.1 in Edge. Checked light and dark sheet highlights, stable input and tab geometry, switching and draft preservation in six simulated layouts including reduced motion. Tested drag, rebound and reopening with emulated touch. No physical phone or TT test."
   },
   "verification2_1_1_test_15": {
     "version": "2.1.1-test.15",
