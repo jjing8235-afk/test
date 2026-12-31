@@ -6508,6 +6508,16 @@ html.ilg.ilg-merged-tools body #form_sheld #nonQRFormItems {
     border-radius: 28px;
 }
 html.ilg.ilg-merged-tools body #form_sheld #nonQRFormItems > :is(#leftSendForm,#send_textarea,#rightSendForm) { position:relative;z-index:1; }
+/* Keep the mobile composer foreground on stable layers. Otherwise, when the
+   plus rotation ends, Chromium can merge the text and send controls into the
+   rotating icon's old layer and leave the glass empty for a frame. */
+html.ilg.ilg-mobile.ilg-tool-panels body #nonQRFormItems > :is(#send_textarea,#rightSendForm) {
+    will-change: opacity;
+}
+html.ilg.ilg-mobile.ilg-merged-tools body #nonQRFormItems #options_button,
+html.ilg.ilg-mobile.ilg-merged-tools body #nonQRFormItems #options_button::before {
+    will-change: transform;
+}
 html.ilg.ilg-merged-tools body #form_sheld #nonQRFormItems #leftSendForm { grid-column:1;grid-row:1;flex:0 0 auto;min-width:44px;width:auto;margin:0 0 0 6px;align-self:flex-end;padding:0 0 5px; }
 html.ilg.ilg-merged-tools body #form_sheld #nonQRFormItems #leftSendForm > #options_button {
     display:flex;align-items:center;justify-content:center;
@@ -7172,6 +7182,8 @@ html.ilg.ilg-tool-panels.ilg-qrfold:is(.ilg-qr-open,.ilg-qr-preview) body #form_
 }
 html.ilg.ilg-sheet-open body :is(#options,#extensionsMenu) {
     position:fixed !important;
+    /* Place the menus just above #sheld (30), below plugin popups. */
+    z-index:31;
     inset: var(--ilg-sheet-y) auto auto var(--ilg-sheet-x) !important;
     transform:none !important;
     margin:0 !important;
@@ -7325,7 +7337,7 @@ html.ilg.ilg-sheet-open body > #ilg-sheet-tabs {
     --ilg-tray-accent:var(--ilg-sheet-ink);
     display:flex;
     position:fixed;
-    z-index:30000;
+    z-index:32;
     top:var(--ilg-sheet-y);
     left:calc(var(--ilg-sheet-x) + var(--ilg-sheet-gutter));
     width:calc(var(--ilg-sheet-w) - 2 * var(--ilg-sheet-gutter));

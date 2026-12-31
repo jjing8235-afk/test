@@ -1,9 +1,9 @@
 {
-  "currentVersion": "2.1.1-test.16-mix.17",
-  "currentDisplayVersion": "2.1.1-test.16-mix.17",
+  "currentVersion": "2.1.1-test.16-mix.18",
+  "currentDisplayVersion": "2.1.1-test.16-mix.18",
   "mixPreview": {
-    "baseCommit": "d251deb960a6927fc75a3fdd0cb809d83fdf5a6e",
-    "scope": "Isolated SillyTavern 1.19.1, Edge with emulated touch and mouse. Checked input geometry and wrapping, persistent tabs, rapid switching, swipe, pull, Escape, search, split/unified/classic layouts, both themes and reduced motion. No physical phone or TT test."
+    "baseCommit": "44e7f28cfd8f0f167ff72d5bf022dbdb1b6eca39",
+    "scope": "Isolated SillyTavern 1.19.1 in Edge, emulated Android touch. Observed layer identities and foreground pixels through repeated opening and closing with an empty input and a two-line draft. Checked overlay hit targets with simulated plugin popups. No physical phone, original recall plugin or TT test."
   },
   "verification2_1_1_test_15": {
     "version": "2.1.1-test.15",
