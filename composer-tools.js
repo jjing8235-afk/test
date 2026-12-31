@@ -256,6 +256,27 @@ export function createComposerTools({root, messageCount}) {
     // Use separate animations for the rim and the native content.
     let swipe = null, slide = null, blockedTap = null, preview = null, closing = false;
     let movingPanel = null, movingRows = [], liftedPanel = null;
+    // Quick replies live inside the native form. Updating their style attributes
+    // every frame can invalidate the whole chat. Keep the same spring and offset
+    // for both drags and taps, and retire only our own effects on interruption.
+    const quickOffsets = new WeakMap();
+    function moveRows(panel, rows, translate) {
+        const quick = panel.id === 'qr--bar' && win.KeyframeEffect?.prototype.setKeyframes;
+        for (const row of rows) {
+            const current = quick && quickOffsets.get(row);
+            if (!current && (!quick || !row.animate || author(row))) {
+                row.style.translate = translate;
+                continue;
+            }
+            const frames = [{translate}, {translate}];
+            if (current && current.playState !== 'idle') current.effect.setKeyframes(frames);
+            else {
+                const effect = row.animate(frames, {duration:1, fill:'both'});
+                effect.pause();
+                quickOffsets.set(row, effect);
+            }
+        }
+    }
     let handoff = null;
     function springProgress(t,v) {
         if (t >= 1) return 1;
@@ -286,8 +307,17 @@ export function createComposerTools({root, messageCount}) {
         movingPanel = null;
         movingRows = [];
     }
+    function clearRows(rows) {
+        for (const row of rows) {
+            const effect = quickOffsets.get(row);
+            if (effect) {
+                effect.cancel();
+                quickOffsets.delete(row);
+            } else row.style.removeProperty('translate');
+        }
+    }
     function clearDragPosition() {
-        for (const row of movingRows) row.style.removeProperty('translate');
+        clearRows(movingRows);
         liftedPanel?.style.removeProperty('translate');
         liftedPanel = null;
     }
@@ -302,7 +332,7 @@ export function createComposerTools({root, messageCount}) {
         const {host, inert, rows, search} = preview;
         preview.rise?.cancel();
         preview = null;
-        for (const row of rows) row.style.removeProperty('translate');
+        clearRows(rows);
         search?.release();
         host.classList.remove('ilg-page-preview');
         host.inert = inert;
@@ -407,7 +437,7 @@ export function createComposerTools({root, messageCount}) {
         function paint(t) {
             const remaining = 1 - springProgress(t,v);
             const shift = x*remaining+'px 0';
-            for (const row of movingRows) row.style.translate = shift;
+            moveRows(el, movingRows, shift);
             if (y) {
                 liftedPanel = el;
                 el.style.translate = '0 '+y*remaining+'px';
@@ -415,7 +445,7 @@ export function createComposerTools({root, messageCount}) {
             if (outgoing) {
                 const left = exit.end+(exit.x-exit.end)*remaining;
                 const top = outgoing.y+(exit.y-outgoing.y)*remaining;
-                for (const row of outgoing.rows) row.style.translate = left+'px '+top+'px';
+                moveRows(outgoing.panel, outgoing.rows, left+'px '+top+'px');
             }
         }
         function tick(now) {
@@ -506,10 +536,10 @@ export function createComposerTools({root, messageCount}) {
             const p = showPreview(adjacent,g.anchor);
             if (p) {
                 p.offset = p.x+g.painted+direction*(g.width+12);
-                for (const row of p.rows) row.style.translate = p.offset+'px '+(p.y+g.lift)+'px';
+                moveRows(p.panel, p.rows, p.offset+'px '+(p.y+g.lift)+'px');
             }
         }
-        for (const row of movingRows) row.style.translate = g.painted+'px 0';
+        moveRows(g.panel, movingRows, g.painted+'px 0');
         if (g.tab) {
             const step = g.tab.track.width/3;
             const delta = adjacent ? panes.indexOf(adjacent)-panes.indexOf(g.kind) : 0;

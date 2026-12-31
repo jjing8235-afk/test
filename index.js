@@ -43,7 +43,7 @@ window.__ilgLoaded = new URL('.', import.meta.url).pathname;
 let studioUI = null;
 let flickerCapture = null, flickerReport = null;
 const MODULE = 'iosLiquidGlass';
-const BUILD_VERSION = '2.1.1-test.16-mix.20';
+const BUILD_VERSION = '2.1.1-test.16-mix.21';
 const MAX_INNER_GLASS_BLUR = 16;
 const ENGINE_NAMES = Object.freeze({performance:'御风性能引擎',refraction:'棱光折射引擎'});
 const NS = 'http://www.w3.org/2000/svg';
@@ -877,7 +877,11 @@ const root = document.documentElement;
 const composerTools = createComposerTools({root, messageCount: () => SillyTavern.getContext().chat?.length});
 const lightScope = createLightScope(root);
 const webGlass = createLiquidGlassWeb();
-const reflections = createGlassReflections({ stableInput: ttMobile && androidHost });
+const reflections = createGlassReflections({
+    stableInput: ttMobile && androidHost,
+    resizeInput: androidHost && !ttMobile,
+    stableMessages: () => androidHost && browserST && !S.refractMes && S.bubbleStyle === 'double',
+});
 const lighting = createGlassLighting({
     onPoint(point) {
         lightScope.update(point);
@@ -3864,12 +3868,17 @@ let formResizeRaf = 0;
 // A non-inherited length limits wrap/unwrap to the surfaces that use it.
 // Keep the original inherited variable for hosts without typed properties.
 function formHeightStyle() {
-    if (globalThis.__TAURITAVERN_HOST__?.platform !== 'android' || !globalThis.CSS?.registerProperty) return root.style;
+    // With message refraction disabled, keep the original inherited height at
+    // startup. Scoping it there can shift a cropped bubble rim when scrolling.
+    if (!globalThis.CSS?.registerProperty || !(ttAndroid || (browserST && androidHost && S.refractMes))) return root.style;
+    // Start at the merged composer's CSS minimum until the first measured height.
+    const initialHeight = browserST && S.composerLayout !== 'classic' ? 54 : 64;
     const sheet = document.createElement('style');
     sheet.textContent = `
-        @property --ilg-form-h { syntax: "<length>"; inherits: false; initial-value: 64px; }
-        html.ilg.ilg-tt-android :is(#chat, #options .options-content, #extensionsMenu, #qr--bar,
-            .ilg-scrim-bottom, #top-settings-holder > .drawer > .drawer-content, #chat > .ilg-recent) {}`;
+        @property --ilg-form-h { syntax: "<length>"; inherits: false; initial-value: ${initialHeight}px; }
+        html.ilg.ilg-mobile :is(#chat, #options .options-content, #extensionsMenu, #qr--bar,
+            .ilg-scrim-bottom, #top-settings-holder > .drawer > :is(.drawer-content, .fillLeft, .fillRight),
+            #chat > .ilg-recent) {}`;
     document.head.append(sheet);
     const rule = sheet.sheet?.cssRules[1];
     if (!rule?.style) { sheet.remove(); return root.style; }

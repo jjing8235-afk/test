@@ -6825,6 +6825,8 @@ html.ilg body #loader.splash-screen.ilg-startup #load-spinner { transition: none
     html.ilg.ilg-float body:not(.movingUI):not(.waifuMode) {
         --sheldWidth: 100dvw;
         --ilg-tablet-top: calc(var(--topBarBlockSize) + var(--ilg-gap) * 2);
+    }
+    html.ilg.ilg-float body:not(.movingUI):not(.waifuMode) #top-settings-holder > .drawer > :is(.drawer-content, .fillLeft, .fillRight) {
         --ilg-tablet-room: max(140px, calc(100dvh - var(--ilg-tablet-top) - var(--ilg-form-h) - var(--ilg-gap) * 3 - var(--ilg-kb, 0px)));
     }
     html.ilg.ilg-float body:not(.movingUI):not(.waifuMode) #top-settings-holder > .drawer > .drawer-content {

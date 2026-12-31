@@ -1,9 +1,9 @@
 {
-  "currentVersion": "2.1.1-test.16-mix.20",
-  "currentDisplayVersion": "2.1.1-test.16-mix.20",
+  "currentVersion": "2.1.1-test.16-mix.21",
+  "currentDisplayVersion": "2.1.1-test.16-mix.21",
   "mixPreview": {
-    "baseCommit": "59409377315cdcc2703cca3f6ddf51f97fad13be",
-    "scope": "Isolated SillyTavern 1.19.1 in Edge. Checked light and dark sheet highlights, stable input and tab geometry, switching and draft preservation in six simulated layouts including reduced motion. Tested drag, rebound and reopening with emulated touch. No physical phone or TT test."
+    "baseCommit": "ed670fa1f54d42abdc0c7a50f6afb2b1b1b15f06",
+    "scope": "Compared with mix.20 in isolated SillyTavern 1.19.1 using Edge 159. Tested simulated Android wrapping, 120-message scrolling, sheet transitions, touch reversal, drafts, overlay hit testing and floor centering. No physical phone, IME or TT device tests."
   },
   "verification2_1_1_test_15": {
     "version": "2.1.1-test.15",
