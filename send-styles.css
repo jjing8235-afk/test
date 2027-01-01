@@ -1,157 +1,304 @@
-/* Shared finishes for the composer and its live swatches. */
-[data-nv-send] {
-    --nv-send-film: linear-gradient(transparent,transparent);
-    --nv-send-glint: conic-gradient(transparent 50%,#fff9 74%,transparent 84%);
-    --nv-send-halo: #eff7ff45;
-    --nv-send-motion: nv-send-turn 2.6s linear infinite;
-    --nv-send-angle: -45deg;
-    --nv-send-opacity: .82;
-}
-[data-nv-send=moon], [data-nv-send=legacy] {
-    --nv-send-film: radial-gradient(ellipse at 12% 28%,#99deff80,transparent 51%),
-        radial-gradient(ellipse at 85% 23%,#ffc2e375,transparent 50%),
-        radial-gradient(ellipse at 70% 100%,#ffdc9575,transparent 46%);
-    --nv-send-glint: conic-gradient(from 55deg,#ffd28e99,transparent 25%,#d2faffb0,transparent 78%,#ffd28e99);
-    --nv-send-halo: #f9d8b777;
-    --nv-send-opacity: .68;
-}
-[data-nv-send=pearl] {
-    --nv-send-film: radial-gradient(ellipse 65% 40% at 30% 10%,#fff9,transparent),
-        linear-gradient(135deg,#91ceff7a,transparent 46%,#ff9dcc59 72%,#fff9);
-    --nv-send-glint: conic-gradient(from 130deg,#ffd7f0,transparent 25%,#93daffcc,transparent 75%,#ffd7f0);
-    --nv-send-halo: #fcbad66b;
-    --nv-send-motion: nv-send-turn 3.4s linear reverse infinite;
-    --nv-send-opacity: .96;
-}
-[data-nv-send=eclipse] {
-    --nv-send-film: radial-gradient(circle at 72% 70%,#e19e372a,transparent 68%);
-    --nv-send-glint: radial-gradient(circle at 38% 42%,transparent 53%,#ffc25e75 56%,#ffedbb 61%,#e4aa57 68%);
-    --nv-send-halo: #ffc45d66;
-}
-[data-nv-send=drop] {
-    --nv-send-film: radial-gradient(ellipse 17% 8% at 29% 15%,#fff,transparent),
-        radial-gradient(ellipse at 54% 89%,#85f7ff8a,transparent 44%),linear-gradient(150deg,#65c5ff66,transparent);
-    --nv-send-glint: radial-gradient(ellipse 55% 28% at 46% 86%,#e7ffffcc,transparent);
-    --nv-send-halo: #77e8ffa6;
-    --nv-send-motion: nv-send-tide 1.55s ease-in-out infinite alternate;
-}
-[data-nv-send=ice] {
-    --nv-send-film: conic-gradient(from 18deg at 45% 42%,#86cbff42 0 12%,#a6fbff66 12% 21%,#759add44 21% 37%,
-        #bff6ff55 37% 46%,#99beff38 46% 62%,#71c3f860 62% 78%,#fff4 78% 89%,#86cbff42 89%),
-        linear-gradient(38deg,transparent 32%,#fff7 33%,transparent 34% 70%,#fff8 71%,transparent 72%);
-    --nv-send-glint: repeating-conic-gradient(from 12deg,#edffffdc,transparent 18deg,#8beeff77 39deg,transparent 40deg 60deg);
-    --nv-send-halo: #96e7ff93;
-    --nv-send-motion: nv-send-turn 5s linear infinite;
-}
-[data-nv-send=silver] {
-    --nv-send-film: linear-gradient(164deg,#fff9,#8691a359 23%,#f3fcff88 35%,transparent 39% 58%,#56657a77 61%,#fff9 78%,#6f8099a3);
-    --nv-send-glint: linear-gradient(112deg,transparent 31%,#fbfeffef 47%,#6c82a390 54%,transparent 69%);
-    --nv-send-motion: nv-send-silver 2.3s ease-in-out infinite alternate;
-}
-[data-nv-send=orbit] {
-    --nv-send-film: radial-gradient(circle at 32% 22%,#87abf1aa,transparent 57%),linear-gradient(140deg,transparent,#5669b781);
-    --nv-send-glint: radial-gradient(circle at 91% 25%,#fff 3%,#ffe7b5 5%,transparent 10%);
-    --nv-send-halo: #9eaaff92;
-}
-[data-nv-send=glow] {
-    --nv-send-film: radial-gradient(circle,transparent 43%,#fff0b158 66%,#fff4cc);
-    --nv-send-glint: linear-gradient(144deg,#fff7c8,transparent 30% 66%,#ffde91);
-    --nv-send-motion: nv-send-tide 1s ease-in-out infinite alternate;
-    --nv-send-halo: #ffdf99b0;
-    --nv-send-opacity: .57;
-}
-[data-nv-send=split] {
-    --nv-send-film: radial-gradient(ellipse at 12% 48%,#a3e4ef66,transparent 62%);
-    --nv-send-glint: radial-gradient(circle at 10% 50%,#fff9,transparent 31%);
-    --nv-send-motion: nv-send-split 1.9s cubic-bezier(.42,0,.18,1) infinite;
-    --nv-send-opacity: .68;
-}
-[data-nv-send=classic] { --nv-send-angle:-90deg; }
-
+/* All optics are decorative. Leave visibility and the stop hit target to the host. */
+.nv-orb { display:none; }
 @media (forced-colors:none) {
-    :is(html.ilg[data-nv-send] body #form_sheld #send_form #nonQRFormItems #rightSendForm > :is(#send_but,#mes_stop), #ilg-studio .nv-sample) {
-        --nv-send-rim:inset .7px 1px 1.4px #ffff, inset -1px -1px 2px #fff9, inset 0 -3px 5px #576a8842;
+    html.ilg[data-nv-send] body #form_sheld #send_form #nonQRFormItems #rightSendForm > :is(#send_but,#mes_stop),
+    #ilg-studio .nv-sample {
         border:0;
         box-sizing:border-box;
         isolation:isolate;
-        background:var(--nv-send-film),color-mix(in srgb,var(--nv-send-base,#f5f8ff) calc(var(--nv-send-opacity) * 100%),transparent);
+        overflow:visible;
+        background:transparent;
         color:var(--nv-send-ink,#132033);
-        box-shadow:var(--nv-send-rim),0 3px 7px -3px #0a132c66,0 0 8px var(--nv-send-halo);
+        box-shadow:none;
     }
     html.ilg[data-nv-tint=dark] #rightSendForm > :is(#send_but,#mes_stop),
     html.ilg[data-nv-tint=auto] #rightSendForm > :is(#send_but,#mes_stop)[data-ilg-input-tone=dark],
     html.ilg.ilg-light[data-nv-tint=auto] #rightSendForm > :is(#send_but,#mes_stop):not([data-ilg-input-tone=light]),
     #ilg-studio .nv-send-picker:is([data-nv-tint=dark],[data-nv-tint=auto][data-auto=dark]) .nv-sample {
-        --nv-send-base:#090d17;
         --nv-send-ink:#fffaf0;
+        --nv-glass-base:#050b1bd1;
+        --nv-solid:#0b0c0f;
+        --nv-silver:#151c29;
+        --nv-eclipse-rim:#ffe4a0;
+        --nv-glow-arc:#ffdfa5;
+        --nv-prism:#102947;
+        --nv-contrast:#080d1bc4;
+        --nv-moon-face:initial;
+        --nv-pearl-face:initial;
+        --nv-orbit-face:initial;
+        --nv-eclipse-face:initial;
     }
-    html.ilg.ilg-send-lens[data-nv-send]:not([data-nv-send=classic]) body:not(.no-blur) #rightSendForm > :is(#send_but,#mes_stop) {
+    html.ilg[data-nv-send] #rightSendForm, #ilg-studio .nv-send-picker {
+        --nv-eclipse-face:radial-gradient(circle at 37% 36%,#fffdf8,#f7edda 71%,#d9b974);
+        --nv-orbit-face:radial-gradient(ellipse at 33% 20%,#fff,#c0d7ff 45%,#afc1ed 68%,#f3f6ff);
+        --nv-moon-face:linear-gradient(140deg,#fff9f0,#ece7df 63%,#fff7d9);
+        --nv-pearl-face:radial-gradient(ellipse 78% 65% at 78% 12%,#fff7fcf5,transparent),
+            radial-gradient(ellipse 95% 80% at 20% 14%,#ddf6ffde,transparent),
+            linear-gradient(132deg,#edf4fcf5,#e4e6f1ed 54%,#fff9f9f7);
+    }
+    html.ilg.ilg-send-lens:is([data-nv-send=moon],[data-nv-send=pearl],[data-nv-send=split]) body:not(.no-blur) #rightSendForm > :is(#send_but,#mes_stop) {
         backdrop-filter:url(#ilg-send-optics);
     }
-    html.ilg.ilg-has-draft[data-nv-send] body:not(.noShadows) #form_sheld #send_form #nonQRFormItems #rightSendForm > #send_but:not([aria-disabled=true]) {
-        box-shadow:var(--nv-send-rim),0 0 13px var(--nv-send-halo);
-    }
     html.ilg[data-nv-send] body #form_sheld #send_form #nonQRFormItems #rightSendForm > #send_but::before,
+    html.ilg[data-nv-send=split] body #rightSendForm #mes_stop .nv-orb::after,
+    #ilg-studio .nv-playing [aria-pressed=true] .nv-sample[data-nv-send=split] .nv-orb::after,
     #ilg-studio .nv-sample::before {
         content:"";
         display:block;
         position:relative;
         z-index:1;
-        width:50%;height:50%;
+        width:49%;height:49%;
         background:currentColor;
-        mask:var(--ilg-ui-arrow) center / contain no-repeat;
-        transform:rotate(var(--nv-send-angle));
+        mask:var(--nv-arrow,url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M5 19 19 5M6.8 5H19v12.2' fill='none' stroke='black' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E")) center / contain no-repeat;
+        transform:rotate(var(--nv-angle,0deg));
     }
     html.ilg[data-nv-send] #rightSendForm > #mes_stop > i { position:relative;z-index:1; }
-    :is(html.ilg[data-nv-send] body #form_sheld #send_form #nonQRFormItems #rightSendForm > :is(#send_but,#mes_stop), #ilg-studio .nv-sample)::after {
-        content:"";
-        position:absolute;
-        inset:0;
-        border-radius:50%;
-        pointer-events:none;
-        background:var(--nv-send-glint);
-        mask-image:radial-gradient(circle,transparent 39%,#000 68%);
+    html.ilg[data-nv-send=classic] body #form_sheld #send_form #nonQRFormItems #rightSendForm > :is(#send_but,#mes_stop),
+    #ilg-studio .nv-sample[data-nv-send=classic] {
+        --nv-arrow:var(--ilg-ui-arrow);
+        --nv-angle:-90deg;
+        background:var(--nv-solid,#fff);
     }
-    :is(html.ilg[data-nv-send=orbit] body #form_sheld #send_form #nonQRFormItems #rightSendForm > :is(#send_but,#mes_stop), #ilg-studio .nv-sample[data-nv-send=orbit])::after {
-        inset:32% -9%;
-        border:1px solid #fbe5bb;
-        border-top-color:#ffe8c555;
-        rotate:-28deg;
-        mask-image:none;
-    }
-    :is(html.ilg[data-nv-send=silver] body #form_sheld #send_form #nonQRFormItems #rightSendForm > :is(#send_but,#mes_stop), #ilg-studio .nv-sample[data-nv-send=silver])::after { background-size:165% 100%;background-position:36% 50%; }
-    :is(html.ilg[data-nv-send=classic] body #form_sheld #send_form #nonQRFormItems #rightSendForm > :is(#send_but,#mes_stop), #ilg-studio .nv-sample[data-nv-send=classic]) {
-        --nv-send-rim:inset 0 0 0 1px #80808044;
-        --nv-send-halo:transparent;
-        background:var(--nv-send-base,#f5f8ff);
-    }
-    :is(html.ilg[data-nv-send=classic] body #form_sheld #send_form #nonQRFormItems #rightSendForm > :is(#send_but,#mes_stop), #ilg-studio .nv-sample[data-nv-send=classic])::after { display:none; }
-    :is(html.ilg[data-nv-send=split] #form_sheld #send_form #nonQRFormItems #rightSendForm > #mes_stop, #ilg-studio .nv-sample[data-nv-send=split])::after { mask-image:none; }
     html.ilg[data-nv-send=classic][data-nv-tint=auto] body #form_sheld #send_form #nonQRFormItems #rightSendForm > :is(#send_but,#mes_stop) {
         background:var(--ilg-action-bg);
         color:var(--ilg-chrome-inverse);
     }
-    #ilg-studio .nv-sample[data-nv-send=legacy] { background:var(--nv-send-film),#fff2;color:var(--s-fg); }
+    #ilg-studio .nv-send-picker[data-nv-tint] .nv-sample[data-nv-send=legacy] .nv-orb {
+        --nv-moon-face:radial-gradient(ellipse at 12% 28%,#99deff80,transparent 51%),radial-gradient(ellipse at 85% 23%,#ffc2e375,transparent 50%),#fff2;
+    }
+    #ilg-studio .nv-sample[data-nv-send=legacy] { color:var(--s-fg); }
     #ilg-studio .nv-playing [aria-pressed=true] .nv-sample::before {
         mask:none;transform:none;width:30%;height:30%;border-radius:23%;
     }
     #ilg-studio .nv-playing [aria-pressed=true] .nv-sample[data-nv-send=legacy] { background:var(--s-fg);color:var(--s-sheet); }
-    #ilg-studio .nv-playing [aria-pressed=true] .nv-sample[data-nv-send=legacy]::after { display:none; }
-    html.ilg[data-nv-send] body.noShadows #form_sheld #send_form #nonQRFormItems #rightSendForm > :is(#send_but,#mes_stop),
-    html.ilg[data-nv-send] body #form_sheld #send_form #nonQRFormItems #rightSendForm > [aria-disabled=true] { box-shadow:none; }
-    @media (prefers-reduced-motion:no-preference) {
-        html.ilg[data-nv-send] body:not(.reduced-motion) #rightSendForm > #mes_stop::after,
-        body:not(.reduced-motion) #ilg-studio .nv-playing [aria-pressed=true] .nv-sample::after {
-            animation:var(--nv-send-motion);
-        }
-    }
+    #ilg-studio .nv-playing [aria-pressed=true] .nv-sample[data-nv-send=legacy] .nv-orb { display:none; }
+    .nv-orb { display:block; }
+    #ilg-studio .nv-sample[data-nv-send=legacy] .nv-face { box-shadow:inset 1px 1px 1.5px #fffd,inset -1px -1px 2px #fff9; }
+    #ilg-studio .nv-sample[data-nv-send=legacy] :is(.nv-extra,.nv-shine,.nv-flash) { display:none; }
 }
-@keyframes nv-send-turn { to { transform:rotate(1turn); } }
-@keyframes nv-send-tide { from { opacity:.35; } to { opacity:1;transform:rotate(28deg); } }
-@keyframes nv-send-silver { from { background-position:0% 50%; } to { background-position:100% 50%; } }
-@keyframes nv-send-split {
-    0%,100% { transform:translateX(0);box-shadow:0 0 0 -16px #c3efff; }
-    48% { transform:translateX(-3px);box-shadow:-23px 0 0 -17px #c3efffbb; }
+
+.nv-orb[data-finish=split]::after {
+    position:absolute !important;
+    inset:25%;
+    opacity:0;
+}
+.nv-orb, .nv-orb > span {
+    position:absolute;inset:0;border-radius:50%;pointer-events:none;
+}
+.nv-orb {
+    font-size:44px;
+    --nv-lit:#bef2ff;
+}
+#ilg-studio .nv-sample .nv-orb { font-size:38px; }
+.nv-orb .nv-face {
+    background:var(--nv-glass-base,#f3f9ffb8);
+    box-shadow:none;
+}
+.nv-orb:is([data-finish=drop],[data-finish=split]) .nv-shine {
+    background:radial-gradient(ellipse 14% 5% at 30% 12%,#fffd,transparent 99%),radial-gradient(ellipse 12% 4% at 72% 92%,#e4f8ff,transparent);
+    transform:rotate(-20deg);
+}
+.nv-orb .nv-flash {
+    opacity:.12;
+    background:radial-gradient(ellipse 60% 14% at 50% 97%,var(--nv-lit),transparent);
+}
+body.noShadows .nv-orb > span { box-shadow:none !important; }
+body.noShadows .nv-orb .nv-shine { filter:none; }
+.nv-orb[data-finish=drop] .nv-face {
+    background:radial-gradient(ellipse 72% 39% at 35% 4%,#fff9,transparent),radial-gradient(ellipse 54% 26% at 69% 99%,#adf6ff,transparent),linear-gradient(140deg,#ffffff26,#6fe0ff30 40%,#071b3538),var(--nv-glass-base,#e6fbffbf);
+}
+.nv-orb[data-finish=eclipse] { --nv-lit:#ffedb2; }
+.nv-orb[data-finish=orbit] { --nv-lit:#bfd3ff; }
+.nv-orb[data-finish=glow] { --nv-lit:#ffe6bc; }
+.nv-orb[data-finish=split] { --nv-lit:#d7f6ff; }
+.nv-orb[data-finish=moon] { --nv-lit:#f4d39d; }
+.nv-orb[data-finish=pearl] { --nv-lit:#babbff; }
+
+/* drop */
+.nv-orb[data-finish=drop] .nv-face {
+    border-radius:58% 14% 58% 49%;
+    box-shadow:inset .012em .018em .023em #fffd,inset 0 -.04em .045em #9feaffaa,inset 0 .04em .12em #cbfaff50,0 .07em .09em -.04em #00264e66;
+}
+.nv-orb[data-finish=drop] .nv-extra {
+    inset:8%;
+    border-bottom:.025em solid #e2ffffc7;
+    transform:rotate(18deg);
+    mask-image:linear-gradient(0deg,#000 0%,transparent 32%);
+}
+
+/* eclipse */
+.nv-orb[data-finish=eclipse] .nv-face {
+    background:var(--nv-eclipse-face,radial-gradient(circle at 37% 36%,#4c4656,#171626 71%,#070812));
+    box-shadow:inset 0 0 .05em #ffc77588,0 .04em .09em #0e061e44;
+}
+.nv-orb[data-finish=eclipse] .nv-extra {
+    inset:3%;
+    border-top:.012em solid #fff3be;
+    rotate:-37deg;
+    mask-image:linear-gradient(#000,transparent 53%);
+}
+.nv-orb[data-finish=eclipse] .nv-shine {
+    background:none;
+    box-shadow:inset -.145em -.032em .01em -.014em var(--nv-eclipse-rim,#bf8440),inset -.18em -.045em .06em -.02em #e9a653b0;
+    filter:drop-shadow(0 0 .04em #ffcd7677);
+}
+
+/* orbit */
+.nv-orb[data-finish=orbit] .nv-face {
+    background:var(--nv-orbit-face,radial-gradient(ellipse at 33% 20%,#8da4d5,#334478 45%,#172648 68%,#8396ca));
+}
+.nv-orb[data-finish=orbit] .nv-extra {
+    inset:31% -14%;
+    rotate:-26deg;
+    border:.032em solid #ffe6b9;
+    border-top-color:#ffeacc55;
+    box-shadow:0 0 .032em #fff3c4a8,inset 0 -.015em .02em #ffe8b280;
+}
+.nv-orb[data-finish=orbit] .nv-extra:before {
+    content:'';
+    position:absolute;
+    left:calc(50% + 49% * cos(var(--nv-orbit,0deg) + 24deg));
+    top:calc(50% + 50% * sin(var(--nv-orbit,0deg) + 24deg));
+    translate:-50% -50%;
+    width:.10em;
+    height:.10em;
+    border-radius:50%;
+    background:white;
+    box-shadow:0 0 .045em .01em #ffe0ae;
+}
+
+/* glow */
+.nv-orb[data-finish=glow] .nv-face {
+    background:radial-gradient(closest-side,var(--nv-solid,#fff) 32%,var(--nv-contrast,#fff9) 54%,transparent 100%);
+    filter:blur(.04em);
+}
+.nv-orb[data-finish=glow] .nv-shine {
+    background:conic-gradient(from 25deg,transparent 4%,var(--nv-glow-arc,#b9742c) 28%,#ffffed 31%,transparent 32% 52%,var(--nv-glow-arc,#ffd08b) 77%,white 80%,transparent 81%);
+    mask:radial-gradient(closest-side,transparent 83%,#000 87% 94%,transparent 99%);
+}
+
+.nv-orb[data-finish=glow] .nv-extra {
+    background:radial-gradient(circle at 15% 22%,#fff 3%,#ffcf89 5%,transparent 9%),
+        radial-gradient(circle at 89% 68%,#fff 3%,#ffc168 4%,transparent 8%);
+    filter:drop-shadow(0 0 3px #ffce82);
+}
+.nv-orb[data-finish=glow] .nv-flash { background:none;box-shadow:0 0 .18em #ffd78f88; }
+
+/* split */
+.nv-orb[data-finish=split] .nv-face {
+    background:radial-gradient(ellipse 46% 25% at 24% 10%,#c6faff9c,transparent),radial-gradient(ellipse 50% 28% at 75% 97%,#ffdfada8,transparent),linear-gradient(144deg,#ebeaff48,#b7e5ff10 58%,#fff5);
+}
+
+/* moon */
+.nv-orb[data-finish=moon] .nv-face {
+    background:var(--nv-moon-face,radial-gradient(ellipse 68% 32% at 28% 0,#d8f2ff91,transparent),radial-gradient(ellipse 59% 37% at 78% 98%,#f9ca8591,transparent),linear-gradient(142deg,#141c317a,#070e1bc4 55%,#1c1723b0));
+    box-shadow:inset 0 0 0 .025em #e4c589,0 .04em .08em #0305105c;
+}
+.nv-orb[data-finish=moon] .nv-extra {
+    background:conic-gradient(from 42deg,#bda26933,#fff5 17%,transparent 26% 48%,#ffe1aa55 66%,transparent 77%,#bda26933);
+    border:1px solid #fff3d4a6;
+}
+.nv-orb[data-finish=moon] .nv-shine {
+    background:radial-gradient(ellipse 32% 5% at 48% 2%,#fffd,transparent),radial-gradient(ellipse 24% 6% at 51% 96%,#ffe1a3ba,transparent);
+}
+
+/* pearl */
+.nv-orb[data-finish=pearl] .nv-face {
+    background:var(--nv-pearl-face,radial-gradient(ellipse 54% 36% at 30% 11%,#8097ac70,transparent),radial-gradient(ellipse 72% 54% at 82% 85%,#58405e5c,transparent),linear-gradient(147deg,#303747,#131523 54%,#080a10));
+    box-shadow:inset .012em .016em .018em #bbdefc94,inset -.014em -.014em .022em #ffc7e875,inset -.03em -.04em .09em #060812,-.03em -.02em .09em #99ecff4d,.03em .01em .10em #ffa5cf35,0 .065em .09em #060a1855;
+}
+.nv-orb[data-finish=pearl] .nv-extra {
+    background:radial-gradient(ellipse 54% 62% at 12% 33%,#62d9ffcf,transparent),radial-gradient(ellipse 60% 65% at 95% 57%,#fc94d5bd,transparent),radial-gradient(ellipse 60% 26% at 53% 105%,#b8caffbb,transparent);
+}
+.nv-orb[data-finish=pearl] .nv-shine {
+    background:radial-gradient(ellipse 27% 8% at 42% 6%,#ddf5ffba,transparent),radial-gradient(ellipse 33% 7% at 56% 96%,#ffc4eb78,transparent);
+}
+
+/* The cut edge stays fixed as the facets catch the light. */
+.nv-orb[data-finish=ice] { clip-path:polygon(29% 1%,71% 1%,99% 29%,99% 71%,71% 99%,29% 99%,1% 71%,1% 29%); }
+.nv-orb[data-finish=ice] .nv-shine {
+    inset:14%;border-radius:0;
+    clip-path:inherit;
+    background:linear-gradient(140deg,#a1eeff66,transparent 63%,#8f9aff55),var(--nv-prism,#f6ffff);
+}
+.nv-orb[data-finish=ice] .nv-face { border-radius:0; }
+.nv-orb[data-finish=ice] .nv-face {
+    background:conic-gradient(from 22.5deg,#439cc57a 0 12.5%,#e8ffffcc 12.5% 25%,#65b8f794 25% 37.5%,#fcffffce 37.5% 50%,#81b1e599 50% 62.5%,#b5faffd6 62.5% 75%,#58aee594 75% 87.5%,#d6faffb0 87.5%),
+        var(--nv-prism,#f6ffff);
+}
+.nv-orb[data-finish=ice] .nv-extra {
+    background:repeating-conic-gradient(from 12deg,#edffffdc,transparent 18deg,#8beeff77 39deg,transparent 40deg 60deg);
+    mask-image:radial-gradient(circle,transparent 39%,#000 68%);
+}
+.nv-orb[data-finish=silver] .nv-face {
+    background:radial-gradient(ellipse 90% 44% at 34% -1%,#fbffff 2%,#8f9ba9 39%,#243242 56%,#effaff 62%,transparent 64%),
+        radial-gradient(ellipse 93% 41% at 71% 101%,#192432 8%,#d5e4e9 45%,#fff 54%,#536377 62%,transparent 66%),
+        linear-gradient(118deg,#4e5967,#fff 15%,var(--nv-silver,#ebf2f8) 31% 68%,#8e9baa 78%,#fff 90%,#394552);
+    box-shadow:inset 0 0 0 .021em #eef6ffb8,inset 0 0 .07em #263447;
+}
+.nv-orb[data-finish=silver] .nv-extra {
+    background:linear-gradient(117deg,transparent 28%,#fff 42%,#92a4af9c 51%,transparent 68%) 36% 50% / 180% 100%;
+    mask-image:radial-gradient(circle,transparent 39%,#000 68%);
+}
+.nv-orb[data-finish=split] .nv-face {
+    background-color:var(--nv-contrast,#edf6ff98);
+    box-shadow:inset .7px 1px 1.4px #ffff,inset -1px -1px 2px #fff9,0 3px 7px -3px #0a132c66;
+}
+.nv-orb[data-finish=orbit] .nv-extra { overflow:visible; }
+.nv-orb[data-finish=orbit] .nv-extra::before { pointer-events:none; }
+.nv-orb[data-finish=eclipse] .nv-shine { opacity:.91;transform:rotate(-52deg); }
+.nv-orb[data-finish=glow] .nv-shine { transform:rotate(45deg);opacity:.82; }
+.nv-orb[data-finish=moon] .nv-extra, .nv-orb[data-finish=pearl] .nv-extra { opacity:.56; }
+#send_but .nv-orb[data-finish=drop] { scale:.84 .81; }
+#send_but .nv-orb[data-finish=split] { scale:.8; }
+#send_but .nv-orb[data-finish=glow] .nv-face { opacity:.88; }
+:is(html.ilg-has-draft #send_but,#ilg-studio [aria-pressed=true],#mes_stop) .nv-orb {
+    scale:1;
+}
+:is(html.ilg-has-draft #send_but,#ilg-studio [aria-pressed=true],#mes_stop) .nv-orb .nv-flash { opacity:.38; }
+:is(html.ilg-has-draft #send_but,#ilg-studio [aria-pressed=true],#mes_stop) .nv-orb[data-finish=glow] .nv-face { opacity:.96; }
+:is(html.ilg-has-draft #send_but,#ilg-studio [aria-pressed=true],#mes_stop) .nv-orb[data-finish=eclipse] .nv-shine { opacity:1;transform:rotate(16deg); }
+:is(html.ilg-has-draft #send_but,#ilg-studio [aria-pressed=true],#mes_stop) .nv-orb[data-finish=glow] .nv-shine { opacity:1;transform:rotate(110deg); }
+:is(html.ilg-has-draft #send_but,#ilg-studio [aria-pressed=true],#mes_stop) .nv-orb:is([data-finish=moon],[data-finish=pearl]) .nv-extra { opacity:1; }
+:is(html.ilg-has-draft #send_but,#ilg-studio [aria-pressed=true],#mes_stop) .nv-orb:is([data-finish=moon],[data-finish=pearl]) .nv-shine { transform:rotate(16deg); }
+
+@property --nv-orbit { syntax:"<angle>";inherits:true;initial-value:0deg; }
+@keyframes nv-orbit { to { --nv-orbit:360deg; } }
+@keyframes nv-tilt { 0%,100% { rotate:-26deg; } 50% { rotate:-14deg; } }
+@keyframes nv-water { 0%,100% { scale:1; } 35% { scale:1.045 .92; } 65% { scale:.96 1.045; } }
+@keyframes nv-breathe { 0%,100% { opacity:.2; } 50% { opacity:.64; } }
+@keyframes nv-turn { from { rotate:0deg; } to { rotate:360deg; } }
+@keyframes nv-shift { 0%,100% { rotate:-18deg;opacity:.56; } 50% { rotate:154deg;opacity:1; } }
+@keyframes nv-rock { 0%,100% { rotate:0deg; } 50% { rotate:-62deg; } }
+@keyframes nv-glow { 0%,100% { opacity:.84; } 50% { opacity:1; } }
+@keyframes nv-float { 0%,100% { scale:1; } 50% { scale:.94; } }
+@keyframes nv-silver { from { background-position:0% 50%; } to { background-position:100% 50%; } }
+@keyframes nv-leave { from { opacity:1; } to { opacity:0;translate:110% -110%; } }
+@media (prefers-reduced-motion:no-preference) {
+    body:not(.reduced-motion) :is(#mes_stop,.nv-playing [aria-pressed=true]) .nv-orb[data-finish=split]::after {
+        animation:nv-leave .38s ease-out both;
+    }
+    body:not(.reduced-motion) .nv-orb,body:not(.reduced-motion) .nv-orb > span {
+        transition:scale .4s cubic-bezier(.3,.8,.25,1.25),opacity .34s,transform .4s;
+    }
+    body:not(.reduced-motion) :is(#mes_stop,.nv-playing [aria-pressed=true]) .nv-orb {
+        & .nv-flash { animation:nv-breathe 2.2s ease-in-out infinite; }
+        &[data-finish=drop] { animation:nv-water 1.65s ease-in-out infinite; }
+        &[data-finish=eclipse] .nv-shine { animation:nv-turn 3.8s linear infinite; }
+        &[data-finish=ice] .nv-extra { animation:nv-turn 5.6s linear infinite; }
+        &[data-finish=ice] .nv-shine { animation:nv-glow 2.8s ease-in-out infinite; }
+        &[data-finish=orbit] .nv-extra { animation:nv-tilt 3.5s ease-in-out infinite; }
+        &[data-finish=orbit] .nv-extra::before { animation:nv-orbit 2.2s linear infinite; }
+        &[data-finish=silver] .nv-extra { animation:nv-silver 2.3s ease-in-out infinite alternate; }
+        &[data-finish=glow] .nv-shine, &[data-finish=glow] .nv-extra { animation:nv-turn 2.85s linear infinite; }
+        &[data-finish=glow] .nv-face { animation:nv-glow 2.1s ease-in-out infinite; }
+        &[data-finish=split] .nv-shine { animation:nv-turn 2.65s linear infinite; }
+        &[data-finish=split] .nv-face { animation:nv-float 2s ease-in-out infinite; }
+        &[data-finish=moon] .nv-shine { animation:nv-turn 3.3s linear infinite; }
+        &[data-finish=moon] .nv-extra { animation:nv-turn 5.6s linear infinite reverse; }
+        &[data-finish=pearl] .nv-extra { animation:nv-shift 3.9s ease-in-out infinite; }
+        &[data-finish=pearl] .nv-shine { animation:nv-rock 3.9s ease-in-out infinite; }
+    }
 }
 
 #ilg-studio .nv-send-picker { padding:12px; }
@@ -180,3 +327,79 @@
 #ilg-studio .nv-play[aria-pressed=true]::before { clip-path:inset(9% round 3px); }
 #ilg-studio .nv-send-note { margin-top:10px;font-size:12px;line-height:1.55;color:var(--s-muted); }
 @media(min-width:830px) { #ilg-studio .nv-materials { grid-template-columns:repeat(6,minmax(0,1fr)); } }
+
+/* Retract the actual glass, leaving the native controls and their hit areas in place. */
+@media (forced-colors:none) {
+    html.ilg[data-nv-send=split] body #form_sheld #send_form #nonQRFormItems {
+        --nv-pull:0px;
+        --nv-bridge:none;
+        --nv-delay:0s;
+    }
+    html.ilg[data-nv-send=split].ilg-has-draft body #form_sheld #send_form #nonQRFormItems,
+    html.ilg[data-nv-send=split] body[data-generating=true] #form_sheld #send_form #nonQRFormItems,
+    html.ilg[data-nv-send=split] body #form_sheld #send_form #nonQRFormItems:has(#mes_stop:is([style*="display: flex"],[style*="display:flex"])) {
+        --nv-pull:62px;
+        --nv-bridge:nv-pinch;
+    }
+    html.ilg[data-nv-send=split] body #form_sheld #send_form #nonQRFormItems #rightSendForm {
+        position:relative;
+        flex-shrink:0;
+        width:max-content;
+        justify-self:end;
+        padding-left:17px;
+    }
+    html.ilg[data-nv-send=split].ilg-composer-split body #form_sheld #send_form #nonQRFormItems > #ilg-composer-input-glass {
+        right:var(--nv-pull);
+        transition:right var(--nv-delay) cubic-bezier(.4,0,.18,1);
+    }
+    html.ilg[data-nv-send=split]:not(.ilg-composer-split) body #form_sheld #send_form #nonQRFormItems {
+        box-sizing:border-box;
+        width:calc(100% - var(--nv-pull));
+        margin-right:var(--nv-pull);
+        overflow:visible;
+        transition:width var(--nv-delay) cubic-bezier(.4,0,.18,1),margin-right var(--nv-delay) cubic-bezier(.4,0,.18,1);
+    }
+    html.ilg[data-nv-send=split]:not(.ilg-composer-split) body #form_sheld #send_form #nonQRFormItems #rightSendForm {
+        margin-right:calc(-1 * var(--nv-pull));
+        transition:margin-right var(--nv-delay) cubic-bezier(.4,0,.18,1);
+    }
+    html.ilg[data-nv-send=split] body #form_sheld #send_form #nonQRFormItems #rightSendForm::before {
+        content:"";
+        pointer-events:none;
+        position:absolute;
+        bottom:12px;
+        right:43px;
+        width:28px;
+        height:30px;
+        background:linear-gradient(#fff9,#b9e8f52e 34% 68%,#f6ffffac);
+        mask:radial-gradient(ellipse 52% 41% at 50% 0,transparent 96%,black) top / 100% 100%,
+             radial-gradient(ellipse 52% 41% at 50% 100%,transparent 96%,black);
+        mask-composite:intersect;
+        opacity:0;
+        animation:var(--nv-bridge) var(--nv-delay) linear;
+    }
+    @keyframes nv-pinch {
+        0%,30% { opacity:0;transform:scaleY(1); }
+        51% { opacity:.72;transform:scaleY(.92); }
+        76%,100% { opacity:0;transform:scaleY(0); }
+    }
+    #ilg-studio .nv-materials button[value=split] { position:relative; }
+    #ilg-studio .nv-materials button[value=split]::before {
+        content:"";
+        position:absolute;
+        top:12px;left:calc(50% - 31px);
+        width:47px;height:30px;border-radius:20px;
+        background:var(--s-fill-hi);
+        box-shadow:inset 0 0 0 1px var(--s-line),inset 0 1px 1px #fff5;
+    }
+    #ilg-studio .nv-materials .nv-sample[data-nv-send=split] { transform:translateX(9px) scale(.74); }
+    #ilg-studio .nv-playing button[value=split][aria-pressed=true]::before { width:21px; }
+    #ilg-studio .nv-playing [aria-pressed=true] .nv-sample[data-nv-send=split] { transform:translateX(15px) scale(.9); }
+    @media (prefers-reduced-motion:no-preference) {
+        html.ilg[data-nv-send=split] body:not(.reduced-motion) #form_sheld #send_form #nonQRFormItems {
+            --nv-delay:.38s;
+        }
+        body:not(.reduced-motion) #ilg-studio .nv-materials button[value=split]::before,
+        body:not(.reduced-motion) #ilg-studio .nv-materials .nv-sample[data-nv-send=split] { transition:width .38s ease,transform .38s ease; }
+    }
+}

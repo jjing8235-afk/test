@@ -7,9 +7,26 @@ const styles = {
 const tones = { auto:'自动', light:'白色', dark:'黑色' };
 export const sendOptions = { sendStyle:Object.keys(styles), sendTone:Object.keys(tones) };
 
+// The settings swatches and the two native actions share the same optical layers.
+function sendOrb(style) {
+    const orb = document.createElement('span');
+    orb.className = 'nv-orb';
+    orb.dataset.finish = style;
+    orb.setAttribute('aria-hidden', 'true');
+    orb.innerHTML = '<span class="nv-face"></span><span class="nv-extra"></span><span class="nv-shine"></span><span class="nv-flash"></span>';
+    return orb;
+}
+
 export function syncSendStyle(root, settings) {
     if (!sendOptions.sendStyle.includes(settings.sendStyle)) settings.sendStyle = 'legacy';
     if (!sendOptions.sendTone.includes(settings.sendTone)) settings.sendTone = 'auto';
+    const finish = settings.enabled && !['legacy','classic'].includes(settings.sendStyle) ? settings.sendStyle : null;
+    for (const action of root.querySelectorAll('#rightSendForm > :is(#send_but,#mes_stop)')) {
+        const orb = action.querySelector(':scope > .nv-orb');
+        if (!finish) orb?.remove();
+        else if (!orb) action.append(sendOrb(finish));
+        else if (orb.dataset.finish !== finish) orb.dataset.finish = finish;
+    }
     if (settings.enabled && settings.sendStyle !== 'legacy') {
         root.dataset.nvSend = settings.sendStyle;
         root.dataset.nvTint = settings.sendTone;
@@ -31,6 +48,10 @@ export function createSendPicker(settings, save, dialog) {
         '<div class="nv-materials" role="group" aria-label="发送键材质">'+choices(styles,'sendStyle')+
         '<button type="button" class="nv-play" aria-pressed="false">预览动效</button></div>'+
         '<div class="nv-send-note"></div>';
+    for (const sample of element.querySelectorAll('.nv-sample')) {
+        const style = sample.dataset.nvSend;
+        if (style !== 'classic') sample.append(sendOrb(style === 'legacy' ? 'moon' : style));
+    }
     const play = element.querySelector('.nv-play');
     const note = element.querySelector('.nv-send-note');
     function preview(active) {
