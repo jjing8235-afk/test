@@ -45,7 +45,7 @@ window.__ilgLoaded = new URL('.', import.meta.url).pathname;
 let studioUI = null;
 let flickerCapture = null, flickerReport = null;
 const MODULE = 'iosLiquidGlass';
-const BUILD_VERSION = '2.1.4-pane.13';
+const BUILD_VERSION = '2.1.4-pane.14';
 const MAX_INNER_GLASS_BLUR = 16;
 const ENGINE_NAMES = Object.freeze({performance:'御风性能引擎',refraction:'棱光折射引擎'});
 const NS = 'http://www.w3.org/2000/svg';
@@ -919,8 +919,8 @@ function renderSheetGlass(sheet, w, h) {
     if (sheetLens.filter?.isConnected && sheetLens.size === size) return;
     const optics = {
         profile: 'circle', bezel: 16, thickness: 23, ior: 1.46, strength: .92,
-        blur: .65, saturate: 1.2, contrast: 1, brightness: 1, aberration: 0,
-        controlCore: true, controlRadius: 30, controlBlur: 4.2, controlFeather: 15,
+        blur: .5, saturate: 1.1, contrast: 1, brightness: 1, aberration: 0,
+        controlCore: true, controlRadius: 30, controlBlur: 3, controlFeather: 15,
         specular: .42, sharp: 7, edgeShade: .12, caustic: .27,
     };
     try {

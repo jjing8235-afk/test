@@ -7138,7 +7138,7 @@ html.ilg body #dialogue_del_mes.ilg-delete-ready > #dialogue_del_mes_ok.menu_but
 html.ilg.ilg-tool-panels {
     --ilg-sheet-ink: #fffaf3;
     --ilg-sheet-rule: #ffffff26;
-    --ilg-sheet-tint: rgba(10,15,22,.33);
+    --ilg-sheet-tint: rgba(10,15,22,.26);
     --ilg-sheet-base: #1b1e26;
     --ilg-sheet-lens: linear-gradient(149deg,#ffedcd42,#ffecd219 65%,#ffe4b232);
     --ilg-sheet-press: #ffffff14;
@@ -7150,13 +7150,13 @@ html.ilg.ilg-tool-panels {
 html.ilg.ilg-tool-panels.ilg-light {
     --ilg-sheet-ink: #18191e;
     --ilg-sheet-rule: #29253626;
-    --ilg-sheet-tint: rgba(255,252,245,.41);
+    --ilg-sheet-tint: rgba(255,252,245,.30);
     --ilg-sheet-base: #f5f5f9;
     --ilg-sheet-lens: linear-gradient(145deg,#fffffff5,#ffffff5c 72%,#ffffffbc);
     --ilg-sheet-press: #ffffff66;
     --ilg-sheet-shine: #fffffff0;
     --ilg-sheet-shadow: #241a332e;
-    --ilg-sheet-fade: #ffffff30;
+    --ilg-sheet-fade: #ffffff20;
 }
 html.ilg.ilg-sheet-open body #send_form { position: relative; }
 html.ilg.ilg-sheet-open body #ilg-sheet {
@@ -7200,15 +7200,15 @@ html.ilg.ilg-sheet-open body #ilg-sheet.ilg-sheet-wide {
 @supports ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))) {
     html.ilg.ilg-sheet-open body:not(.no-blur) #ilg-sheet {
         background-color:var(--ilg-sheet-tint);
-        backdrop-filter:blur(6px) saturate(1.17);
-        -webkit-backdrop-filter:blur(6px) saturate(1.17);
+        backdrop-filter:blur(4.2px) saturate(1.1);
+        -webkit-backdrop-filter:blur(4.2px) saturate(1.1);
     }
 }
 html.ilg.ilg-sheet-open body:not(.no-blur) #ilg-sheet.ilg-sheet-refract {
     backdrop-filter:url(#ilg-sheet-optics);
 }
 html.ilg.ilg-tool-panels { --ilg-sheet-metal:#f3dfba; --ilg-sheet-wash:#ffffff0c; }
-html.ilg.ilg-tool-panels.ilg-light { --ilg-sheet-metal:#462c0a; --ilg-sheet-wash:#ffffff52; }
+html.ilg.ilg-tool-panels.ilg-light { --ilg-sheet-metal:#462c0a; --ilg-sheet-wash:#ffffff3d; }
 html.ilg.ilg-tool-panels:not(.ilg-light) body:not(.noShadows) :is(#options .options-content > a[id],#extensionsMenu .ilg-tool-row,#ilg-sheet-tabs > button) {
     text-shadow:0 1px 3px #09121fc9,0 0 9px #05101c70;
 }

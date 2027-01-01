@@ -4,7 +4,7 @@
     "js": "index.js",
     "css": "style.css",
     "author": "zytteell8698",
-    "version": "2.1.4-pane.13",
+    "version": "2.1.4-pane.14",
     "homePage": "https://github.com/jjing8235-afk/test",
     "hooks": {
         "disable": "disableHostPerformance",
