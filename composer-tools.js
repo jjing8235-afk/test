@@ -13,9 +13,9 @@ export function createComposerTools({root, messageCount, renderSheetGlass}) {
     const available=kind=>!!menu(kind)&&!!trigger(kind)&&(kind!=='quick'||root.classList.contains('ilg-qrfold'));
     // A single empty glass surface under the three native menus and the input.
     // Do not move host controls or make the form itself a filtered containing block.
-    let sheet, surface, dock, tabs, sizing, resizeFrame = 0, pull = null;
+    let sheet, aperture, surface, dock, tabs, sizing, resizeFrame = 0, pull = null;
     let reveal = [], extent = 0;
-    const edge = 30, headerHeight = 62;
+    const headerHeight = 62;
     function measureSheet() {
         resizeFrame = 0;
         if (!sheet || sheet.hidden) return;
@@ -76,8 +76,10 @@ export function createComposerTools({root, messageCount, renderSheetGlass}) {
         rim.append(glint);
         surface = doc.createElement('div');
         surface.className = 'ilg-sheet-surface';
-        surface.append(rim);
-        sheet.append(surface);
+        aperture = doc.createElement('div');
+        aperture.className = 'ilg-sheet-window';
+        aperture.append(surface, rim);
+        sheet.append(aperture);
         sheet.setAttribute('aria-hidden','true');
         dock.parentElement.insertBefore(sheet,dock);
         tabs = createTabs();
@@ -90,7 +92,7 @@ export function createComposerTools({root, messageCount, renderSheetGlass}) {
         renderSheetGlass?.(null);
         sheet?.remove();
         tabs?.remove();
-        sheet = surface = dock = tabs = sizing = null;
+        sheet = aperture = surface = dock = tabs = sizing = null;
         for (const key of ['x','y','w','h','input','local-x','local-y']) root.style.removeProperty('--ilg-sheet-'+key);
     }
     function cancelReveal() {
@@ -101,21 +103,15 @@ export function createComposerTools({root, messageCount, renderSheetGlass}) {
     }
     function openFraction() {
         if (!reveal.length) return 1;
-        const cut = parseFloat(win.getComputedStyle(surface).top);
-        return Number.isFinite(cut) && extent ? 1 - cut/extent : 1;
+        const cut = aperture.getBoundingClientRect().top - sheet.getBoundingClientRect().top;
+        return extent ? Math.max(0, Math.min(1, 1-cut/extent)) : 1;
     }
-    // Widen only the upper corners in flight. The bottom stays seated on the dock.
-    function crown(f) {
-        const bend = Math.sin(Math.PI*Math.max(0,Math.min(1,f)));
-        return edge + 42*bend;
-    }
-    // Clip-path alone can leave a full-height backdrop on Android before
-    // the first mask is composited. Size the filter itself from the bottom.
-    function surfaceFrame(f) {
-        const radius = crown(f)+'px '+edge+'px';
-        const left = root.classList.contains('ilg-composer-split') ? Math.max(0,1-3*f)*64 : 0;
-        return {top:Math.max(0,(1-f)*extent)+'px',left:left+'px',
-            borderTopLeftRadius:radius,borderTopRightRadius:radius};
+    // Move the rounded overflow window, counter-moving the glass inside it.
+    // The SVG filter keeps its size and screen position throughout the reveal.
+    function windowOffset(f, direction = 1) {
+        const x = root.classList.contains('ilg-composer-split') ? Math.max(0,1-3*f)*64 : 0;
+        const y = Math.max(0,(1-f)*extent);
+        return (direction*x)+'px '+(direction*y)+'px';
     }
     function maskAt(fraction) {
         const cut = Math.max(0,(1-fraction)*extent);
@@ -140,13 +136,15 @@ export function createComposerTools({root, messageCount, renderSheetGlass}) {
         for (const plane of planes) plane.style.opacity = 1-blend(fraction);
         el.style.opacity = blend(fraction);
         el.style.translate = pullOffset(fraction);
-        Object.assign(surface.style,surfaceFrame(fraction));
+        aperture.style.translate = windowOffset(fraction);
+        surface.style.translate = windowOffset(fraction,-1);
         el.style.clipPath = maskAt(fraction);
     }
     function clearPull(el) {
         el?.style.removeProperty('opacity');
         el?.style.removeProperty('translate');
-        for (const prop of ['top','left','border-top-left-radius','border-top-right-radius']) surface.style.removeProperty(prop);
+        aperture.style.removeProperty('translate');
+        surface.style.removeProperty('translate');
         el?.style.removeProperty('clip-path');
         surface.style.removeProperty('opacity');
         for (const plane of dock.querySelectorAll(':scope > .ilg-composer-glass')) plane.style.removeProperty('opacity');
@@ -426,7 +424,9 @@ export function createComposerTools({root, messageCount, renderSheetGlass}) {
             / (1+Math.min(.32,Math.max(0,toward)*.14)));
         const velocity = toward*duration/Math.max(1,distance*extent);
         const initial = Math.max(0,Math.min(hide ? 2.4 : 6,velocity));
-        const launch = !hide && start === 0 ? 1.25 : initial;
+        const fresh = !hide && start === 0;
+        // Spread a tap across the rise. Keep velocity matching for a released drag.
+        const launch = fresh ? 1.15 : initial;
         // Only the foreground overshoots. Scaling the filtered backdrop can drop the rim on WebView.
         // Dismissal follows the release and brakes as the content disappears.
         const steps = Math.ceil(duration/8);
@@ -434,11 +434,11 @@ export function createComposerTools({root, messageCount, renderSheetGlass}) {
             const t = i/steps, u = 1-t;
             const progress = hide
                 ? t*t*(3-2*t) + launch*t*u*u - 1.4*t*t*u*u
+                : fresh ? t*t*(3-2*t) + launch*t*u*u + 3*t*t*u*u
                 : springProgress(t*(.76+.24*t),launch/.76);
             return start+(end-start)*progress;
         });
         const timing = {duration,fill:'both',easing:'linear'};
-        const fresh = !hide && start === 0;
         const details = fresh ? launchDetails(duration) : [];
         // Keep the list on one scroll layer. Retiring separate row animations
         // mid-reveal can leave blank tiles for a frame on Android.
@@ -447,10 +447,11 @@ export function createComposerTools({root, messageCount, renderSheetGlass}) {
             opacity:fresh ? Math.min(1,f*1.45) : blend(f),
         })),timing);
         const planes = inputPlanes();
+        const windowMotion = aperture.animate(path.map(f=>({translate:windowOffset(f)})),timing);
         const glass = surface.animate(path.map(f=>({
-            ...surfaceFrame(f),opacity:planes.length ? blend(f) : 1,
+            translate:windowOffset(f,-1),opacity:planes.length ? blend(f) : 1,
         })),timing);
-        reveal = [animation,glass,tabs.animate(path.map(headerFrame),timing),...details];
+        reveal = [animation,glass,windowMotion,tabs.animate(path.map(headerFrame),timing),...details];
         for (const plane of planes) reveal.push(plane.animate(path.map(f=>({opacity:1-blend(f)})),timing));
         syncPreviewRise();
         closing = hide;
