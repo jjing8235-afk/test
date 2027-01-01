@@ -6510,11 +6510,10 @@ html.ilg.ilg-merged-tools body #form_sheld #nonQRFormItems {
     border-radius: 28px;
 }
 html.ilg.ilg-merged-tools body #form_sheld #nonQRFormItems > :is(#leftSendForm,#send_textarea,#rightSendForm) { position:relative;z-index:1; }
-/* Keep the mobile composer foreground on stable layers. Otherwise, when the
-   plus rotation ends, Chromium can merge the text and send controls into the
-   rotating icon's old layer and leave the glass empty for a frame. */
-html.ilg.ilg-mobile.ilg-tool-panels body #nonQRFormItems > :is(#send_textarea,#rightSendForm) {
-    will-change: opacity;
+/* Keep the mobile dock together during IME resizes. Individual opacity
+   layers can arrive after the glass when the viewport changes height. */
+html.ilg.ilg-mobile.ilg-tool-panels body #form_sheld #nonQRFormItems {
+    will-change: transform;
 }
 html.ilg.ilg-mobile.ilg-merged-tools body #nonQRFormItems #options_button,
 html.ilg.ilg-mobile.ilg-merged-tools body #nonQRFormItems #options_button::before {
@@ -7169,6 +7168,12 @@ html.ilg.ilg-sheet-open body #ilg-sheet {
     width: var(--ilg-sheet-w);
     height: calc(var(--ilg-sheet-h) + var(--ilg-sheet-input));
     border-radius: 30px;
+}
+html.ilg.ilg-sheet-open body #ilg-sheet > .ilg-sheet-surface {
+    position:absolute;
+    inset:0;
+    overflow:hidden;
+    border-radius:inherit;
     --ilg-rim-edge:#edf5ff21;
     --ilg-rim-shade:#0b12263b;
     --ilg-rim-glow:#dbeaff36;
@@ -7187,7 +7192,7 @@ html.ilg.ilg-sheet-open body #ilg-sheet {
         inset 0 0 15px #eeeaff16,
         0 2px 5px -1px #08061c26, 0 14px 40px -9px var(--ilg-sheet-shadow);
 }
-html.ilg.ilg-sheet-open.ilg-light body #ilg-sheet {
+html.ilg.ilg-sheet-open.ilg-light body #ilg-sheet > .ilg-sheet-surface {
     --ilg-rim-edge:#ffffff6b;
     --ilg-rim-shade:#3f36543a;
     --ilg-rim-glow:#ffffff80;
@@ -7198,13 +7203,13 @@ html.ilg.ilg-sheet-open body #ilg-sheet.ilg-sheet-wide {
     border-radius:30px;
 }
 @supports ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))) {
-    html.ilg.ilg-sheet-open body:not(.no-blur) #ilg-sheet {
+    html.ilg.ilg-sheet-open body:not(.no-blur) #ilg-sheet > .ilg-sheet-surface {
         background-color:var(--ilg-sheet-tint);
         backdrop-filter:blur(4.2px) saturate(1.1);
         -webkit-backdrop-filter:blur(4.2px) saturate(1.1);
     }
 }
-html.ilg.ilg-sheet-open body:not(.no-blur) #ilg-sheet.ilg-sheet-refract {
+html.ilg.ilg-sheet-open body:not(.no-blur) #ilg-sheet.ilg-sheet-refract > .ilg-sheet-surface {
     backdrop-filter:url(#ilg-sheet-optics);
 }
 html.ilg.ilg-tool-panels { --ilg-sheet-metal:#f3dfba; --ilg-sheet-wash:#ffffff0c; }
@@ -7216,7 +7221,7 @@ html.ilg.ilg-tool-panels.ilg-light body:not(.noShadows) :is(#options .options-co
     text-shadow:0 1px 3px #fff9;
 }
 /* The existing pull animation moves this top edge. Side and bottom reflections stay on the sheet. */
-html.ilg.ilg-sheet-open body #ilg-sheet > span {
+html.ilg.ilg-sheet-open body #ilg-sheet > .ilg-sheet-surface > span {
     will-change:transform;
     position:absolute;
     inset:0 0 auto;
@@ -7251,7 +7256,7 @@ html.ilg.ilg-sheet-open body #ilg-sheet .ilg-sheet-glint {
     }
 }
 /* Inner reflection tapers away before the arc meets either straight edge. */
-html.ilg.ilg-sheet-open body #ilg-sheet > span::after {
+html.ilg.ilg-sheet-open body #ilg-sheet > .ilg-sheet-surface > span::after {
     content:'';
     position:absolute;
     inset:0 auto auto 0;
@@ -7261,8 +7266,8 @@ html.ilg.ilg-sheet-open body #ilg-sheet > span::after {
     -webkit-mask:radial-gradient(circle at 13px 9px,#000 3px,transparent 20px);
     mask:radial-gradient(circle at 13px 9px,#000 3px,transparent 20px);
 }
-html.ilg.ilg-sheet-open body #ilg-sheet > span::before,
-html.ilg.ilg-sheet-open body #ilg-sheet::before {
+html.ilg.ilg-sheet-open body #ilg-sheet > .ilg-sheet-surface > span::before,
+html.ilg.ilg-sheet-open body #ilg-sheet > .ilg-sheet-surface::before {
     content:'';
     position:absolute;
     inset:0;
@@ -7273,14 +7278,14 @@ html.ilg.ilg-sheet-open body #ilg-sheet::before {
     -webkit-mask-composite:xor;
     mask-composite:exclude;
 }
-html.ilg.ilg-sheet-open body #ilg-sheet > span::before {
+html.ilg.ilg-sheet-open body #ilg-sheet > .ilg-sheet-surface > span::before {
     background:
         radial-gradient(circle at 15px 5px,#fff 3px,#e9f6ffce 10px,#b2d8ff4a 19px,transparent 36px),
         radial-gradient(ellipse 115px 2.7px at 49px 0,#fff,transparent),
         radial-gradient(ellipse 18px 34px at right 4px top 23px,#fff8ecc4,#ffe7d630 60%,transparent),
         linear-gradient(180deg,#ffffff58,transparent 1.4px);
 }
-html.ilg.ilg-sheet-open body #ilg-sheet::before {
+html.ilg.ilg-sheet-open body #ilg-sheet > .ilg-sheet-surface::before {
     background:
         radial-gradient(ellipse 29px 35px at right 12px bottom 8px,#fff8edec,#ffdfc572 57%,transparent),
         radial-gradient(ellipse 135px 2px at 84% 100%,#ffe7d5b5,transparent),
@@ -7289,10 +7294,10 @@ html.ilg.ilg-sheet-open body #ilg-sheet::before {
         linear-gradient(90deg,#b6daff21,transparent 1.2px calc(100% - 1.2px),#ffe0df1c);
 }
 
-html.ilg.ilg-sheet-open body #ilg-sheet:not(.ilg-sheet-wide)::after {
+html.ilg.ilg-sheet-open body #ilg-sheet:not(.ilg-sheet-wide) > .ilg-sheet-surface::after {
     content:'';
     position:absolute;
-    top:var(--ilg-sheet-h);
+    bottom:var(--ilg-sheet-input);
     inset-inline:15px;
     height:1px;
     background:linear-gradient(90deg,transparent,var(--ilg-sheet-rule) 8% 92%,transparent);

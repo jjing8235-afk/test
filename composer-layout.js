@@ -37,6 +37,11 @@ function bindIsland(host) {
     host.addEventListener('focusin', clear, {signal});
     doc.addEventListener('pointerdown', event => {
         if (!host.contains(event.target)) clear();
+        // An action tap blurs the empty textarea before click. Keep the
+        // launcher in place until its native click has opened the sheet.
+        else if (doc.activeElement?.id === 'send_textarea' && event.target.closest?.('#leftSendForm,#rightSendForm')) {
+            host.setAttribute('data-ilg-expanded', '');
+        }
     }, {capture:true, signal});
     doc.addEventListener('keydown', event => {
         if (event.key === 'Escape') clear();
