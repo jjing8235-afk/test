@@ -20,8 +20,9 @@
 @supports not ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))) {#ilg-studio {--s-sheet:#17181b;}#ilg-studio[data-tone=light] {--s-sheet:#f7f5f0;}}
 body.no-blur #ilg-studio {--s-sheet:#17181b;-webkit-backdrop-filter:none;backdrop-filter:none;}
 body.no-blur #ilg-studio[data-tone=light] {--s-sheet:#f7f5f0;}
-#ilg-studio[open] {display:block;animation:ilg-studio-enter .24s cubic-bezier(.2,.9,.25,1);}
-#ilg-studio::backdrop {background:rgba(8,10,14,.3);}
+@keyframes ilg-studio-enter {from {opacity:0;transform:translateY(12px) scale(.975);}to {opacity:1;transform:none;}}
+#ilg-studio[open] {display:block;animation:ilg-studio-enter .3s cubic-bezier(.16,.84,.3,1);}
+#ilg-studio::backdrop {background:rgba(8,10,14,.38);backdrop-filter:blur(3px);-webkit-backdrop-filter:blur(3px);}
 #ilg-studio * {box-sizing:border-box;text-shadow:none;}
 #ilg-studio [hidden] {display:none!important;}
 #ilg-studio button,#ilg-studio input,#ilg-studio select,#ilg-studio textarea {font:inherit;color:inherit;}
@@ -191,7 +192,6 @@ body.no-blur #ilg-studio[data-tone=light] {--s-sheet:#f7f5f0;}
 .ilg-studio-entry strong,.ilg-studio-entry small {display:block;}.ilg-studio-entry small {font-size:11px;opacity:.7;margin-top:4px;}
 .ilg-studio-entry button {border:0;border-radius:12px;padding:12px 15px;min-height:44px;background:#e7edf4;color:#202b37;font:inherit;font-size:12px;cursor:pointer;white-space:nowrap;}
 .ilg-studio-entry button span {margin-left:10px;}
-@keyframes ilg-studio-enter {from {opacity:0;transform:translateY(10px) scale(.985);}to {opacity:1;transform:none;}}
 /* Phones: the rail becomes a top bar (brand + switch) and a tab capsule; the sheet fills the screen */
 @media(max-width:680px) {
  #ilg-studio {width:100vw;height:100dvh;border-radius:0;}
@@ -438,4 +438,178 @@ body.reduced-motion #ilg-studio *,body.reduced-motion #ilg-studio *::before,body
 @media(max-width:600px){
  #ilg-studio .ilg-group-card > .ilg-wall-picker {padding:12px;gap:10px;}
  #ilg-studio .ilg-wall-picker img {aspect-ratio:1.55;}
+}
+
+/* ============================================================================
+   2027-01-01 面板精修：高级感来自层次、呼吸感与收敛的用色，不加边缘高光。
+   玻璃深度只由投影与渐变表达；选中态统一用“柔光底 + 实心勾”语言。
+   ========================================================================== */
+
+/* —— 工作台外壳：更深、更稳的玻璃片，分层投影，打开时的入场更顺 ———— */
+#ilg-studio {
+  --s-accent-hi:#f4c08a;
+  --s-accent-grad:linear-gradient(160deg,#f2b96f 0%,#e8a65c 55%,#d98f43 100%);
+  border-radius:30px;
+  box-shadow:0 40px 100px rgba(0,0,0,.5),0 12px 30px rgba(0,0,0,.3),inset 0 1px 0 rgba(255,255,255,.05);
+}
+#ilg-studio[data-tone=light] {
+  --s-accent-hi:#d98a4e;
+  --s-accent-grad:linear-gradient(160deg,#d0723a 0%,#b8561f 60%,#9c4a1c 100%);
+  box-shadow:0 40px 100px rgba(40,30,20,.26),0 12px 30px rgba(40,30,20,.14),inset 0 1px 0 rgba(255,255,255,.7);
+}
+
+/* —— 左侧导航：品牌、页签与电源区更从容 ———— */
+#ilg-studio .ilg-studio-rail {padding:30px 16px 20px;gap:26px;}
+#ilg-studio .ilg-studio-brand>svg {width:36px;height:36px;stroke-width:1.2;}
+#ilg-studio h1 {font-size:19px;letter-spacing:-.025em;}
+#ilg-studio .ilg-studio-brand p {letter-spacing:.04em;}
+#ilg-studio .ilg-studio-nav {gap:4px;padding:4px;border-radius:16px;background:var(--s-rail);}
+#ilg-studio .ilg-studio-nav button {position:relative;min-height:42px;padding:0 14px 0 16px;border-radius:12px;font-size:13px;letter-spacing:.01em;transition:background .18s,color .18s,transform .18s;}
+#ilg-studio .ilg-studio-nav button:hover {transform:translateX(2px);}
+#ilg-studio .ilg-studio-nav button[aria-selected=true] {background:linear-gradient(120deg,var(--s-accent-soft),transparent 130%);color:var(--s-fg);font-weight:650;box-shadow:inset 0 0 0 1px rgba(255,255,255,.05);}
+#ilg-studio[data-tone=light] .ilg-studio-nav button[aria-selected=true] {box-shadow:inset 0 0 0 1px rgba(255,255,255,.6);}
+#ilg-studio .ilg-studio-nav button[aria-selected=true]::before {content:"";position:absolute;left:6px;top:50%;transform:translateY(-50%);width:3px;height:16px;border-radius:3px;background:var(--s-accent-grad);}
+#ilg-studio .ilg-studio-nav button[aria-selected=true] svg {color:var(--s-accent);}
+#ilg-studio .ilg-studio-power {padding:14px;border-radius:16px;background:linear-gradient(160deg,var(--s-card),rgba(255,255,255,.02));box-shadow:inset 0 1px 0 rgba(255,255,255,.05);}
+#ilg-studio[data-tone=light] .ilg-studio-power {box-shadow:inset 0 1px 0 rgba(255,255,255,.8);}
+#ilg-studio .ilg-studio-close {width:36px;height:36px;border-radius:12px;transition:background .18s,transform .18s;}
+#ilg-studio .ilg-studio-close:hover {transform:rotate(90deg);}
+
+/* —— 正文区与页头：呼吸感、字重、细线收尾 ———— */
+#ilg-studio .ilg-studio-body {padding:38px 48px 30px 44px;}
+#ilg-studio .ilg-studio-section-heading {margin-bottom:30px;}
+#ilg-studio h2 {font-size:27px;font-weight:700;letter-spacing:-.035em;}
+#ilg-studio .ilg-studio-section-heading p {font-size:12.5px;letter-spacing:.02em;opacity:.85;}
+#ilg-studio .ilg-studio-section-heading::after {content:"";display:block;width:42px;height:2px;margin-top:14px;border-radius:2px;background:var(--s-accent-grad);opacity:.8;}
+#ilg-studio .ilg-studio-meta {font-size:10.5px;letter-spacing:.08em;opacity:.7;}
+#ilg-studio .ilg-group {margin-bottom:30px;}
+#ilg-studio .ilg-group-title {font-size:11px;font-weight:650;letter-spacing:.14em;color:var(--s-muted);text-transform:none;margin:0 0 12px 8px;}
+#ilg-studio .ilg-group-title::before {content:"";display:inline-block;width:5px;height:5px;margin-right:9px;border-radius:2px;background:var(--s-accent);vertical-align:2px;}
+#ilg-studio .ilg-group-note {font-size:11px;letter-spacing:.02em;line-height:1.75;}
+
+/* —— 分组卡片：圆角、柔和投影、内部分隔 ———— */
+#ilg-studio .ilg-group-card {border-radius:20px;background:linear-gradient(165deg,var(--s-card) 0%,rgba(255,255,255,.02) 100%);box-shadow:0 14px 34px rgba(0,0,0,.18),inset 0 1px 0 rgba(255,255,255,.05);}
+#ilg-studio[data-tone=light] .ilg-group-card {background:linear-gradient(165deg,var(--s-card) 0%,rgba(255,255,255,.5) 100%);box-shadow:0 14px 34px rgba(40,30,20,.12),inset 0 1px 0 rgba(255,255,255,.9);}
+#ilg-studio .ilg-group-card > * {padding:16px 20px;}
+#ilg-studio .ilg-row {padding:16px 20px;}
+#ilg-studio .ilg-row > label {font-size:14px;font-weight:600;letter-spacing:.01em;}
+#ilg-studio .ilg-row output {font-size:11.5px;padding:3px 9px;border-radius:8px;background:var(--s-accent-soft);font-weight:600;}
+#ilg-studio .ilg-switch-row {min-height:64px;padding:13px 20px;}
+#ilg-studio .ilg-switch-copy strong {font-size:14px;font-weight:600;}
+#ilg-studio .ilg-switch-copy small {font-size:11.5px;line-height:1.6;}
+#ilg-studio .ilg-jelly-track {background:rgba(255,255,255,.08);box-shadow:inset 0 1px 3px rgba(0,0,0,.2);transition:background .22s ease-out,box-shadow .22s ease-out;}
+#ilg-studio[data-tone=light] .ilg-jelly-track {background:rgba(0,0,0,.08);box-shadow:inset 0 1px 2px rgba(0,0,0,.12);}
+#ilg-studio .ilg-switch-row>input:checked+.ilg-jelly-track {background:var(--s-accent-grad);box-shadow:0 4px 12px rgba(232,166,92,.3),inset 0 1px 1px rgba(255,255,255,.25);}
+#ilg-studio .ilg-jelly-track>i {box-shadow:0 2px 6px rgba(0,0,0,.3),inset 0 1px 0 rgba(255,255,255,.4);}
+
+/* —— 输入控件：圆角、柔和填充、焦点环 ———— */
+#ilg-studio :is(.text_pole,select,input[type=number],input[type=text]) {min-height:40px;padding:9px 13px;border-radius:12px;background:linear-gradient(160deg,var(--s-fill),rgba(255,255,255,.03));box-shadow:inset 0 1px 2px rgba(0,0,0,.08);transition:box-shadow .18s,border-color .18s;}
+#ilg-studio[data-tone=light] :is(.text_pole,select,input[type=number],input[type=text]) {background:linear-gradient(160deg,var(--s-fill),rgba(255,255,255,.4));box-shadow:inset 0 1px 2px rgba(0,0,0,.05);}
+#ilg-studio select {background:var(--s-chevron) no-repeat right 11px center/15px,linear-gradient(160deg,var(--s-fill),rgba(255,255,255,.03));}
+#ilg-studio :is(.text_pole,select,input[type=number],input[type=text]):focus-visible {box-shadow:inset 0 1px 2px rgba(0,0,0,.08),0 0 0 2px var(--s-accent-soft);outline:none;}
+#ilg-studio .ilg-row output {min-width:40px;}
+
+/* —— 按钮：统一圆角、按压回弹 ———— */
+#ilg-studio .menu_button,#ilg-studio #ilg-tilt-calibrate {min-height:42px;padding:10px 15px;border-radius:13px;font-weight:600;letter-spacing:.01em;transition:background .16s,transform .16s,box-shadow .16s;}
+#ilg-studio .menu_button:hover,#ilg-studio #ilg-tilt-calibrate:hover {transform:translateY(-1px);box-shadow:0 6px 16px rgba(0,0,0,.14);}
+#ilg-studio .menu_button:active,#ilg-studio #ilg-tilt-calibrate:active {transform:translateY(0);}
+#ilg-studio .ilg-saved-actions button {border-radius:12px;font-weight:600;}
+#ilg-studio .ilg-reset-group .ilg-group-card > #ilg-reset {border-radius:16px;font-weight:600;letter-spacing:.01em;}
+
+/* —— 选项卡片：统一“柔光底+实心勾”选中语言 ———— */
+#ilg-studio :is(#ilg-appearance-panel .ilg-glass-choice,#ilg-appearance-panel .ilg-web-presets,.ilg-reading-choice) label > span,
+#ilg-studio .ilg-presets .ilg-preset-card {
+  border-radius:18px;
+  background:linear-gradient(165deg,var(--s-card) 0%,rgba(255,255,255,.02) 100%);
+  box-shadow:0 6px 18px rgba(0,0,0,.1),inset 0 1px 0 rgba(255,255,255,.04);
+  transition:background .18s,box-shadow .18s,transform .18s;
+}
+#ilg-studio[data-tone=light] :is(#ilg-appearance-panel .ilg-glass-choice,#ilg-appearance-panel .ilg-web-presets,.ilg-reading-choice) label > span,
+#ilg-studio[data-tone=light] .ilg-presets .ilg-preset-card {
+  background:linear-gradient(165deg,var(--s-card) 0%,rgba(255,255,255,.5) 100%);
+  box-shadow:0 6px 18px rgba(40,30,20,.08),inset 0 1px 0 rgba(255,255,255,.9);
+}
+#ilg-studio :is(#ilg-appearance-panel .ilg-glass-choice,#ilg-appearance-panel .ilg-web-presets,.ilg-reading-choice) label:hover > span,
+#ilg-studio .ilg-presets .ilg-preset-card:hover {transform:translateY(-1px);background:var(--s-fill-hi);}
+#ilg-studio :is(#ilg-appearance-panel .ilg-glass-choice,#ilg-appearance-panel .ilg-web-presets,.ilg-reading-choice) input:checked + span,
+#ilg-studio .ilg-presets .ilg-preset-card[aria-pressed=true] {
+  background:var(--s-accent-soft);
+  box-shadow:inset 0 0 0 1.5px var(--s-accent),0 8px 22px rgba(232,166,92,.12);
+}
+#ilg-studio .ilg-presets .ilg-preset-card[aria-pressed=true] {box-shadow:inset 0 0 0 1.5px var(--s-accent),0 8px 22px rgba(232,166,92,.12);}
+#ilg-studio :is(#ilg-appearance-panel .ilg-glass-choice,#ilg-appearance-panel .ilg-web-presets,.ilg-reading-choice) input:checked + span::after,
+#ilg-studio .ilg-presets .ilg-preset-card[aria-pressed=true]::after {
+  background:var(--s-accent-grad) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 12.5 4 4 8-9'/%3E%3C/svg%3E") center/12px no-repeat;
+  box-shadow:0 2px 6px rgba(0,0,0,.2);
+}
+#ilg-studio .ilg-meter i {background:var(--s-fill-hi);border-radius:2px;}
+#ilg-studio .ilg-meter i.on {background:var(--s-accent-grad);}
+
+/* —— 外观缩略图：更大的圆角与更稳的选中环 ———— */
+#ilg-studio #ilg-appearance-panel .ilg-appearance-modes label > span {border-radius:20px;padding:8px 8px 13px;transition:box-shadow .18s,color .18s,transform .18s;}
+#ilg-studio #ilg-appearance-panel .ilg-appearance-modes label > span::before {border-radius:14px;}
+#ilg-studio #ilg-appearance-panel .ilg-appearance-modes input:checked + span {box-shadow:0 0 0 2px var(--s-accent),0 10px 26px rgba(232,166,92,.14);}
+#ilg-studio #ilg-appearance-panel .ilg-tone-group .ilg-appearance-modes label > span {border-radius:14px;}
+#ilg-studio #ilg-appearance-panel .ilg-tone-group .ilg-appearance-modes label > span::before {border-radius:9px;}
+
+/* —— 快捷入口选择器：磁贴更精致 ———— */
+#ilg-studio .ilg-shortcut-preview {border-radius:18px;background:linear-gradient(160deg,var(--s-rail),rgba(255,255,255,.02));box-shadow:inset 0 1px 0 var(--s-line),0 8px 22px rgba(0,0,0,.12);}
+#ilg-studio .ilg-shortcut-tile {border-radius:16px;background:linear-gradient(160deg,var(--s-fill),rgba(255,255,255,.03));transition:background .16s,border-color .16s,color .16s,transform .16s;}
+#ilg-studio .ilg-shortcut-tile:hover {transform:translateY(-1px);}
+#ilg-studio .ilg-shortcut-tile[aria-pressed=true] {background:var(--s-accent-soft);border-color:transparent;box-shadow:inset 0 0 0 .5px var(--s-accent),0 6px 16px rgba(232,166,92,.14);}
+#ilg-studio .ilg-shortcut-tile[aria-pressed=true]::after {background:var(--s-accent-grad);box-shadow:0 2px 6px rgba(0,0,0,.25);}
+
+/* —— 输入框样式示意卡：与材质卡同一语言 ———— */
+#ilg-studio .ilg-composer-choice label > span {border-radius:18px;background:linear-gradient(165deg,var(--s-card) 0%,rgba(255,255,255,.02) 100%);box-shadow:0 6px 18px rgba(0,0,0,.1),inset 0 1px 0 rgba(255,255,255,.04);transition:background .15s,border-color .15s,box-shadow .15s,transform .15s;}
+#ilg-studio .ilg-composer-choice label:hover > span {transform:translateY(-1px);background:var(--s-fill-hi);}
+#ilg-studio .ilg-composer-choice input:checked + span {background:var(--s-accent-soft);border-color:var(--s-accent);box-shadow:inset 0 0 0 1.5px var(--s-accent),0 8px 22px rgba(232,166,92,.12);}
+
+/* —— 壁纸选择与画廊：圆角与悬停 ———— */
+#ilg-studio .ilg-wall-picker img {border-radius:14px;}
+#ilg-studio .ilg-wall-picker button {border-radius:14px;transition:transform .18s;}
+#ilg-studio .ilg-wall-picker button:hover {transform:translateY(-1px);}
+#ilg-studio .ilg-gallery-grid button {border-radius:14px;transition:transform .18s,outline-color .18s;}
+#ilg-studio .ilg-gallery-grid button:hover {transform:translateY(-1px);}
+
+/* —— 诊断按钮：主操作用渐变实心，层次更清楚 ———— */
+#ilg-studio :is(#ilg-capture-start, #ilg-flicker-start) {border-radius:13px;background:var(--s-accent-grad);color:#fff;-webkit-text-fill-color:currentColor;font-weight:650;letter-spacing:.01em;box-shadow:0 8px 20px rgba(232,166,92,.28);transition:filter .16s,transform .16s,box-shadow .16s;}
+#ilg-studio[data-tone=light] :is(#ilg-capture-start, #ilg-flicker-start) {color:#fff;}
+#ilg-studio :is(#ilg-capture-start, #ilg-flicker-start):hover {filter:brightness(1.05);transform:translateY(-1px);box-shadow:0 10px 24px rgba(232,166,92,.34);}
+#ilg-studio :is(#ilg-capture-start, #ilg-flicker-start):active {filter:brightness(.95);transform:translateY(0);}
+
+/* —— 折叠区与杂项：收敛的圆角与间距 ———— */
+#ilg-studio .ilg-settings-disclosure {border-radius:18px;}
+#ilg-studio .ilg-settings-disclosure > summary {border-radius:18px;font-weight:600;letter-spacing:.01em;}
+#ilg-studio .ilg-fine-tuning summary {border-radius:18px;font-weight:600;letter-spacing:.01em;}
+#ilg-studio .ilg-choose-wallpaper {border-radius:16px;font-weight:600;transition:background .16s,transform .16s;}
+#ilg-studio #ilg-appearance-panel .ilg-choose-wallpaper:hover {transform:translateY(-1px);}
+#ilg-studio .ilg-studio-entry {padding:18px 0;}
+#ilg-studio .ilg-studio-entry button {border-radius:13px;font-weight:600;letter-spacing:.01em;}
+
+/* —— 手机端：保持紧凑，只微调选中态与圆角 ———— */
+@media(max-width:680px) {
+  #ilg-studio .ilg-studio-body {padding:20px 18px max(22px,env(safe-area-inset-bottom));}
+  #ilg-studio .ilg-studio-section-heading {margin-bottom:22px;}
+  #ilg-studio h2 {font-size:23px;}
+  #ilg-studio .ilg-studio-nav {border-radius:16px;padding:3px;}
+  #ilg-studio .ilg-studio-nav button[aria-selected=true] {background:var(--s-seg);box-shadow:0 2px 8px rgba(0,0,0,.16);}
+  #ilg-studio .ilg-studio-nav button[aria-selected=true]::before {display:none;}
+  #ilg-studio .ilg-group-card {border-radius:18px;}
+  #ilg-studio .ilg-group-card > * {padding:14px 16px;}
+  #ilg-studio .ilg-row,#ilg-studio .ilg-switch-row {padding:13px 16px;}
+  #ilg-studio :is(#ilg-appearance-panel .ilg-glass-choice,#ilg-appearance-panel .ilg-web-presets,.ilg-reading-choice) label > span,
+  #ilg-studio .ilg-presets .ilg-preset-card {border-radius:16px;}
+}
+@media(prefers-reduced-motion:reduce) {
+  #ilg-studio .ilg-studio-nav button:hover,
+  #ilg-studio .ilg-studio-close:hover,
+  #ilg-studio .menu_button:hover,
+  #ilg-studio :is(#ilg-appearance-panel .ilg-glass-choice,#ilg-appearance-panel .ilg-web-presets,.ilg-reading-choice) label:hover > span,
+  #ilg-studio .ilg-presets .ilg-preset-card:hover,
+  #ilg-studio .ilg-composer-choice label:hover > span,
+  #ilg-studio .ilg-shortcut-tile:hover,
+  #ilg-studio .ilg-wall-picker button:hover,
+  #ilg-studio .ilg-gallery-grid button:hover,
+  #ilg-studio #ilg-appearance-panel .ilg-choose-wallpaper:hover,
+  #ilg-studio :is(#ilg-capture-start, #ilg-flicker-start):hover {transform:none;}
 }
