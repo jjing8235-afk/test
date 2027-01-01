@@ -44,7 +44,7 @@ window.__ilgLoaded = new URL('.', import.meta.url).pathname;
 let studioUI = null;
 let flickerCapture = null, flickerReport = null;
 const MODULE = 'iosLiquidGlass';
-const BUILD_VERSION = '2.1.4-pane.6';
+const BUILD_VERSION = '2.1.4-pane.7';
 const MAX_INNER_GLASS_BLUR = 16;
 const ENGINE_NAMES = Object.freeze({performance:'御风性能引擎',refraction:'棱光折射引擎'});
 const NS = 'http://www.w3.org/2000/svg';
@@ -875,6 +875,34 @@ function trackable(el) {
 const MES_SEL = '.mes:not(.smallSysMes)';
 
 const root = document.documentElement;
+const sendLens = { id: 'ilg-send-optics' };
+function syncSendLens() {
+    const active = S.enabled && S.refract && canRefract() && !isIOS;
+    if (!active) {
+        root.classList.remove('ilg-send-lens');
+        sendLens.filter?.remove();
+        sendLens.filter = null;
+        return;
+    }
+    const dpr = window.devicePixelRatio;
+    if (sendLens.filter?.isConnected && sendLens.dpr === dpr) return;
+    const optics = {
+        profile:'lens', magnify:2.8, strength:1.17, bezel:10, thickness:10, ior:1.46,
+        blur:.45, saturate:1.1, brightness:1.02, contrast:1, aberration:0,
+        specular:.38, sharp:6, caustic:.19, edgeShade:.09,
+    };
+    try {
+        const map = getMaps(44,44,22,optics);
+        filterOf(sendLens,44,44).innerHTML = physicalFilter(map,optics,44,44,128);
+        sendLens.dpr = dpr;
+        root.classList.add('ilg-send-lens');
+    } catch (error) {
+        root.classList.remove('ilg-send-lens');
+        console.warn('[NVWA] Send glass fallback',error);
+    }
+}
+
+
 const sheetLens = { id: 'ilg-sheet-optics' };
 function renderSheetGlass(sheet, w, h) {
     if (!sheet) {
@@ -3800,6 +3828,7 @@ function applyRoot() {
     hostInteractionState.setEnabled(S.enabled);
     normalizeTopStyleSettings(S);
     syncInputMaterial(false);
+    syncSendLens();
     if (glassSettingsRaf) { cancelAnimationFrame(glassSettingsRaf); glassSettingsRaf = 0; }
     if (!S.enabled) { cardTone = null; clearTopTones(); }
     applyChatFontSize();
