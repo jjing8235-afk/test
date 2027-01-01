@@ -292,6 +292,11 @@ export function physicalFilter(m, o, w, h, angle, crop) {
             `<feComposite in="shd" in2="${out}" operator="over" result="shaded"/>`;
         out = 'shaded';
     }
+    // Apply surface highlights after softening the background so the rim stays crisp.
+    if (o.controlCore) {
+        html += controlCoreFilter(out, w, h, o.controlRadius, o.controlBlur, o.controlFeather);
+        out = 'ilg-control-surface';
+    }
     const hl = [];
     if (sp > 0) {
         // 迎光边 + 对面一条弱反光 + 不分方向的细亮边
@@ -321,6 +326,5 @@ export function physicalFilter(m, o, w, h, angle, crop) {
         }
         html += `<feBlend in="${acc}" in2="${out}" mode="screen"/>`;
     }
-    if (o.controlCore) html += controlCoreFilter(out, w, h, o.controlRadius, o.controlBlur);
     return html;
 }

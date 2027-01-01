@@ -1,5 +1,5 @@
 // One launcher for native chat, extension and quick-reply menus. Host action nodes stay in place.
-export function createComposerTools({root, messageCount}) {
+export function createComposerTools({root, messageCount, renderSheetGlass}) {
     const doc=root.ownerDocument, win=doc.defaultView, slots=new Map(), ownedRows=new Set(), ownedGroups=new Set();
     const panes=['chat','tools','quick'], labels={chat:'聊天',tools:'扩展',quick:'快捷'};
     let enabled=false,classic=false,pane='chat',routing=false,plus=null,wand=null,saved=[],focusFrame=0,rowsFrame=0;
@@ -35,7 +35,9 @@ export function createComposerTools({root, messageCount}) {
             const px = value+'px';
             if (root.style.getPropertyValue(name) !== px) root.style.setProperty(name,px);
         }
-        sheet.classList.toggle('ilg-sheet-wide',width < r.width - 1);
+        const wide = width < r.width - 1;
+        sheet.classList.toggle('ilg-sheet-wide',wide);
+        renderSheetGlass?.(sheet, Math.round(width), Math.round(extent + (wide ? 0 : r.height)));
     }
     function scheduleSheet() {
         if (sheet && !sheet.hidden && !resizeFrame) resizeFrame = win.requestAnimationFrame(measureSheet);
@@ -78,6 +80,7 @@ export function createComposerTools({root, messageCount}) {
     }
     function unmountSheet() {
         syncSheet(false);
+        renderSheetGlass?.(null);
         sheet?.remove();
         tabs?.remove();
         sheet = dock = tabs = sizing = null;
@@ -860,7 +863,7 @@ export function createComposerTools({root, messageCount}) {
         if (visible('chat')) {
             const tile = content('chat')?.querySelector('#option_select_chat');
             const count = messageCount?.();
-            if (tile && Number.isSafeInteger(count) && count >= 0) tile.dataset.ilgCount = '当前 ' + count + ' 条消息';
+            if (tile && Number.isSafeInteger(count) && count >= 0) tile.dataset.ilgCount = count + ' 条消息';
             else tile?.removeAttribute('data-ilg-count');
         }
         if(tabSlide&&!visible(tabSlide.kind))cancelTabSlide();
@@ -1062,7 +1065,7 @@ export function createComposerTools({root, messageCount}) {
     function ownAttribute(el,name,value){saved.push({el,name,before:el.getAttribute(name),value});el.setAttribute(name,value);}
     function setEnabled(value, separate=false){
         if(enabled && value && classic!==separate)setEnabled(false);
-        if(value===enabled){if(value){syncQuickTrigger();refresh();}return;}
+        if(value===enabled){if(value){syncQuickTrigger();refresh();scheduleSheet();}return;}
         if(!value){
             unmountSheet();
             endDrag();cancelTabSlide();

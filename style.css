@@ -7076,11 +7076,11 @@ html.ilg body #dialogue_del_mes.ilg-delete-ready > #dialogue_del_mes_ok.menu_but
 /* 流璃 · Native menus are transparent viewports over one glass surface.
    The two Popper menus sit in body, while Quick Reply belongs to the form. */
 html.ilg.ilg-tool-panels {
-    --ilg-sheet-ink: #f8f9fd;
+    --ilg-sheet-ink: #fffaf3;
     --ilg-sheet-rule: #ffffff26;
-    --ilg-sheet-tint: rgba(14,16,23,.61);
+    --ilg-sheet-tint: rgba(10,15,22,.33);
     --ilg-sheet-base: #1b1e26;
-    --ilg-sheet-lens: linear-gradient(149deg,#ffffff30,#ffffff12 65%,#ffffff23);
+    --ilg-sheet-lens: linear-gradient(149deg,#ffedcd42,#ffecd219 65%,#ffe4b232);
     --ilg-sheet-press: #ffffff14;
     --ilg-sheet-shine: #ffffff82;
     --ilg-sheet-shadow: #02040a55;
@@ -7090,7 +7090,7 @@ html.ilg.ilg-tool-panels {
 html.ilg.ilg-tool-panels.ilg-light {
     --ilg-sheet-ink: #18191e;
     --ilg-sheet-rule: #29253626;
-    --ilg-sheet-tint: rgba(248,249,251,.60);
+    --ilg-sheet-tint: rgba(255,252,245,.41);
     --ilg-sheet-base: #f5f5f9;
     --ilg-sheet-lens: linear-gradient(145deg,#fffffff5,#ffffff5c 72%,#ffffffbc);
     --ilg-sheet-press: #ffffff66;
@@ -7108,13 +7108,15 @@ html.ilg.ilg-sheet-open body #ilg-sheet {
     left: var(--ilg-sheet-local-x);
     width: var(--ilg-sheet-w);
     height: calc(var(--ilg-sheet-h) + var(--ilg-sheet-input));
-    border-radius: 31px 31px 28px 28px;
-    --ilg-rim-edge:#e9eeff2b;
-    --ilg-rim-shade:#0c071f65;
+    border-radius: 30px;
+    --ilg-rim-edge:#edf5ff21;
+    --ilg-rim-shade:#0b12263b;
     --ilg-rim-glow:#dbeaff36;
     --ilg-rim-bounce:#ffe4ce26;
     background:
-        radial-gradient(ellipse 74px 18px at 90% 100%,var(--ilg-rim-bounce),transparent),
+        radial-gradient(ellipse 104px 8px at 82% 100%,var(--ilg-rim-bounce),transparent),
+        radial-gradient(ellipse 8px 94px at 100% 86%,#ffe3b826,transparent),
+        radial-gradient(ellipse 6px 92px at 0 24%,#c7edff24,transparent),
         radial-gradient(ellipse 14px 67px at 0 98%,#c0dbff17,transparent),
         radial-gradient(ellipse 85% 52% at 2% -8%,#fff2,transparent 73%),
         radial-gradient(ellipse 62% 65% at 110% 106%,#ffffff0f,transparent 89%),
@@ -7126,10 +7128,10 @@ html.ilg.ilg-sheet-open body #ilg-sheet {
         0 2px 5px -1px #08061c26, 0 14px 40px -9px var(--ilg-sheet-shadow);
 }
 html.ilg.ilg-sheet-open.ilg-light body #ilg-sheet {
-    --ilg-rim-edge:#ffffffd9;
+    --ilg-rim-edge:#ffffff6b;
     --ilg-rim-shade:#3f36543a;
-    --ilg-rim-glow:#fffffff5;
-    --ilg-rim-bounce:#fffcf7d9;
+    --ilg-rim-glow:#ffffff80;
+    --ilg-rim-bounce:#fffcf774;
 }
 html.ilg.ilg-sheet-open body #ilg-sheet.ilg-sheet-wide {
     height:var(--ilg-sheet-h);
@@ -7138,9 +7140,20 @@ html.ilg.ilg-sheet-open body #ilg-sheet.ilg-sheet-wide {
 @supports ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))) {
     html.ilg.ilg-sheet-open body:not(.no-blur) #ilg-sheet {
         background-color:var(--ilg-sheet-tint);
-        backdrop-filter:blur(18px) saturate(1.28);
-        -webkit-backdrop-filter:blur(18px) saturate(1.28);
+        backdrop-filter:blur(6px) saturate(1.17);
+        -webkit-backdrop-filter:blur(6px) saturate(1.17);
     }
+}
+html.ilg.ilg-sheet-open body:not(.no-blur) #ilg-sheet.ilg-sheet-refract {
+    backdrop-filter:url(#ilg-sheet-optics);
+}
+html.ilg.ilg-tool-panels { --ilg-sheet-metal:#f3dfba; --ilg-sheet-wash:#ffffff0c; }
+html.ilg.ilg-tool-panels.ilg-light { --ilg-sheet-metal:#462c0a; --ilg-sheet-wash:#ffffff52; }
+html.ilg.ilg-tool-panels:not(.ilg-light) body:not(.noShadows) :is(#options .options-content > a[id],#extensionsMenu .ilg-tool-row,#ilg-sheet-tabs > button) {
+    text-shadow:0 1px 3px #09121fc9,0 0 9px #05101c70;
+}
+html.ilg.ilg-tool-panels.ilg-light body:not(.noShadows) :is(#options .options-content > a[id],#extensionsMenu .ilg-tool-row,#ilg-sheet-tabs > button) {
+    text-shadow:0 1px 3px #fff9;
 }
 /* The existing pull animation moves this top edge. Side and bottom reflections stay on the sheet. */
 html.ilg.ilg-sheet-open body #ilg-sheet > span {
@@ -7152,7 +7165,8 @@ html.ilg.ilg-sheet-open body #ilg-sheet > span {
     border-bottom-right-radius:0;
     box-shadow:inset 0 1px 1px #ffffff30;
     background:
-        radial-gradient(ellipse 85px 21px at 27px 0,var(--ilg-rim-glow),transparent),
+        radial-gradient(ellipse 114px 12px at 17% 0,var(--ilg-rim-glow),transparent),
+        radial-gradient(ellipse 60px 4px at 19% 2px,#fff6,transparent),
         radial-gradient(ellipse 15px 42px at 100% 23px,var(--ilg-rim-bounce),transparent),
         linear-gradient(180deg,#ffffff15,transparent 12px);
     -webkit-mask:linear-gradient(#000 42%,transparent);
@@ -7165,7 +7179,7 @@ html.ilg.ilg-sheet-open body #ilg-sheet > span::after {
     inset:0 auto auto 0;
     width:32px;
     height:32px;
-    background:radial-gradient(circle at 31px 31px,transparent 24px,#b8ddff40 27px,#f6fbffc2 28.5px,transparent 30px);
+    background:radial-gradient(circle at 30px 30px,transparent 23px,#b8ddff30 25px,#f6fbff98 26px,transparent 27px);
     -webkit-mask:radial-gradient(circle at 13px 9px,#000 3px,transparent 20px);
     mask:radial-gradient(circle at 13px 9px,#000 3px,transparent 20px);
 }
@@ -7174,7 +7188,7 @@ html.ilg.ilg-sheet-open body #ilg-sheet::before {
     content:'';
     position:absolute;
     inset:0;
-    padding:1.8px;
+    padding:1.25px;
     border-radius:inherit;
     -webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);
     mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);
@@ -7190,7 +7204,7 @@ html.ilg.ilg-sheet-open body #ilg-sheet > span::before {
 }
 html.ilg.ilg-sheet-open body #ilg-sheet::before {
     background:
-        radial-gradient(ellipse 22px 30px at right 12px bottom 8px,#fff8edd6,#ffdfc551 57%,transparent),
+        radial-gradient(ellipse 29px 35px at right 12px bottom 8px,#fff8edec,#ffdfc572 57%,transparent),
         radial-gradient(ellipse 135px 2px at 84% 100%,#ffe7d5b5,transparent),
         radial-gradient(ellipse 17px 32px at 4px calc(100% - 14px),#cce5ff7d,transparent),
         linear-gradient(0deg,#ffffff66,transparent 1.6px),
@@ -7263,7 +7277,7 @@ html.ilg.ilg-tool-panels.ilg-qrfold:is(.ilg-qr-open,.ilg-qr-preview) body #form_
     padding:0 var(--ilg-sheet-gutter) 8px;
     grid-template-columns:repeat(2,minmax(0,1fr));
     align-content:start;
-    border-radius:31px 31px 0 0;
+    border-radius:30px 30px 0 0;
     width:var(--ilg-sheet-w);
     max-width:none;
     height:var(--ilg-sheet-h) !important;
@@ -7319,19 +7333,21 @@ html.ilg.ilg-tool-panels body #options .options-content > a#option_select_chat {
     order:0;
     display:flex;
     padding:8px 12px;
-    font-size:17px;
-    font-weight:650;
+    font-size:16px;
+    font-weight:600;
+    background:var(--ilg-sheet-wash);
     min-height:52px;
     margin:2px 0 4px;
 }
-html.ilg.ilg-tool-panels body #options .options-content > a#option_select_chat > i { opacity:1; }
+html.ilg.ilg-tool-panels body #options .options-content > a#option_select_chat > i { opacity:1;color:var(--ilg-sheet-metal); }
 html.ilg.ilg-tool-panels body #options .options-content > a#option_select_chat[data-ilg-count]::before {
     content:attr(data-ilg-count);
     order:2;
     margin-inline-start:auto;
     font-weight:400;
     font-size:12px;
-    opacity:.7;
+    opacity:.88;
+    font-variant-numeric:tabular-nums;
     text-align:end;
 }
 html.ilg.ilg-tool-panels body #options .options-content > a#option_select_chat::after {
@@ -7344,32 +7360,20 @@ html.ilg.ilg-tool-panels body #options .options-content > a#option_select_chat::
     opacity:.62;
     margin:0 4px 0 0;
 }
-html.ilg.ilg-tool-panels body #options .options-content > a#option_select_chat > span[data-i18n]::after {
-    content:"";position:absolute;inset:auto 10px 0;height:1px;background:linear-gradient(90deg,transparent,var(--ilg-sheet-rule) 8% 92%,transparent);
-}
 html.ilg.ilg-tool-panels body #options .options-content > a:not(#option_select_chat) { order:1; }
 html.ilg.ilg-tool-panels body #options .options-content > a#option_continue {
-    grid-column:1/-1;
+    grid-column:span 1;
     order:2;
-    flex-direction: row-reverse;
-    justify-content:space-between;
-    font-size:17px;
-    font-weight:650;
-    padding:8px 9px 4px 12px;
-    min-height:48px;
-    margin-top:4px;
-}
-html.ilg.ilg-tool-panels body #options .options-content > a#option_continue::before {
-    content:"";position:absolute;inset:0 10px auto;height:1px;background:linear-gradient(90deg,transparent,var(--ilg-sheet-rule) 8% 92%,transparent);
+    color:var(--ilg-sheet-metal);
+    background:var(--ilg-sheet-wash);
 }
 html.ilg.ilg-tool-panels body #options .options-content > a#option_continue > i {
     border-radius:50%;
-    width:36px;height:36px;flex:0 0 36px;
-    opacity:1;background:#121317;color:white;
-    box-shadow:inset 0 1px 1px #ffffff80,inset 0 0 0 1px #ffffff35,0 3px 6px #0002;
+    background:var(--ilg-sheet-metal);
+    color:var(--ilg-sheet-base);
 }
 html.ilg.ilg-tool-panels body #options .options-content > a#option_continue > i::before {
-    content:'' !important;display:block;width:19px;height:19px;
+    content:'' !important;display:block;width:14px;height:14px;
     background:currentColor;mask:var(--ilg-ui-arrow) center/contain no-repeat;
 }
 html.ilg.ilg-tool-panels body #options .options-content > a#option_start_new_chat > i::before {
@@ -7416,13 +7420,17 @@ html.ilg.ilg-tool-panels body .ilg-composer-tabs > .ilg-sheet-grip {
 }
 html.ilg.ilg-tool-panels body .ilg-sheet-grip::before {
     content:'';width:34px;height:3.5px;border-radius:3px;
-    background:var(--ilg-sheet-ink);opacity:.23;
+    background:var(--ilg-sheet-ink);opacity:.38;
 }
 html.ilg.ilg-tool-panels body .ilg-composer-tabs > .ilg-composer-tab-lens {
     inset-block:22px 4px;inset-inline-start:calc(5px + var(--ilg-tab-slot,0)*var(--ilg-tab-width));
     inline-size:calc(var(--ilg-tab-width) - 10px);
-    background:var(--ilg-sheet-lens);
-    box-shadow: inset 0 1px 1px var(--ilg-sheet-shine), inset 0 -1px 1px #ffffff24,0 2px 6px -3px var(--ilg-sheet-shadow);
+    background:
+        radial-gradient(ellipse 62% 42% at 26% 0%,#fffbef40,transparent),
+        radial-gradient(ellipse 54% 24% at 76% 100%,#ffe5ba33,transparent),
+        var(--ilg-sheet-lens);
+    box-shadow:inset 0 1px 1px var(--ilg-sheet-shine),inset 0 -2px 3px #ffffff18,
+        inset 0 -5px 8px #1b142114,0 4px 9px -4px var(--ilg-sheet-shadow);
 }
 html.ilg.ilg-tool-panels body .ilg-composer-tabs > button { color:var(--ilg-sheet-ink);font-size:14px;opacity:.7;font-weight:500; }
 html.ilg.ilg-tool-panels body .ilg-composer-tabs > button[aria-selected=true],
@@ -7521,11 +7529,7 @@ html.ilg.ilg-tool-panels body .ilg-composer-tabs > button:not(:disabled):not([ar
 @media (prefers-reduced-motion:no-preference) {
     html.ilg.ilg-tool-panels body:not(.reduced-motion) #ilg-sheet-tabs > button {transition:opacity 140ms ease-out;}
 }
-html.ilg.ilg-tool-panels body #options .options-content > a#option_continue > span {display:flex;align-items:center;gap:10px;}
-html.ilg.ilg-tool-panels body #options .options-content > a#option_continue > span::before {
-    content:"";display:inline-block;width:28px;height:23px;background:currentColor;
-    mask:var(--ilg-logo) center/contain no-repeat;
-}
+
 html.ilg.ilg-sheet-open.ilg-merged-tools body #form_sheld #nonQRFormItems #leftSendForm > #options_button[aria-expanded=true]::before {background:var(--ilg-sheet-ink);}
 html.ilg.ilg-tool-panels body #options .options-content > a#option_select_chat > span[data-i18n] {min-width:0;}
 html.ilg.ilg-tool-panels body #options .options-content > a#option_select_chat::after { margin-inline-start:auto; }

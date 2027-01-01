@@ -44,7 +44,7 @@ window.__ilgLoaded = new URL('.', import.meta.url).pathname;
 let studioUI = null;
 let flickerCapture = null, flickerReport = null;
 const MODULE = 'iosLiquidGlass';
-const BUILD_VERSION = '2.1.4-pane.3';
+const BUILD_VERSION = '2.1.4-pane.4';
 const MAX_INNER_GLASS_BLUR = 16;
 const ENGINE_NAMES = Object.freeze({performance:'御风性能引擎',refraction:'棱光折射引擎'});
 const NS = 'http://www.w3.org/2000/svg';
@@ -875,7 +875,35 @@ function trackable(el) {
 const MES_SEL = '.mes:not(.smallSysMes)';
 
 const root = document.documentElement;
-const composerTools = createComposerTools({root, messageCount: () => SillyTavern.getContext().chat?.length});
+const sheetLens = { id: 'ilg-sheet-optics' };
+function renderSheetGlass(sheet, w, h) {
+    if (!sheet) {
+        sheetLens.filter?.remove();
+        sheetLens.filter = null;
+        return;
+    }
+    const active = S.refract && canRefract() && !isIOS && !document.body.classList.contains('no-blur')
+        && w >= 80 && h >= 80 && h <= 1024;
+    sheet.classList.toggle('ilg-sheet-refract', !!active);
+    if (!active) return;
+    const size = [w, h, window.devicePixelRatio].join('/');
+    if (sheetLens.filter?.isConnected && sheetLens.size === size) return;
+    const optics = {
+        profile: 'circle', bezel: 16, thickness: 23, ior: 1.46, strength: .92,
+        blur: .65, saturate: 1.2, contrast: 1, brightness: 1, aberration: 0,
+        controlCore: true, controlRadius: 30, controlBlur: 4.2, controlFeather: 15,
+        specular: .42, sharp: 7, edgeShade: .12, caustic: .27,
+    };
+    try {
+        const map = getMaps(w, h, 30, optics);
+        filterOf(sheetLens, w, h).innerHTML = physicalFilter(map, optics, w, h, 128);
+        sheetLens.size = size;
+    } catch (error) {
+        sheet.classList.remove('ilg-sheet-refract');
+        console.warn('[NVWA] Sheet glass fallback', error);
+    }
+}
+const composerTools = createComposerTools({root, renderSheetGlass, messageCount: () => SillyTavern.getContext().chat?.length});
 const lightScope = createLightScope(root);
 const webGlass = createLiquidGlassWeb();
 const reflections = createGlassReflections({
