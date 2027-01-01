@@ -1,6 +1,6 @@
 // Composer layouts preserve the host's input and action nodes.
 export const COMPOSER_LAYOUTS = Object.freeze([
-    ['island', '灵动岛', '空闲收拢，轻点展开'],
+    ['island', '灵动岛', '轻点展开，再点输入'],
     ['classic', '经典原版', '聊天、扩展、快捷各有入口'],
     ['unified', '一体三合一', '一个＋号，收进同一枚胶囊'],
     ['split', '分体三合一', '独立玻璃圆钮，留出呼吸间隙'],
@@ -16,11 +16,39 @@ export function composerLayoutPicker() {
     };
     return '<fieldset class="ilg-composer-choice"><legend class="ilg-sr-only">输入框样式</legend>'+COMPOSER_LAYOUTS.map(([key,label,detail]) => '<label><input type="radio" name="ilg-composer-layout" value="'+key+'"><span>'+picture(key)+'<strong>'+label+'</strong><small>'+detail+'</small></span></label>').join('')+'</fieldset>';
 }
+// The first tap targets the collapsed shell. Leave subsequent edits to the
+// native textarea so its selection, IME and keyboard behavior stay intact.
+let islandHost;
+let islandEvents;
+function bindIsland(host) {
+    if (host === islandHost) return;
+    islandEvents?.abort();
+    islandHost?.removeAttribute('data-ilg-expanded');
+    islandHost = host;
+    if (!host) return;
+    const doc = host.ownerDocument;
+    islandEvents = new AbortController();
+    const signal = islandEvents.signal;
+    const clear = () => host.removeAttribute('data-ilg-expanded');
+    host.addEventListener('click', event => {
+        if (event.target !== host || !getComputedStyle(host).getPropertyValue('--ilg-collapsed').trim()) return;
+        host.setAttribute('data-ilg-expanded', '');
+    }, {signal});
+    host.addEventListener('focusin', clear, {signal});
+    doc.addEventListener('pointerdown', event => {
+        if (!host.contains(event.target)) clear();
+    }, {capture:true, signal});
+    doc.addEventListener('keydown', event => {
+        if (event.key === 'Escape') clear();
+    }, {signal});
+}
+
 export function syncComposerLayout({root, enabled, layout, release}) {
     const mode = normalizeComposerLayout(layout), host = root.ownerDocument.getElementById('nonQRFormItems');
     root.classList.toggle('ilg-composer-split', enabled && mode === 'split');
     root.classList.toggle('ilg-composer-unified', enabled && (mode === 'unified' || mode === 'island'));
     if (enabled) root.dataset.ilgComposerLayout = mode; else delete root.dataset.ilgComposerLayout;
+    bindIsland(enabled && mode === 'island' ? host : null);
     if (!host) return;
     if (enabled && mode === 'split') {
         release(host);

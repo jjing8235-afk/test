@@ -459,10 +459,11 @@ html.ilg-light :is(#send_but,#mes_stop):not([data-ilg-input-tone=light]) .nv-key
     html.ilg[data-ilg-composer-layout=island] body:not(.reduced-motion) #form_sheld #send_form #nonQRFormItems{transition:max-width .38s cubic-bezier(.2,.8,.25,1)}
 }
 html.ilg[data-ilg-composer-layout=island] body #form_sheld #send_form #nonQRFormItems{width:100%;max-width:100%;margin-inline:auto;justify-self:center}
-html.ilg[data-ilg-composer-layout=island]:not(.ilg-has-draft,.ilg-sheet-open) body:not([data-generating=true]) #form_sheld #send_form #nonQRFormItems:not(:focus-within):not(:has(#mes_stop:is([style*="display: flex"],[style*="display:flex"]))) {
+html.ilg[data-ilg-composer-layout=island]:not(.ilg-has-draft,.ilg-sheet-open) body:not([data-generating=true]) #form_sheld #send_form #nonQRFormItems:not(:focus-within,[data-ilg-expanded]):not(:has(#mes_stop:is([style*="display: flex"],[style*="display:flex"]))) {
+    --ilg-collapsed:1;cursor:pointer;touch-action:manipulation;
     max-width:min(100%,196px);grid-template-columns:0 minmax(0,1fr) 0;
     & > :is(#leftSendForm,#rightSendForm){visibility:hidden;pointer-events:none;width:0;min-width:0;margin:0;padding:0}
-    & > #send_textarea{text-align:center;width:100%;padding-inline:14px;cursor:text}
+    & > #send_textarea{text-align:center;width:100%;padding-inline:14px;pointer-events:none}
 }
 html.ilg.ilg-merged-tools[data-nv-modern] body #form_sheld #nonQRFormItems #rightSendForm{padding:5px 6px 5px 0}
 html.ilg[data-ilg-composer-layout=island] #form_sheld #send_form #nonQRFormItems,
