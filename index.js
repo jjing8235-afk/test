@@ -44,7 +44,7 @@ window.__ilgLoaded = new URL('.', import.meta.url).pathname;
 let studioUI = null;
 let flickerCapture = null, flickerReport = null;
 const MODULE = 'iosLiquidGlass';
-const BUILD_VERSION = '2.1.4-pane.2';
+const BUILD_VERSION = '2.1.4-pane.3';
 const MAX_INNER_GLASS_BLUR = 16;
 const ENGINE_NAMES = Object.freeze({performance:'御风性能引擎',refraction:'棱光折射引擎'});
 const NS = 'http://www.w3.org/2000/svg';
@@ -657,7 +657,7 @@ const SLIDERS = [
     ['aberration', '色散彩边', 0, 30, 1, '', 'legacy'],
     ['saturate', '饱和度', 0.5, 3, 0.05, '', 'legacy'],
     ['brightness', '亮度', 0.6, 1.5, 0.01, '', 'legacy'],
-    ['barBlur', '顶栏/输入框模糊', 0, 30, 0.25, 'px'],
+    ['barBlur', '顶栏与输入框模糊', 0, 30, 0.25, 'px'],
     ['highlight', '双层玻璃高光强度', 0, 1, 0.01, ''],
     ['mesBlur', '消息卡片模糊', 0, 30, 0.25, 'px'],
     ['mesTint', '消息卡片底色浓度（越高字越清楚）', 0, 1, 0.01, ''],
@@ -2690,8 +2690,8 @@ function syncAppearancePanel() {
     document.querySelectorAll('[name="ilg-composer-layout"]').forEach(el => { el.checked = el.value === S.composerLayout; });
     const hint = appearancePanel.querySelector('.ilg-web-style-hint');
     if (hint) hint.textContent = cssGlassActive() ? '通用仿液态玻璃正在使用 CSS 材质；映卿与漾卿的参数会保留。' : S.glassStyle === 'liquid-web'
-        ? (!webStyleEnabled() ? '当前环境暂不支持漾卿，已使用兼容材质。' : iosWallpaperRequested() ? 'iOS 壁纸折射：仅折射壁纸，不包含聊天正文；关闭边缘折射可恢复兼容模糊。' : isIOS ? 'iOS 当前使用兼容模糊；开启边缘折射可尝试壁纸折射。' : !S.refract || !canRefract() ? '当前只用模糊与调色；开启可用的边缘折射后可见弯曲效果。' : '漾卿用于顶栏、输入区、双层气泡外层与悬浮小球。')
-        : '映卿保留独立弧度；两种材质可随时切换。';
+        ? (!webStyleEnabled() ? '当前环境暂不支持漾卿，已使用兼容材质。' : iosWallpaperRequested() ? 'iOS 壁纸折射：仅折射壁纸，不包含聊天正文；关闭边缘折射可恢复兼容模糊。' : isIOS ? 'iOS 当前使用兼容模糊；开启边缘折射可尝试壁纸折射。' : !S.refract || !canRefract() ? '当前只用模糊与调色；开启可用的边缘折射后可见弯曲效果。' : '')
+        : '';
     appearancePanel.querySelector('.ilg-web-presets').hidden = S.glassStyle !== 'liquid-web';
     appearancePanel.querySelectorAll('[name="ilg-web-preset"]').forEach(el => { el.checked = el.value === S.webPreset; });
     const mode = appearanceMode();
@@ -2722,19 +2722,9 @@ const PRESET_NOTES = {
     thin: ['轻薄', '折射轻，玻璃更薄'], standard: ['标准', '中等折射和厚度'], thick: ['厚玻璃', '更厚，边缘更明显'], extreme: ['夸张', singlePassAvailable ? '最强折射，弧度明显' : '最强折射和色散'],
 };
 function presetCards() {
-    // 放大镜截面没有厚度参数，用弧面宽度折一个；放大倍数折成折射强度
-    const refOf = p => (p.pStrength || 0) * (p.pMagnify ? p.pMagnify / 2.2 : 1);
-    const edgeOf = p => p.pThickness || (p.pBezel || 0) * 0.6;
-    const list = Object.values(PRESETS).map(([, p]) => p);
-    const maxRef = Math.max(...list.map(refOf)), maxEdge = Math.max(...list.map(edgeOf));
-    const meter = (label, v, max) => {
-        const n = Math.max(1, Math.round(v / max * 5));
-        const cells = Array.from({ length: 5 }, (_, i) => (i < n ? '<i class="on"></i>' : '<i></i>')).join('');
-        return `<span class="ilg-meter" aria-hidden="true"><em>${label}</em>${cells}</span>`;
-    };
-    return Object.entries(PRESETS).map(([k, [label, p]]) => {
+    return Object.entries(PRESETS).map(([k, [label]]) => {
         const [name, note] = PRESET_NOTES[k] || [label, ''];
-        return `<button type="button" class="ilg-preset-card" data-preset="${k}" aria-pressed="false" aria-label="${label}"><strong>${name}</strong><small>${note}</small><span class="ilg-meters">${meter('折射', refOf(p), maxRef)}${meter('厚度', edgeOf(p), maxEdge)}</span></button>`;
+        return `<button type="button" class="ilg-preset-card" data-preset="${k}" aria-pressed="false" aria-label="${label}" title="${note}"><strong>${name}</strong></button>`;
     }).join('');
 }
 
@@ -3972,7 +3962,7 @@ new MutationObserver(muts => {
 }).observe(document.body, { childList: true, attributes: true, attributeFilter: ['class'] });
 // 第三方弹窗不参与扫描：这里只监听酒馆核心弹窗和本扩展自己的宿主节点。
 function fmt(step, unit, v) {
-    return (step < 1 ? Number(v).toFixed(step < 0.1 ? 2 : 1) : v) + unit;
+    return (step < 1 ? Number(v).toFixed(String(step).split('.')[1]?.length || 0) : v) + unit;
 }
 
 /* ---------- 配套主题：先导入并选中主题，再安装扩展 ----------
@@ -4378,7 +4368,7 @@ function buildPanel() {
         <option value="legacy">旧版：之前一直用的这套</option>
       </select></div>
     <details class="ilg-fine-tuning" id="ilg-fine-tuning">
-      <summary>玻璃细调参数<span class="ilg-hint">需要调整或试用 iOS 折射时展开</span></summary>
+      <summary>更多玻璃参数</summary>
       <label class="checkbox_label" for="ilg-opt-iosSvgTrial"><input type="checkbox" id="ilg-opt-iosSvgTrial"><span>iOS WebKit SVG 折射实验（可能无效；关闭可回退）</span></label>
     <div data-engine="physical">
       <div class="ilg-sub">一键预设（从清到重，点完再用下面的滑块细调）</div>
@@ -5226,7 +5216,7 @@ document.addEventListener('pointerdown', e => {
     const el = e.target;
     if (!(el instanceof HTMLInputElement) || el.type !== 'range' || !S.enabled || !ownsHostControl(el)) return;
     // 按下去这一刻 value 还没被浏览器改，用它算圆点位置
-    const nearThumb = Math.abs(e.clientX - thumbCenter(el)) <= RANGE_THUMB * 0.9;
+    const nearThumb = Math.abs(e.clientX - thumbCenter(el)) <=(el.parentElement?.classList.contains('nv-slider') ? 22 : RANGE_THUMB * 0.9);
     rangeGuards.set(el, { value: el.value, skip: coarsePointer.matches && !nearThumb });
     if (!rangeGuards.get(el).skip) showRangeValue(el);
 }, true);

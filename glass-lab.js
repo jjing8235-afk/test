@@ -34,9 +34,9 @@ export function createGlassLab(dialog, settings, choose, wallpaper) {
         <button type="button" class="nv-lens" aria-label="拖动玻璃，或用方向键移动"><i></i><span>⠿</span></button>
         <svg width="0" height="0" aria-hidden="true"><defs></defs></svg>
     </div>
-    <div class="nv-caption"><span>拖动玻璃，看看边缘的变化</span><button type="button">按住看聊天</button></div>
+    <div class="nv-caption"><span>拖动玻璃预览</span><button type="button">按住看聊天</button></div>
     <div class="nv-materials" role="group" aria-label="材质">${materials.map(([id,name,note])=>
-        `<button type="button" data-glass="${id}"><i><em><b></b></em></i><strong>${name}</strong><small>${note}</small></button>`).join('')}</div>`;
+        `<button type="button" data-glass="${id}"><strong>${name}</strong><small>${note}</small></button>`).join('')}</div>`;
     const scene = lab.querySelector('.nv-scene'), lens = lab.querySelector('.nv-lens');
     const crop=document.createElement('span');
     crop.className='nv-crop';
@@ -86,7 +86,7 @@ export function createGlassLab(dialog, settings, choose, wallpaper) {
     dialog.addEventListener('close',restore);
     samples.forEach(b=>b.onclick=()=>{choose(b.dataset.glass); refresh();});
 
-    const filters=[];
+
     function paint() {
         if (!dialog.open || !scene.clientWidth) return;
         const s=settings, mode=s.compatibilityMode==='blur'?'blur':s.glassStyle;
@@ -109,24 +109,17 @@ export function createGlassLab(dialog, settings, choose, wallpaper) {
             s.pAberration,s.pSaturate,s.pBrightness,s.pContrast,s.barBlur,s.webPreset].join('|');
         if (lastKey===key) return;
         lastKey=key;
-        const targets=[lens,...samples.map(b=>b.querySelector('b'))];
         const defs=scene.querySelector('defs');
         try {
-            targets.forEach((el,i)=>{
-                const width=el.offsetWidth,height=el.offsetHeight;
-                const kind=i?samples[i-1].dataset.glass:mode;
-                const signature=[width,height,kind,kind==='original'?key:kind==='blur'?'':s.webPreset].join('|');
-                if (filters[i]===signature) return;
-                const node=defs.children[i] || document.createElementNS('http://www.w3.org/2000/svg','filter');
-                node.id='nv-optics-'+i;
-                for (const [attr,value] of Object.entries({filterUnits:'userSpaceOnUse',x:0,y:0,width,height,'color-interpolation-filters':'sRGB'})) node.setAttribute(attr,value);
-                node.innerHTML=optics(kind,s,width,height,height/2);
-                if (!node.parentNode) defs.append(node);
-                filters[i]=signature;
-            });
-            targets.forEach((el,i)=>(i?el:el.firstElementChild).style.filter='url(#nv-optics-'+i+')');
+            const width=lens.offsetWidth,height=lens.offsetHeight;
+            const node=defs.firstElementChild || document.createElementNS('http://www.w3.org/2000/svg','filter');
+            node.id='nv-optics-0';
+            for (const [attr,value] of Object.entries({filterUnits:'userSpaceOnUse',x:0,y:0,width,height,'color-interpolation-filters':'sRGB'})) node.setAttribute(attr,value);
+            node.innerHTML=optics(mode,s,width,height,height/2);
+            if (!node.parentNode) defs.append(node);
+            lens.firstElementChild.style.filter='url(#nv-optics-0)';
         } catch (error) {
-            targets.forEach((el,i)=>(i?el:el.firstElementChild).style.filter='blur(3px)');
+            lens.firstElementChild.style.filter='blur(3px)';
             lab.querySelector('.nv-caption span').textContent='当前设备使用模糊预览';
             console.warn('NVWA preview',error);
         }
@@ -151,9 +144,9 @@ export function installGlassRanges(root) {
         svg.style.position='absolute';
         svg.setAttribute('aria-hidden','true');
         try {
-            const lens={profile:'lens',strength:1.15,magnify:3.6,bezel:10,thickness:12,ior:1.5,aberration:0,blur:0,saturate:1.15,brightness:1.08,contrast:1,specular:0,edgeShade:0};
-            const map=getMaps(34,24,12,lens);
-            svg.innerHTML=`<defs><filter id="nv-thumb-map" filterUnits="userSpaceOnUse" x="0" y="0" width="34" height="24" color-interpolation-filters="sRGB">${physicalFilter(map,lens,34,24,135)}</filter></defs>`;
+            const lens={profile:'lens',strength:1.15,magnify:3.2,bezel:12,thickness:12,ior:1.5,aberration:0,blur:0,saturate:1.15,brightness:1.08,contrast:1,specular:0,edgeShade:0};
+            const map=getMaps(36,52,18,lens);
+            svg.innerHTML=`<defs><filter id="nv-thumb-map" filterUnits="userSpaceOnUse" x="0" y="0" width="36" height="52" color-interpolation-filters="sRGB">${physicalFilter(map,lens,36,52,135)}</filter></defs>`;
             dialog.append(svg);
         } catch (error) {
             console.warn('NVWA slider optics unavailable',error);

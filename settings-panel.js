@@ -3,6 +3,7 @@
 // cards (.ilg-group) holding one control per row. On phones the rail becomes a top bar with a tab capsule.
 import { WEB_PRESETS } from './web-presets.js';
 import { createGlassLab, installGlassRanges } from './glass-lab.js';
+const signature = '<p class="nv-sign"><svg viewBox="0 0 202 42" role="img" aria-label="zytteell8698" xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-width="2.15" stroke-linecap="round" stroke-linejoin="round"><title>zytteell8698</title><g transform="rotate(-3 100 24)"><path d="M3 17Q7 14 20 16Q14 20 5 28Q13 25 17 28L23 24M27 16C22 22 19 32 28 26L39 15C35 24 29 40 21 39C13 38 32 28 45 23"/><path d="M55 5C48 15 40 32 48 27L57 21M70 4C61 17 53 33 63 26L69 21M39 14Q56 11 78 12"/><path d="M68 23C82 21 82 12 75 15C67 18 62 35 84 22C96 20 97 12 90 15C81 20 79 35 100 20"/><path d="M98 21C106 16 116 2 110 3C104 4 94 29 100 28Q104 27 112 19C120 11 125 1 121 3C114 5 104 32 115 27L123 22"/><path d="M132 17C141 13 142 5 136 7C130 8 128 13 133 18C144 30 122 31 125 24Q126 21 132 17ZM157 8C150 5 138 28 146 28C153 28 160 13 150 17Q147 18 144 22M159 26C163 30 176 8 170 8C164 7 154 24 165 19L170 15M182 17C193 11 191 5 185 7C178 9 177 14 182 18C193 29 172 31 175 24Q176 21 182 17Z"/><path d="M48 37Q117 27 198 32" stroke-width="1.2"/></g></svg></p>';
 const icons = {
  look:'<circle cx="12" cy="12" r="9"/><path d="M12 3a9 9 0 0 0 0 18Z" fill="currentColor"/>',
  glass:'<path d="M4 6h16v12H4zM4 9h16M8 6v12"/>',
@@ -18,13 +19,13 @@ export function downloadDiagnostic(text, kind = '兼容诊断') {
 const copy={ttDispersion:['三色折射','默认单次折射，保留弧度。开启彩边会增加绘制开销。'],ttMaxPerformance:['安卓 TT · 性能拉满','扩大按需贴图缓存，启用分批处理、快速滚动和宿主支持的优化。有字时输入框改用系统模糊，关闭后恢复原设置。'],ttLightInput:['输入框轻量玻璃','仅安卓 TT。输入框有字时使用系统模糊，保留亮边和字体，其他区域继续使用原材质。'],unifyToasts:['统一通知样式','预设或插件让通知难以辨认时开启。统一酒馆通知的底色、文字和图标，保留点击操作和显示时长。'],labDepthScan:['减少楼层与标签扫描','仅优化下方已接入的项目。未接入的项目沿用宿主处理方式'],labPostMount:['分批处理玻璃卡片','长聊天优先处理眼前的卡片，手机会把后续检查分散到多帧'],labCardLayout:['合并键盘控件查询','需要宿主支持。普通正文默认跳过多余尺寸读取'],mobileTilt:['手机姿态高光','开启后自动申请并恢复；倾斜手机时边缘反光随之变化'],enabled:['启用',''],float:['悬浮输入区','顶栏与输入框浮在聊天内容上方'],icons:['简洁图标','使用统一风格的线性图标'],refract:['边缘折射','按当前环境能力启用折射；iOS 漾卿直接启用壁纸折射'],refractMes:['消息折射','长聊天性能不足时可关闭'],font:['统一字体','安卓使用系统字体，避免加载后换字；其他设备使用思源黑体或苹方'],firstLineIndent:['首行缩进','普通段落缩进两个汉字'],justifyText:['两端对齐','只调整普通正文的左右边缘'],islands:['分组悬浮岛','把顶栏按功能分组'],fold:['收起顶栏设置','设置图标归入左上角菜单'],qrFold:['折叠快捷回复','收进输入框左侧按钮'],toneBtn:['显示外观切换','顶栏单击循环白天、黑夜、自定义'],home:['简洁首页','保留问候语与最近聊天入口'],orb:['思考提示','生成时显示点阵小球'],panelRead:['面板加厚','加深抽屉和弹窗的底色，开启后可调不透明度'],floatBall:['显示悬浮小球','液态玻璃小球，点一下打开本面板；不喜欢就关掉'],ballSnap:['松手吸边','拖到中间松开会回到最近的左 / 右边；关掉就停在原地'],ballFuse:['边缘融合','拖到顶栏或输入框旁边，两块玻璃之间长出液体颈部并贴住'],iosMaterial:['iOS 兼容材质','使用系统模糊，不依赖 SVG 折射'],iosSvgTrial:['iOS 折射实验','仅用于映卿的 SVG 背景实验，可能无效；漾卿壁纸折射无需开启此项']};
 export function createSettingsPanel({host, content, appearance, typography, version, settings, wallPicker, wallStatus, refreshWallPicker, beforeOpen, chooseMaterial, wallpaper, engines = {}}) {
  const dialog=document.createElement('dialog');dialog.id='ilg-studio';dialog.className='ilg-studio';dialog.setAttribute('aria-labelledby','ilg-studio-title');
- dialog.innerHTML='<div class="ilg-studio-layout"><aside class="ilg-studio-rail"><div class="ilg-studio-brand"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M16 2C13 8 5 13 5 19a11 11 0 0 0 22 0C27 13 19 8 16 2ZM5 18Q10 13 16 18T27 18M9 22Q12 19 16 22T23 22"/></svg><div><h1 id="ilg-studio-title">琉璃工坊</h1><p>NVWA 外观工作台</p></div></div><nav class="ilg-studio-nav" role="tablist" aria-label="设置分类"></nav><div class="ilg-studio-power"><span class="ilg-studio-state" role="status"></span><div class="ilg-studio-master"></div></div></aside><main class="ilg-studio-body"></main></div><button type="button" class="ilg-appearance-close ilg-studio-close" aria-label="关闭玻璃设置"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m7 7 10 10M17 7 7 17"/></svg></button>';
- dialog.querySelector('.ilg-studio-brand p').textContent='NVWA · 潮汐';
- const groups=[['glass','玻璃',''],['look','外观','日夜切换、壁纸与收藏。'],['layout','界面','调整聊天气泡、顶栏、输入区与首页。'],['text','阅读','为长时间阅读留出舒服的节奏。'],['diagnostics','更多','基础效果、性能与环境适配。']];
+ dialog.innerHTML='<div class="ilg-studio-layout"><aside class="ilg-studio-rail"><div class="ilg-studio-brand"><div><h1 id="ilg-studio-title">琉璃工坊</h1>'+signature+'</div></div><nav class="ilg-studio-nav" role="tablist" aria-label="设置分类"></nav><div class="ilg-studio-power"><span class="ilg-studio-state" role="status"></span><div class="ilg-studio-master"></div></div></aside><main class="ilg-studio-body"></main></div><button type="button" class="ilg-appearance-close ilg-studio-close" aria-label="关闭玻璃设置"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m7 7 10 10M17 7 7 17"/></svg></button>';
+
+ const groups=[['glass','玻璃',''],['look','外观',''],['layout','界面',''],['text','阅读','为长时间阅读留出舒服的节奏。'],['diagnostics','更多','']];
  const pages=new Map(), nav=dialog.querySelector('nav'), main=dialog.querySelector('main');
  content.querySelector('.inline-drawer-header')?.remove();const old=content.querySelector('.inline-drawer-content');const oldNodes=[...old.childNodes];old.replaceChildren();content.replaceChildren();content.classList.add('ilg-studio-settings');main.append(content);
  for(const[key,title,description]of groups){const tab=document.createElement('button');tab.type='button';tab.id='ilg-studio-tab-'+key;tab.dataset.studioTab=key;tab.setAttribute('role','tab');tab.setAttribute('aria-controls','ilg-studio-page-'+key);tab.innerHTML=svg(key)+'<span>'+title+'</span>';nav.append(tab);const section=document.createElement('section');section.id='ilg-studio-page-'+key;section.dataset.studioPage=key;section.setAttribute('role','tabpanel');section.setAttribute('aria-labelledby',tab.id);section.innerHTML='<div class="ilg-studio-section-heading"><h2>'+title+'</h2><p>'+description+'</p></div>';pages.set(key,section);content.append(section);}
- const meta=document.createElement('p');meta.className='ilg-studio-meta';meta.innerHTML='<span>即时生效，自动保存</span><span>'+version+'</span>';
+ const meta=document.createElement('p');meta.className='ilg-studio-meta';meta.innerHTML='<span>自动保存</span><span>'+version+'</span>';
  const staging=document.createElement('div');oldNodes.forEach(n=>staging.append(n));
  // A control's whole block (row, switch label, or the node itself); null when the host build lacks it.
  const block=id=>{const control=staging.querySelector('#'+id)||dialog.querySelector('#'+id);if(!control)return null;return control.closest('.ilg-row')||control.closest('label.checkbox_label')||control;};
@@ -41,15 +42,11 @@ export function createSettingsPanel({host, content, appearance, typography, vers
  // index.js still writes this status line; keep the node but hide it (the footer says the same).
  const appearanceStatus=appearance.querySelector('.ilg-appearance-status');if(appearanceStatus)appearanceStatus.hidden=true;
  const material=document.createElement('div');material.className='ilg-group ilg-material-group';
- const materialTitle=document.createElement('h3');materialTitle.className='ilg-group-title';materialTitle.textContent='玻璃材质';material.append(materialTitle);
+
  const glassChoice=appearance.querySelector('.ilg-glass-choice:not(.ilg-web-presets)');glassChoice?.querySelector('legend')?.classList.add('ilg-sr-only');
  const webPresets=appearance.querySelector('.ilg-web-presets');webPresets?.querySelector('legend')?.classList.add('ilg-sr-only');
  const webHint=appearance.querySelector('.ilg-web-style-hint');
  material.append(...[glassChoice,webHint].filter(Boolean));
- // Two small five-step meters per Web preset: refraction (ref) and ring thickness (edge), relative to the strongest preset.
- const most=k=>Math.max(...Object.values(WEB_PRESETS).map(p=>p[k]));
- const meter=(label,value,max)=>{const n=Math.max(1,Math.round(value/max*5));return '<span class="ilg-meter" aria-hidden="true"><em>'+label+'</em>'+Array.from({length:5},(_,i)=>'<i'+(i<n?' class="on"':'')+'></i>').join('')+'</span>';};
- webPresets?.querySelectorAll('input[name="ilg-web-preset"]').forEach(input=>{const p=WEB_PRESETS[input.value];const span=input.nextElementSibling;if(!p||!span)return;const m=document.createElement('span');m.className='ilg-meters';m.innerHTML=meter('折射',p.ref,most('ref'))+meter('厚度',p.edge,most('edge'));span.append(m);});
  appearance.prepend(material);
  const custom=appearance.querySelector('.ilg-appearance-custom');
  if(custom){custom.classList.add('ilg-group');const legend=custom.querySelector('.ilg-text-choice legend');const h=document.createElement('h3');h.className='ilg-group-title';h.textContent=legend?.textContent||'自定义壁纸字色';legend?.classList.add('ilg-sr-only');custom.prepend(h);}
@@ -57,7 +54,7 @@ export function createSettingsPanel({host, content, appearance, typography, vers
  const preview=createGlassLab(dialog,settings,chooseMaterial,wallpaper);
  pages.get('glass').querySelector('.ilg-studio-section-heading').replaceWith(preview.lab);
  disclosure('diagnostics','渲染与兼容',[renderRow],renderHint);
- materialTitle.hidden=true;
+
  glassChoice.hidden=true;
  pages.get('glass').append(appearance);
  const toneRow=opt('tone'),hoursRow=opt('dayStart'),modes=appearance.querySelector('.ilg-appearance-modes');
@@ -73,13 +70,13 @@ export function createSettingsPanel({host, content, appearance, typography, vers
   toneGroup.after(walls);
  }
  policy.addEventListener('change',()=>{const value=policy.value==='manual'?(modes.querySelector('input:checked')?.value||'custom'):policy.value;const legacy=document.getElementById('ilg-opt-tone');legacy.value=value==='custom'?'auto':value;legacy.dispatchEvent(new Event('change',{bubbles:true}));sync();});
- const webGroup=card('glass','漾卿 · 弧度',[webPresets]);webGroup?.classList.add('ilg-studio-web-presets');if(webGroup)appearance.append(webGroup);
+ const webGroup=card('glass','弧度预设',[webPresets]);webGroup?.classList.add('ilg-studio-web-presets');if(webGroup)appearance.append(webGroup);
  const tuning=staging.querySelector('#ilg-fine-tuning');
  if(tuning){
  const quick=['pStrength','barBlur'].map(opt).filter(Boolean);
  const group=card('glass','',[...quick]);
  group?.classList.add('ilg-studio-original-presets','nv-quick');
- const presets=tuning.querySelector('.ilg-presets');if(presets){const g=card('glass','映卿 · 弧度',[presets],'弧度与清透度可以分别调整。');g?.classList.add('ilg-studio-original-presets');presets.previousElementSibling?.classList.contains('ilg-sub')&&presets.previousElementSibling.remove();}tuning.querySelector('.ilg-sub')?.remove();const g=card('glass','',[tuning]);g?.classList.add('ilg-tuning-group');}
+ const presets=tuning.querySelector('.ilg-presets');if(presets){const g=card('glass','弧度预设',[presets]);g?.classList.add('ilg-studio-original-presets');presets.previousElementSibling?.classList.contains('ilg-sub')&&presets.previousElementSibling.remove();}tuning.querySelector('.ilg-sub')?.remove();const g=card('glass','',[tuning]);g?.classList.add('ilg-tuning-group');}
  card('glass','光感',[opt('mobileTilt'),staging.querySelector('#ilg-tilt-controls')]);
  const saved=staging.querySelector('#ilg-opt-savedAppearance');saved?.querySelector('.ilg-saved-summary')?.remove();
  card('look','我的外观',[saved]);
