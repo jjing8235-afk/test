@@ -184,7 +184,7 @@ html.ilg-indent #chat, .ilg-type-page[data-ilg-type-indent] { --ilg-type-base-in
 .ilg-type-studio :is(button,.ilg-type-file-button,summary,select) { cursor:pointer; }
 .ilg-type-studio :is(button,select,input,summary,a,.ilg-type-file-button):focus-visible,.ilg-type-file-button:focus-within { outline:2px solid var(--s-accent,#246d87); outline-offset:2px; }
 .ilg-type-studio button:disabled { opacity:.58; cursor:default; }
-#ilg-studio .ilg-type-studio .ilg-type-primary { background:var(--s-accent); color:#201709; border-color:transparent; font-weight:620; }
+#ilg-studio .ilg-type-studio .ilg-type-primary { background:var(--s-accent); color:var(--s-accent-ink,#201709); border-color:transparent; font-weight:620; }
 .ilg-type-studio input[aria-invalid] { border-color:#ce6363; }
 #ilg-studio .ilg-type-proof-bar select { appearance:auto; width:auto; min-width:0; min-height:34px; font-size:12px; padding:5px 6px; }
 .ilg-type-studio details { border-block-end:1px solid var(--s-fill-hi,#cad7dc); }

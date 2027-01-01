@@ -1,3 +1,4 @@
+import { syncGlassRange } from './glass-lab.js';
 /* NVWA 液态玻璃 · 边缘折射引擎 + 悬浮布局 + 设置面板
    完整折射依赖 backdrop-filter: url(#svg)；安卓 WebView 按能力自动选择兼容路径，iOS 实验独立保留，其他环境降级
    折射引擎有两套：新版物理折射（glass2.js，实验台 v2 移植）和旧版（本文件里的 makeMap / buildFilter） */
@@ -43,7 +44,7 @@ window.__ilgLoaded = new URL('.', import.meta.url).pathname;
 let studioUI = null;
 let flickerCapture = null, flickerReport = null;
 const MODULE = 'iosLiquidGlass';
-const BUILD_VERSION = '2.1.1-test.16-mix.21';
+const BUILD_VERSION = '2.1.4-pane.2';
 const MAX_INNER_GLASS_BLUR = 16;
 const ENGINE_NAMES = Object.freeze({performance:'御风性能引擎',refraction:'棱光折射引擎'});
 const NS = 'http://www.w3.org/2000/svg';
@@ -4455,7 +4456,17 @@ function buildPanel() {
     });
     wrap.querySelector('.inline-drawer-content').append(createFlickerControls(), captureControls);
     typographyStudio.ui.addEventListener('ilg-type-applied', () => { bookmarkNotice = ''; undoAppearance = null; syncSavedAppearance(); });
-    studioUI = createSettingsPanel({ host, content: wrap, appearance: appearancePanel, typography: typographyStudio.ui, version: BUILD_VERSION, settings: S, engines: ENGINE_NAMES, wallPicker, wallStatus, refreshWallPicker, beforeOpen: syncAppearancePanel });
+    studioUI = createSettingsPanel({ host, content: wrap, appearance: appearancePanel, typography: typographyStudio.ui, version: BUILD_VERSION, settings: S, engines: ENGINE_NAMES, wallPicker, wallStatus, refreshWallPicker, beforeOpen: syncAppearancePanel, wallpaper: wallpaperUrl,
+        chooseMaterial(mode) {
+            if (!['original','liquid-web','blur'].includes(mode)) return;
+            const compatibility = mode === 'blur' ? 'blur' : 'auto';
+            const style = mode === 'blur' ? S.glassStyle : mode;
+            if (S.compatibilityMode === compatibility && S.glassStyle === style) return;
+            S.compatibilityMode = compatibility;
+            S.glassStyle = style;
+            clearAll(); applyRoot(); sync(); ctx.saveSettingsDebounced();
+        }
+    });
     updateCaptureInstructions();
 
     document.getElementById('ilg-opt-iosReportCopy').textContent = '导出兼容诊断 TXT';
@@ -5148,6 +5159,7 @@ function ownsHostControl(el) {
     return !!el.closest('#ilg-studio') || !!el.closest(HOST_UI_SEL) && !el.closest(AUTHORED_CONTROL_SEL);
 }
 function paintRange(el) {
+    syncGlassRange(el);
     if (!ownsHostControl(el)) return;
     const min = Number(el.min || 0), max = Number(el.max || 100), v = Number(el.value);
     const p = max > min ? Math.min(1, Math.max(0, (v - min) / (max - min))) : 0;

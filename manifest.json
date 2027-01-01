@@ -1,10 +1,10 @@
 {
-    "display_name": "NVWA 液态玻璃 · ST / TT 通用测试",
+    "display_name": "NVWA 液态玻璃 · 潮汐 · ST / TT 通用测试",
     "loading_order": 120,
     "js": "index.js",
     "css": "style.css",
     "author": "zytteell8698",
-    "version": "2.1.1-test.16-mix.21",
+    "version": "2.1.4-pane.2",
     "homePage": "https://github.com/jjing8235-afk/test",
     "hooks": {
         "disable": "disableHostPerformance",
