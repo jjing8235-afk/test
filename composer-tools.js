@@ -388,32 +388,18 @@ export function createComposerTools({root, messageCount, renderSheetGlass}) {
         if (source.startTime != null) mirror.startTime = source.startTime;
         else mirror.currentTime = source.currentTime;
     }
-    // Only stagger the native chat rows on a fresh launch. Third-party controls
-    // own their transforms, and a half-open sheet must resume without replaying.
-    function launchDetails(el, duration) {
+    function launchDetails(duration) {
         const details = [];
         const glint = sheet.querySelector('.ilg-sheet-glint');
         details.push(glint.animate([
             { opacity:0, translate:'-40% 0' },
             { opacity:.85, offset:.36 },
             { opacity:0, translate:'145% 0' },
-        ], {duration, easing:'ease-out'}));
+        ], {duration, fill:'both', easing:'ease-out'}));
         const lens = tabs.querySelector('.ilg-composer-tab-lens');
         if (lens) details.push(lens.animate([
             {scale:'.82 .9'}, {scale:'1.04 1.02',offset:.66}, {scale:'1'}
-        ], {duration:duration*.8, easing:'ease-out'}));
-        if (el !== content('chat')) return details;
-        const top = el.getBoundingClientRect().top;
-        const rows = visibleRows(el).map(row=>[row,row.getBoundingClientRect().top]);
-        for (const [row,y] of rows) {
-            if (!row.matches('a[id^="option_"]') || author(row)) continue;
-            const depth = Math.min(1,Math.max(0,(y-top)/Math.max(1,extent)));
-            details.push(row.animate([
-                {opacity:0,transform:'translateY(14px)'},
-                {opacity:1,transform:'translateY(-1px)',offset:.78},
-                {opacity:1,transform:'translateY(0)'},
-            ],{delay:duration*(.07+.23*depth),duration:duration*.62,fill:'backwards',easing:'cubic-bezier(.22,.72,.25,1)'}));
-        }
+        ], {duration:duration*.8, fill:'both', easing:'ease-out'}));
         return details;
     }
     // Sample one trajectory for content, clip and rim. Positive speed is down in px/ms.
@@ -428,7 +414,7 @@ export function createComposerTools({root, messageCount, renderSheetGlass}) {
         const velocity = toward*duration/Math.max(1,distance*extent);
         const initial = Math.max(0,Math.min(hide ? 2.4 : 6,velocity));
         const launch = !hide && start === 0 ? 2.6 : initial;
-        // Allow a small spring past the top. The glass stretches from the dock, which stays fixed.
+        // Only the foreground overshoots. Scaling the filtered backdrop can drop the rim on WebView.
         // Dismissal follows the release and brakes as the content disappears.
         const steps = Math.ceil(duration/8);
         const path = Array.from({length:steps+1},(_,i)=>{
@@ -439,15 +425,17 @@ export function createComposerTools({root, messageCount, renderSheetGlass}) {
             return start+(end-start)*progress;
         });
         const timing = {duration,fill:'both',easing:'linear'};
-        const height = Math.max(1,sheet.offsetHeight);
-        const details = !hide && start === 0 ? launchDetails(el,duration) : [];
+        const fresh = !hide && start === 0;
+        const details = fresh ? launchDetails(duration) : [];
+        // Keep the list on one scroll layer. Retiring separate row animations
+        // mid-reveal can leave blank tiles for a frame on Android.
         const animation = el.animate(path.map(f=>({
-            translate:pullOffset(f),clipPath:maskAt(f,false),opacity:blend(f),
+            translate:pullOffset(f),clipPath:maskAt(f,false),
+            opacity:fresh ? Math.min(1,f*1.45) : blend(f),
         })),timing);
         const rim = sheet.firstChild.animate(path.map(f=>({translate:pullOffset(Math.min(1,f))})),timing);
         const planes = inputPlanes();
         const glass = sheet.animate(path.map(f=>({
-            scale:'1 '+(1+Math.max(0,f-1)*extent/height),
             clipPath:maskAt(f,true),opacity:planes.length ? blend(f) : 1,
         })),timing);
         reveal = [animation,glass,rim,tabs.animate(path.map(headerFrame),timing),...details];
