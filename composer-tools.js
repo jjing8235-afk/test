@@ -101,11 +101,21 @@ export function createComposerTools({root, messageCount, renderSheetGlass}) {
         const cut = parseFloat(win.getComputedStyle(sheet).clipPath.split('(')[1]);
         return Number.isFinite(cut) && extent ? 1 - cut/extent : 1;
     }
+    // Widen only the upper corners in flight. The bottom stays seated on the dock.
+    function crown(f) {
+        const bend = Math.sin(Math.PI*Math.max(0,Math.min(1,f)));
+        return edge + 42*bend;
+    }
+    function rimFrame(f) {
+        const radius = crown(f)+'px '+edge+'px';
+        return {translate:pullOffset(Math.min(1,f)),borderTopLeftRadius:radius,borderTopRightRadius:radius};
+    }
     function maskAt(fraction,glass) {
         const cut = Math.max(0,(1-fraction)*extent);
         const left = glass && root.classList.contains('ilg-composer-split') ? Math.max(0,1-3*fraction)*64 : 0;
         if (!glass) return 'inset(0px 0px '+cut+'px 0px round 30px 30px 0px 0px)';
-        return 'inset('+cut+'px 0px 0px '+left+'px round '+edge+'px '+edge+'px 28px 28px)';
+        const radius = crown(fraction);
+        return 'inset('+cut+'px 0px 0px '+left+'px round '+radius+'px '+radius+'px 30px 30px / 30px)';
     }
     const pullOffset = f => '0 '+((1-f)*extent)+'px';
     // Preserve the native input and its layout. Fade only the two empty glass
@@ -125,14 +135,15 @@ export function createComposerTools({root, messageCount, renderSheetGlass}) {
         if (planes.length) sheet.style.opacity = blend(fraction);
         for (const plane of planes) plane.style.opacity = 1-blend(fraction);
         el.style.opacity = blend(fraction);
-        el.style.translate = sheet.firstChild.style.translate = pullOffset(fraction);
+        el.style.translate = pullOffset(fraction);
+        Object.assign(sheet.firstChild.style,rimFrame(fraction));
         el.style.clipPath = maskAt(fraction,false);
         sheet.style.clipPath = maskAt(fraction,true);
     }
     function clearPull(el) {
         el?.style.removeProperty('opacity');
         el?.style.removeProperty('translate');
-        sheet.firstChild.style.removeProperty('translate');
+        for (const prop of ['translate','border-top-left-radius','border-top-right-radius']) sheet.firstChild.style.removeProperty(prop);
         el?.style.removeProperty('clip-path');
         sheet?.style.removeProperty('clip-path');
         sheet.style.removeProperty('opacity');
@@ -290,7 +301,7 @@ export function createComposerTools({root, messageCount, renderSheetGlass}) {
         return 1-Math.exp(-6.6*t)*(Math.cos(4.3*t)+(6.6-v)/4.3*Math.sin(4.3*t));
     }
     const rise = win.CSS.supports('animation-timing-function','linear(0,1)')
-        ? 'linear('+Array.from({length:33},(_,i)=>springProgress(i/32,3.4).toFixed(5)).join(',')+')'
+        ? 'linear('+Array.from({length:33},(_,i)=>springProgress((i/32)**1.3,1.8).toFixed(5)).join(',')+')'
         : 'cubic-bezier(.18,.76,.22,1)';
     function beginTravel(panel) {
         if (movingPanel !== panel) {
@@ -409,11 +420,11 @@ export function createComposerTools({root, messageCount, renderSheetGlass}) {
         const distance = Math.abs(end-start);
         if (distance < .001) { done?.(); return; }
         const toward = (hide ? 1 : -1)*speed;
-        const duration = Math.round((hide ? 115+120*Math.sqrt(distance) : 170+292*Math.sqrt(distance))
+        const duration = Math.round((hide ? 115+120*Math.sqrt(distance) : 155+265*Math.sqrt(distance))
             / (1+Math.min(.32,Math.max(0,toward)*.14)));
         const velocity = toward*duration/Math.max(1,distance*extent);
         const initial = Math.max(0,Math.min(hide ? 2.4 : 6,velocity));
-        const launch = !hide && start === 0 ? 2.6 : initial;
+        const launch = !hide && start === 0 ? 1.25 : initial;
         // Only the foreground overshoots. Scaling the filtered backdrop can drop the rim on WebView.
         // Dismissal follows the release and brakes as the content disappears.
         const steps = Math.ceil(duration/8);
@@ -421,7 +432,7 @@ export function createComposerTools({root, messageCount, renderSheetGlass}) {
             const t = i/steps, u = 1-t;
             const progress = hide
                 ? t*t*(3-2*t) + launch*t*u*u - 1.4*t*t*u*u
-                : springProgress(t,launch);
+                : springProgress(t*(.76+.24*t),launch/.76);
             return start+(end-start)*progress;
         });
         const timing = {duration,fill:'both',easing:'linear'};
@@ -433,7 +444,7 @@ export function createComposerTools({root, messageCount, renderSheetGlass}) {
             translate:pullOffset(f),clipPath:maskAt(f,false),
             opacity:fresh ? Math.min(1,f*1.45) : blend(f),
         })),timing);
-        const rim = sheet.firstChild.animate(path.map(f=>({translate:pullOffset(Math.min(1,f))})),timing);
+        const rim = sheet.firstChild.animate(path.map(rimFrame),timing);
         const planes = inputPlanes();
         const glass = sheet.animate(path.map(f=>({
             clipPath:maskAt(f,true),opacity:planes.length ? blend(f) : 1,
@@ -669,13 +680,14 @@ export function createComposerTools({root, messageCount, renderSheetGlass}) {
         const distance=center-(target.rect.left+target.rect.width/2);
         const scale=from.rect.width/target.rect.width;
         if(Math.abs(distance)<.5 && Math.abs(scale-1)<.005)return;
-        const stretch = Math.min(.065,Math.abs(distance)*.00065);
+        const stretch = Math.min(.24,Math.abs(distance)*.0016);
         cancelTabSlide();
         const animation=target.lens.animate([
-            {transform:`translateX(${distance}px) scaleX(${scale})`},
-            {transform:`translateX(${distance*.56}px) scaleX(${1+stretch})`,offset:.44},
-            {transform:'translateX(0px) scaleX(1)'},
-        ],{duration:Math.min(315,205+Math.abs(distance)*.55),easing:rise});
+            {transform:`translateX(${distance}px) scale(${scale},${from.rect.height/target.rect.height})`},
+            {transform:`translateX(${distance*.50}px) scale(${1+stretch},${1-stretch*.43})`,offset:.5},
+            {transform:`translateX(${-distance*.018}px) scale(${1-stretch*.22},${1+stretch*.18})`,offset:.89},
+            {transform:'translateX(0px) scale(1,1)'},
+        ],{duration:Math.min(385,285+Math.abs(distance)*.45),easing:rise});
         leanLens(target.lens,-distance);
         tabSlide={animation,kind};
         animation.onfinish=()=>{
