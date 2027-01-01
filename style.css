@@ -1,6 +1,7 @@
 @import url('./settings-panel.css');
 @import url('./typography.css');
 @import url('./composer-icons.css');
+@import url('./send-styles.css');
 /* iOS 液态玻璃 · 所有规则都挂在 html.ilg 下，关掉扩展开关即全部失效 */
 html.ilg {
     --ilg-radius: 22px;
@@ -6651,7 +6652,7 @@ html.ilg.ilg-merged-tools body #form_sheld #send_form #nonQRFormItems #rightSend
 html.ilg body #form_sheld #send_form #nonQRFormItems :is(#send_but,#mes_stop):active { background:var(--ilg-action-pressed);transform:scale(.94); }
 /* Send only. The host still owns visibility, hit area and the stop action. */
 @media (forced-colors:none) {
-    html.ilg body #form_sheld #send_form #nonQRFormItems #send_but {
+    html.ilg:not([data-nv-send]) body #form_sheld #send_form #nonQRFormItems #send_but {
         --moon-ice:#aae7ff4f;
         --moon-gold:#ffdbb83d;
         --moon-wash:#f1f4ff25;
@@ -6672,26 +6673,26 @@ html.ilg body #form_sheld #send_form #nonQRFormItems :is(#send_but,#mes_stop):ac
         box-shadow:var(--moon-rim),-3px -2px 9px var(--moon-ice),
             3px -2px 9px #ffc1df38,3px 2px 10px var(--moon-gold),var(--moon-depth);
     }
-    html.ilg.ilg-send-lens body:not(.no-blur) #form_sheld #send_form #nonQRFormItems #send_but {
+    html.ilg:not([data-nv-send]).ilg-send-lens body:not(.no-blur) #form_sheld #send_form #nonQRFormItems #send_but {
         backdrop-filter:url(#ilg-send-optics);
     }
-    html.ilg.ilg-has-draft body #form_sheld #send_form #nonQRFormItems #send_but {
+    html.ilg:not([data-nv-send]).ilg-has-draft body #form_sheld #send_form #nonQRFormItems #send_but {
         --moon-ice:#aceaff7d;
         --moon-gold:#ffd7b665;
         --moon-wash:#fff5ef36;
     }
-    html.ilg body #form_sheld #send_form #nonQRFormItems #send_but::before {
+    html.ilg:not([data-nv-send]) body #form_sheld #send_form #nonQRFormItems #send_but::before {
         transform:rotate(-45deg);
         width:21px;height:21px;
         background:currentColor;
         background:linear-gradient(145deg,color-mix(in srgb,currentColor 91%,#8495bb),color-mix(in srgb,currentColor 75%,#b68c9b));
     }
-    html.ilg body #form_sheld #send_form #nonQRFormItems #send_but:active {
+    html.ilg:not([data-nv-send]) body #form_sheld #send_form #nonQRFormItems #send_but:active {
         --moon-depth:0 1px 2px #15193933;
         --moon-rim:inset 1px 2px 4px #667da658,inset -1px -1px 2px #fff;
     }
     @media (prefers-reduced-motion:no-preference) {
-        html.ilg body:not(.reduced-motion):not(.noShadows) #form_sheld #send_form #nonQRFormItems #send_but::after {
+        html.ilg:not([data-nv-send]) body:not(.reduced-motion):not(.noShadows) #form_sheld #send_form #nonQRFormItems #send_but::after {
             content:'';
             position:absolute;
             inset:0;
@@ -6701,7 +6702,7 @@ html.ilg body #form_sheld #send_form #nonQRFormItems :is(#send_but,#mes_stop):ac
             box-shadow:inset 0 0 6px #fff9,0 0 12px #ffebc6a1;
             transition:opacity .32s ease-out;
         }
-        html.ilg body:not(.reduced-motion):not(.noShadows) #form_sheld #send_form #nonQRFormItems #send_but:active::after {
+        html.ilg:not([data-nv-send]) body:not(.reduced-motion):not(.noShadows) #form_sheld #send_form #nonQRFormItems #send_but:active::after {
             opacity:1;
             transition:none;
         }

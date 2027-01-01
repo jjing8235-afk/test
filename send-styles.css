@@ -1,0 +1,182 @@
+/* Shared finishes for the composer and its live swatches. */
+[data-nv-send] {
+    --nv-send-film: linear-gradient(transparent,transparent);
+    --nv-send-glint: conic-gradient(transparent 50%,#fff9 74%,transparent 84%);
+    --nv-send-halo: #eff7ff45;
+    --nv-send-motion: nv-send-turn 2.6s linear infinite;
+    --nv-send-angle: -45deg;
+    --nv-send-opacity: .82;
+}
+[data-nv-send=moon], [data-nv-send=legacy] {
+    --nv-send-film: radial-gradient(ellipse at 12% 28%,#99deff80,transparent 51%),
+        radial-gradient(ellipse at 85% 23%,#ffc2e375,transparent 50%),
+        radial-gradient(ellipse at 70% 100%,#ffdc9575,transparent 46%);
+    --nv-send-glint: conic-gradient(from 55deg,#ffd28e99,transparent 25%,#d2faffb0,transparent 78%,#ffd28e99);
+    --nv-send-halo: #f9d8b777;
+    --nv-send-opacity: .68;
+}
+[data-nv-send=pearl] {
+    --nv-send-film: radial-gradient(ellipse 65% 40% at 30% 10%,#fff9,transparent),
+        linear-gradient(135deg,#91ceff7a,transparent 46%,#ff9dcc59 72%,#fff9);
+    --nv-send-glint: conic-gradient(from 130deg,#ffd7f0,transparent 25%,#93daffcc,transparent 75%,#ffd7f0);
+    --nv-send-halo: #fcbad66b;
+    --nv-send-motion: nv-send-turn 3.4s linear reverse infinite;
+    --nv-send-opacity: .96;
+}
+[data-nv-send=eclipse] {
+    --nv-send-film: radial-gradient(circle at 72% 70%,#e19e372a,transparent 68%);
+    --nv-send-glint: radial-gradient(circle at 38% 42%,transparent 53%,#ffc25e75 56%,#ffedbb 61%,#e4aa57 68%);
+    --nv-send-halo: #ffc45d66;
+}
+[data-nv-send=drop] {
+    --nv-send-film: radial-gradient(ellipse 17% 8% at 29% 15%,#fff,transparent),
+        radial-gradient(ellipse at 54% 89%,#85f7ff8a,transparent 44%),linear-gradient(150deg,#65c5ff66,transparent);
+    --nv-send-glint: radial-gradient(ellipse 55% 28% at 46% 86%,#e7ffffcc,transparent);
+    --nv-send-halo: #77e8ffa6;
+    --nv-send-motion: nv-send-tide 1.55s ease-in-out infinite alternate;
+}
+[data-nv-send=ice] {
+    --nv-send-film: conic-gradient(from 18deg at 45% 42%,#86cbff42 0 12%,#a6fbff66 12% 21%,#759add44 21% 37%,
+        #bff6ff55 37% 46%,#99beff38 46% 62%,#71c3f860 62% 78%,#fff4 78% 89%,#86cbff42 89%),
+        linear-gradient(38deg,transparent 32%,#fff7 33%,transparent 34% 70%,#fff8 71%,transparent 72%);
+    --nv-send-glint: repeating-conic-gradient(from 12deg,#edffffdc,transparent 18deg,#8beeff77 39deg,transparent 40deg 60deg);
+    --nv-send-halo: #96e7ff93;
+    --nv-send-motion: nv-send-turn 5s linear infinite;
+}
+[data-nv-send=silver] {
+    --nv-send-film: linear-gradient(164deg,#fff9,#8691a359 23%,#f3fcff88 35%,transparent 39% 58%,#56657a77 61%,#fff9 78%,#6f8099a3);
+    --nv-send-glint: linear-gradient(112deg,transparent 31%,#fbfeffef 47%,#6c82a390 54%,transparent 69%);
+    --nv-send-motion: nv-send-silver 2.3s ease-in-out infinite alternate;
+}
+[data-nv-send=orbit] {
+    --nv-send-film: radial-gradient(circle at 32% 22%,#87abf1aa,transparent 57%),linear-gradient(140deg,transparent,#5669b781);
+    --nv-send-glint: radial-gradient(circle at 91% 25%,#fff 3%,#ffe7b5 5%,transparent 10%);
+    --nv-send-halo: #9eaaff92;
+}
+[data-nv-send=glow] {
+    --nv-send-film: radial-gradient(circle,transparent 43%,#fff0b158 66%,#fff4cc);
+    --nv-send-glint: linear-gradient(144deg,#fff7c8,transparent 30% 66%,#ffde91);
+    --nv-send-motion: nv-send-tide 1s ease-in-out infinite alternate;
+    --nv-send-halo: #ffdf99b0;
+    --nv-send-opacity: .57;
+}
+[data-nv-send=split] {
+    --nv-send-film: radial-gradient(ellipse at 12% 48%,#a3e4ef66,transparent 62%);
+    --nv-send-glint: radial-gradient(circle at 10% 50%,#fff9,transparent 31%);
+    --nv-send-motion: nv-send-split 1.9s cubic-bezier(.42,0,.18,1) infinite;
+    --nv-send-opacity: .68;
+}
+[data-nv-send=classic] { --nv-send-angle:-90deg; }
+
+@media (forced-colors:none) {
+    :is(html.ilg[data-nv-send] body #form_sheld #send_form #nonQRFormItems #rightSendForm > :is(#send_but,#mes_stop), #ilg-studio .nv-sample) {
+        --nv-send-rim:inset .7px 1px 1.4px #ffff, inset -1px -1px 2px #fff9, inset 0 -3px 5px #576a8842;
+        border:0;
+        box-sizing:border-box;
+        isolation:isolate;
+        background:var(--nv-send-film),color-mix(in srgb,var(--nv-send-base,#f5f8ff) calc(var(--nv-send-opacity) * 100%),transparent);
+        color:var(--nv-send-ink,#132033);
+        box-shadow:var(--nv-send-rim),0 3px 7px -3px #0a132c66,0 0 8px var(--nv-send-halo);
+    }
+    html.ilg[data-nv-tint=dark] #rightSendForm > :is(#send_but,#mes_stop),
+    html.ilg[data-nv-tint=auto] #rightSendForm > :is(#send_but,#mes_stop)[data-ilg-input-tone=dark],
+    html.ilg.ilg-light[data-nv-tint=auto] #rightSendForm > :is(#send_but,#mes_stop):not([data-ilg-input-tone=light]),
+    #ilg-studio .nv-send-picker:is([data-nv-tint=dark],[data-nv-tint=auto][data-auto=dark]) .nv-sample {
+        --nv-send-base:#090d17;
+        --nv-send-ink:#fffaf0;
+    }
+    html.ilg.ilg-send-lens[data-nv-send]:not([data-nv-send=classic]) body:not(.no-blur) #rightSendForm > :is(#send_but,#mes_stop) {
+        backdrop-filter:url(#ilg-send-optics);
+    }
+    html.ilg.ilg-has-draft[data-nv-send] body:not(.noShadows) #form_sheld #send_form #nonQRFormItems #rightSendForm > #send_but:not([aria-disabled=true]) {
+        box-shadow:var(--nv-send-rim),0 0 13px var(--nv-send-halo);
+    }
+    html.ilg[data-nv-send] body #form_sheld #send_form #nonQRFormItems #rightSendForm > #send_but::before,
+    #ilg-studio .nv-sample::before {
+        content:"";
+        display:block;
+        position:relative;
+        z-index:1;
+        width:50%;height:50%;
+        background:currentColor;
+        mask:var(--ilg-ui-arrow) center / contain no-repeat;
+        transform:rotate(var(--nv-send-angle));
+    }
+    html.ilg[data-nv-send] #rightSendForm > #mes_stop > i { position:relative;z-index:1; }
+    :is(html.ilg[data-nv-send] body #form_sheld #send_form #nonQRFormItems #rightSendForm > :is(#send_but,#mes_stop), #ilg-studio .nv-sample)::after {
+        content:"";
+        position:absolute;
+        inset:0;
+        border-radius:50%;
+        pointer-events:none;
+        background:var(--nv-send-glint);
+        mask-image:radial-gradient(circle,transparent 39%,#000 68%);
+    }
+    :is(html.ilg[data-nv-send=orbit] body #form_sheld #send_form #nonQRFormItems #rightSendForm > :is(#send_but,#mes_stop), #ilg-studio .nv-sample[data-nv-send=orbit])::after {
+        inset:32% -9%;
+        border:1px solid #fbe5bb;
+        border-top-color:#ffe8c555;
+        rotate:-28deg;
+        mask-image:none;
+    }
+    :is(html.ilg[data-nv-send=silver] body #form_sheld #send_form #nonQRFormItems #rightSendForm > :is(#send_but,#mes_stop), #ilg-studio .nv-sample[data-nv-send=silver])::after { background-size:165% 100%;background-position:36% 50%; }
+    :is(html.ilg[data-nv-send=classic] body #form_sheld #send_form #nonQRFormItems #rightSendForm > :is(#send_but,#mes_stop), #ilg-studio .nv-sample[data-nv-send=classic]) {
+        --nv-send-rim:inset 0 0 0 1px #80808044;
+        --nv-send-halo:transparent;
+        background:var(--nv-send-base,#f5f8ff);
+    }
+    :is(html.ilg[data-nv-send=classic] body #form_sheld #send_form #nonQRFormItems #rightSendForm > :is(#send_but,#mes_stop), #ilg-studio .nv-sample[data-nv-send=classic])::after { display:none; }
+    :is(html.ilg[data-nv-send=split] #form_sheld #send_form #nonQRFormItems #rightSendForm > #mes_stop, #ilg-studio .nv-sample[data-nv-send=split])::after { mask-image:none; }
+    html.ilg[data-nv-send=classic][data-nv-tint=auto] body #form_sheld #send_form #nonQRFormItems #rightSendForm > :is(#send_but,#mes_stop) {
+        background:var(--ilg-action-bg);
+        color:var(--ilg-chrome-inverse);
+    }
+    #ilg-studio .nv-sample[data-nv-send=legacy] { background:var(--nv-send-film),#fff2;color:var(--s-fg); }
+    #ilg-studio .nv-playing [aria-pressed=true] .nv-sample::before {
+        mask:none;transform:none;width:30%;height:30%;border-radius:23%;
+    }
+    #ilg-studio .nv-playing [aria-pressed=true] .nv-sample[data-nv-send=legacy] { background:var(--s-fg);color:var(--s-sheet); }
+    #ilg-studio .nv-playing [aria-pressed=true] .nv-sample[data-nv-send=legacy]::after { display:none; }
+    html.ilg[data-nv-send] body.noShadows #form_sheld #send_form #nonQRFormItems #rightSendForm > :is(#send_but,#mes_stop),
+    html.ilg[data-nv-send] body #form_sheld #send_form #nonQRFormItems #rightSendForm > [aria-disabled=true] { box-shadow:none; }
+    @media (prefers-reduced-motion:no-preference) {
+        html.ilg[data-nv-send] body:not(.reduced-motion) #rightSendForm > #mes_stop::after,
+        body:not(.reduced-motion) #ilg-studio .nv-playing [aria-pressed=true] .nv-sample::after {
+            animation:var(--nv-send-motion);
+        }
+    }
+}
+@keyframes nv-send-turn { to { transform:rotate(1turn); } }
+@keyframes nv-send-tide { from { opacity:.35; } to { opacity:1;transform:rotate(28deg); } }
+@keyframes nv-send-silver { from { background-position:0% 50%; } to { background-position:100% 50%; } }
+@keyframes nv-send-split {
+    0%,100% { transform:translateX(0);box-shadow:0 0 0 -16px #c3efff; }
+    48% { transform:translateX(-3px);box-shadow:-23px 0 0 -17px #c3efffbb; }
+}
+
+#ilg-studio .nv-send-picker { padding:12px; }
+#ilg-studio .nv-tints,#ilg-studio .nv-materials {
+    display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px;
+}
+#ilg-studio .nv-tints { padding:3px;background:var(--s-fill);border-radius:14px;margin-bottom:10px; }
+#ilg-studio .nv-send-picker button {
+    display:flex;flex-direction:column;align-items:center;justify-content:center;gap:7px;
+    width:100%;min-width:0;padding:7px 0;border-radius:12px;border:1px solid transparent;
+    background:transparent;color:var(--s-muted);font-weight:500;
+    font-family:inherit;font-size:12px;line-height:1.4;cursor:pointer;box-shadow:none;text-shadow:none;
+}
+#ilg-studio .nv-send-picker button:disabled { opacity:.5;cursor:default; }
+#ilg-studio .nv-send-picker button:enabled:hover { background:var(--s-fill); }
+#ilg-studio .nv-send-picker button[aria-pressed=true] {
+    background:var(--s-accent-soft);color:var(--s-fg);border-color:var(--s-accent);
+}
+#ilg-studio .nv-sample {
+    position:relative;display:grid;place-items:center;border-radius:50%;width:38px;height:38px;
+}
+#ilg-studio .nv-send-picker .nv-play { color:var(--s-accent);border-color:var(--s-line); }
+#ilg-studio .nv-play::before {
+    content:"";width:15px;height:15px;background:currentColor;clip-path:polygon(14% 0,100% 50%,14% 100%);
+}
+#ilg-studio .nv-play[aria-pressed=true]::before { clip-path:inset(9% round 3px); }
+#ilg-studio .nv-send-note { margin-top:10px;font-size:12px;line-height:1.55;color:var(--s-muted); }
+@media(min-width:830px) { #ilg-studio .nv-materials { grid-template-columns:repeat(6,minmax(0,1fr)); } }

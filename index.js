@@ -15,6 +15,7 @@ import { positionFixed } from './fixed-position.js';
 import { createMessageRendering } from './message-rendering.js';
 import { createHostInteractionState } from './host-interaction-state.js';
 import { createComposerTools } from './composer-tools.js';
+import { syncSendStyle } from './send-styles.js';
 import { normalizeComposerLayout, composerLayoutPicker, syncComposerLayout } from './composer-layout.js';
 import { migrateClearOptics, restoreOriginalRefraction } from './optics-settings.js';
 import { WEB_PRESETS, normalizeWebPreset, webPresetOf } from './web-presets.js';
@@ -44,7 +45,7 @@ window.__ilgLoaded = new URL('.', import.meta.url).pathname;
 let studioUI = null;
 let flickerCapture = null, flickerReport = null;
 const MODULE = 'iosLiquidGlass';
-const BUILD_VERSION = '2.1.4-pane.7';
+const BUILD_VERSION = '2.1.4-pane.8';
 const MAX_INNER_GLASS_BLUR = 16;
 const ENGINE_NAMES = Object.freeze({performance:'御风性能引擎',refraction:'棱光折射引擎'});
 const NS = 'http://www.w3.org/2000/svg';
@@ -625,7 +626,7 @@ const PRESETS_PREVIOUS = {
 };
 const DEFAULTS = {
     bubbleStyle: 'classic', bubbleBlur: 3.5, chatBackground: 'glass', chatVeil: 45, chatFontSize: 0, firstLineIndent: false, justifyText: false, compatibilityMode: 'auto', androidWebViewRefract: false, iosSvgTrial: false, iosMaterial: true,
-    enabled: true, float: true, islands: true, fold: true, topShortcut1: '', topShortcut2: '', qrFold: true, composerLayout: 'split', home: true, toneBtn: true, homeName: 'NVWA 用户', icons: true, refract: true, refractMes: true, font: true, tone: 'time', dayStart: 7, dayEnd: 19, avatar: 'line', orb: true, panelRead: true, panelOpacity: null, dock: false, floatBall: true, ballSnap: true, ballFuse: true, ballSide: 'right', ballY: 0.62, ballFx: 0.92, ballFy: 0.6, ballDock: false,
+    enabled: true, float: true, islands: true, fold: true, topShortcut1: '', topShortcut2: '', qrFold: true, composerLayout: 'split', sendStyle: 'legacy', sendTone: 'auto', home: true, toneBtn: true, homeName: 'NVWA 用户', icons: true, refract: true, refractMes: true, font: true, tone: 'time', dayStart: 7, dayEnd: 19, avatar: 'line', orb: true, panelRead: true, panelOpacity: null, dock: false, floatBall: true, ballSnap: true, ballFuse: true, ballSide: 'right', ballY: 0.62, ballFx: 0.92, ballFy: 0.6, ballDock: false,
     webPreset: 'clear', mobileTilt: false, glassStyle: 'original', engine: 'physical', follow: true, pLight: 135, customTextTone: 'auto', customWallpaper: '', dayWallpaper: '', nightWallpaper: '', previousToneWall: '', readingStyle: 'warm', proseLeading: 0, proseInset: 0, typography: null,
     floorMode: 'top', showFirstToken: false, showOutputTime: false, showReplyTokens: false,
     unifyToasts: false,
@@ -3828,6 +3829,7 @@ function applyRoot() {
     hostInteractionState.setEnabled(S.enabled);
     normalizeTopStyleSettings(S);
     syncInputMaterial(false);
+    syncSendStyle(root, S);
     syncSendLens();
     if (glassSettingsRaf) { cancelAnimationFrame(glassSettingsRaf); glassSettingsRaf = 0; }
     if (!S.enabled) { cardTone = null; clearTopTones(); }
@@ -4503,7 +4505,9 @@ function buildPanel() {
     });
     wrap.querySelector('.inline-drawer-content').append(createFlickerControls(), captureControls);
     typographyStudio.ui.addEventListener('ilg-type-applied', () => { bookmarkNotice = ''; undoAppearance = null; syncSavedAppearance(); });
-    studioUI = createSettingsPanel({ host, content: wrap, appearance: appearancePanel, typography: typographyStudio.ui, version: BUILD_VERSION, settings: S, engines: ENGINE_NAMES, wallPicker, wallStatus, refreshWallPicker, beforeOpen: syncAppearancePanel, wallpaper: wallpaperUrl,
+    studioUI = createSettingsPanel({
+        onSendChange() { syncSendStyle(root, S); ctx.saveSettingsDebounced(); },
+        host, content: wrap, appearance: appearancePanel, typography: typographyStudio.ui, version: BUILD_VERSION, settings: S, engines: ENGINE_NAMES, wallPicker, wallStatus, refreshWallPicker, beforeOpen: syncAppearancePanel, wallpaper: wallpaperUrl,
         chooseMaterial(mode) {
             if (!['original','liquid-web','blur'].includes(mode)) return;
             const compatibility = mode === 'blur' ? 'blur' : 'auto';

@@ -1,3 +1,4 @@
+import { createSendPicker } from './send-styles.js';
 // Dedicated settings surface. Control IDs and settings ownership stay in the extension entry module.
 // Layout: a left rail (brand, tabs, master switch) and a scrolling body; each page is a stack of titled
 // cards (.ilg-group) holding one control per row. On phones the rail becomes a top bar with a tab capsule.
@@ -17,7 +18,7 @@ export function downloadDiagnostic(text, kind = '兼容诊断') {
  const link = document.createElement('a');link.href=url;link.download='NVWA-'+kind+'-'+new Date().toISOString().slice(0,19).replaceAll(':','-')+'.txt';link.hidden=true;document.body.append(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);
 }
 const copy={ttDispersion:['三色折射','默认单次折射，保留弧度。开启彩边会增加绘制开销。'],ttMaxPerformance:['安卓 TT · 性能拉满','扩大按需贴图缓存，启用分批处理、快速滚动和宿主支持的优化。有字时输入框改用系统模糊，关闭后恢复原设置。'],ttLightInput:['输入框轻量玻璃','仅安卓 TT。输入框有字时使用系统模糊，保留亮边和字体，其他区域继续使用原材质。'],unifyToasts:['统一通知样式','预设或插件让通知难以辨认时开启。统一酒馆通知的底色、文字和图标，保留点击操作和显示时长。'],labDepthScan:['减少楼层与标签扫描','仅优化下方已接入的项目。未接入的项目沿用宿主处理方式'],labPostMount:['分批处理玻璃卡片','长聊天优先处理眼前的卡片，手机会把后续检查分散到多帧'],labCardLayout:['合并键盘控件查询','需要宿主支持。普通正文默认跳过多余尺寸读取'],mobileTilt:['手机姿态高光','开启后自动申请并恢复；倾斜手机时边缘反光随之变化'],enabled:['启用',''],float:['悬浮输入区','顶栏与输入框浮在聊天内容上方'],icons:['简洁图标','使用统一风格的线性图标'],refract:['边缘折射','按当前环境能力启用折射；iOS 漾卿直接启用壁纸折射'],refractMes:['消息折射','长聊天性能不足时可关闭'],font:['统一字体','安卓使用系统字体，避免加载后换字；其他设备使用思源黑体或苹方'],firstLineIndent:['首行缩进','普通段落缩进两个汉字'],justifyText:['两端对齐','只调整普通正文的左右边缘'],islands:['分组悬浮岛','把顶栏按功能分组'],fold:['收起顶栏设置','设置图标归入左上角菜单'],qrFold:['折叠快捷回复','收进输入框左侧按钮'],toneBtn:['显示外观切换','顶栏单击循环白天、黑夜、自定义'],home:['简洁首页','保留问候语与最近聊天入口'],orb:['思考提示','生成时显示点阵小球'],panelRead:['面板加厚','加深抽屉和弹窗的底色，开启后可调不透明度'],floatBall:['显示悬浮小球','液态玻璃小球，点一下打开本面板；不喜欢就关掉'],ballSnap:['松手吸边','拖到中间松开会回到最近的左 / 右边；关掉就停在原地'],ballFuse:['边缘融合','拖到顶栏或输入框旁边，两块玻璃之间长出液体颈部并贴住'],iosMaterial:['iOS 兼容材质','使用系统模糊，不依赖 SVG 折射'],iosSvgTrial:['iOS 折射实验','仅用于映卿的 SVG 背景实验，可能无效；漾卿壁纸折射无需开启此项']};
-export function createSettingsPanel({host, content, appearance, typography, version, settings, wallPicker, wallStatus, refreshWallPicker, beforeOpen, chooseMaterial, wallpaper, engines = {}}) {
+export function createSettingsPanel({onSendChange, host, content, appearance, typography, version, settings, wallPicker, wallStatus, refreshWallPicker, beforeOpen, chooseMaterial, wallpaper, engines = {}}) {
  const dialog=document.createElement('dialog');dialog.id='ilg-studio';dialog.className='ilg-studio';dialog.setAttribute('aria-labelledby','ilg-studio-title');
  dialog.innerHTML='<div class="ilg-studio-layout"><aside class="ilg-studio-rail"><div class="ilg-studio-brand"><div><h1 id="ilg-studio-title">琉璃工坊</h1>'+signature+'</div></div><nav class="ilg-studio-nav" role="tablist" aria-label="设置分类"></nav><div class="ilg-studio-power"><span class="ilg-studio-state" role="status"></span><div class="ilg-studio-master"></div></div></aside><main class="ilg-studio-body"></main></div><button type="button" class="ilg-appearance-close ilg-studio-close" aria-label="关闭玻璃设置"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m7 7 10 10M17 7 7 17"/></svg></button>';
 
@@ -91,6 +92,8 @@ export function createSettingsPanel({host, content, appearance, typography, vers
  const legacyTop=document.createElement('div');legacyTop.hidden=true;[opt('islands'),opt('fold')].filter(Boolean).forEach(n=>legacyTop.append(n));
  card('layout','顶栏',[topChoice,staging.querySelector('#ilg-opt-topShortcuts'),opt('toneBtn'),legacyTop]);
  card('layout','输入框样式',[appearance.querySelector('.ilg-composer-choice'),opt('qrFold')]);
+ const sendPicker=createSendPicker(settings,onSendChange,dialog);
+ card('layout','发送键',[sendPicker.element]);
  card('layout','首页',[opt('home'),opt('homeName')]);
  const fontRow=opt('chatFontSize'), nativeText=[opt('firstLineIndent'),opt('justifyText'),fontRow], nativeHint=pickHint(fontRow,'ilg-chat-font-hint');
  if(typography) pages.get('text').querySelector('.ilg-studio-section-heading').replaceWith(typography);
@@ -131,6 +134,7 @@ const saveMemo=()=>{try{sessionStorage.setItem(MEMO,JSON.stringify({tab:active,s
  // Relative url() inside a custom property resolves against settings-panel.css, so pass an absolute URL.
  function wallThumb(){let path=settings.customWallpaper||'';if(!path){const bg=document.getElementById('bg_custom')||document.getElementById('bg1');const m=bg&&/url(["']?(.*?)["']?)/.exec(bg.style.backgroundImage||getComputedStyle(bg).backgroundImage||'');if(m&&!/liquid(%20| )glass/i.test(m[1]))path=m[1];}if(path)dialog.style.setProperty('--s-wall','url('+JSON.stringify(new URL(path,document.baseURI).href)+')');else dialog.style.removeProperty('--s-wall');}
  function sync(){
+  sendPicker.sync();
   dialog.querySelectorAll('[name="ilg-composer-layout"]').forEach(input=>{input.checked=input.value===(settings.composerLayout||'split');});
   const automatic=settings.tone==='time'||settings.tone==='system';policy.value=automatic?settings.tone:'manual';modes.hidden=automatic;hoursRow.hidden=settings.tone!=='time';
   policyNote.textContent=automatic?'按所选方式切换日夜壁纸，聊天锁定背景优先。':'点选即切换；自定义壁纸会自动匹配字色。';
