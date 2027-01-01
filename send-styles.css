@@ -403,3 +403,76 @@ body.noShadows .nv-orb .nv-shine { filter:none; }
         body:not(.reduced-motion) #ilg-studio .nv-materials .nv-sample[data-nv-send=split] { transition:width .38s ease,transform .38s ease; }
     }
 }
+
+/* Keep the native actions responsible for sending, stopping and keyboard access. */
+#ilg-studio .nv-send-picker [hidden]{display:none!important}
+#ilg-studio .nv-modes,#ilg-studio .nv-wells{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px;padding:3px;border-radius:14px;background:var(--s-fill);margin-bottom:10px}
+#ilg-studio .nv-wells{grid-template-columns:repeat(3,minmax(0,1fr));background:none}
+#ilg-studio .nv-wells label{display:grid;gap:5px;justify-items:center;font-size:12px;color:var(--s-fg)}
+#ilg-studio .nv-wells input[type=color]{appearance:auto;width:100%;height:36px;min-width:0;border:0;padding:0 4px;background:none;cursor:pointer}
+html.ilg[data-nv-modern] body #form_sheld #send_form #nonQRFormItems #rightSendForm > #send_but::before,
+html.ilg[data-nv-modern] #rightSendForm #mes_stop > i,
+#ilg-studio .nv-sample:has(.nv-key)::before {display:none!important}
+html.ilg[data-nv-modern] body #form_sheld #send_form #nonQRFormItems #rightSendForm > :is(#send_but,#mes_stop){
+    width:var(--key-width,44px);min-width:var(--key-width,44px);max-width:none;height:44px;padding:0;position:relative;
+    background:transparent!important;border:0!important;box-shadow:none!important;overflow:visible!important;
+}
+html[data-nv-send=letter]{--key-width:80px}
+html[data-nv-send=rush]{--key-width:66px}
+html[data-nv-send=diagonal]{--key-width:54px}
+.nv-key{
+    --face:var(--face-light);--ink:var(--ink-light);
+    position:absolute;inset:0;box-sizing:border-box;display:flex;align-items:center;justify-content:center;
+    border-radius:999px;background:var(--face);color:var(--ink);pointer-events:none;gap:5px;
+    font:500 14px/1 system-ui,sans-serif;text-shadow:none;white-space:nowrap;
+}
+:is(#send_but,#mes_stop)[data-ilg-input-tone=dark] .nv-key,
+html.ilg-light :is(#send_but,#mes_stop):not([data-ilg-input-tone=light]) .nv-key,
+.nv-send-picker[data-auto=dark] .nv-key{--face:var(--face-dark);--ink:var(--ink-dark)}
+.nv-key svg{width:23px;height:23px;fill:none;stroke:currentColor;stroke-width:2.1;stroke-linejoin:round;stroke-linecap:round;overflow:visible}
+.nv-key:is([data-kind=folded],[data-kind=mail],[data-kind=compass],[data-kind=rim]){background:none;color:var(--face);filter:drop-shadow(0 1px 2px #0e1e3533)}
+.nv-key[data-kind=folded] svg{width:32px;height:32px}
+.nv-key[data-kind=mail]{border-radius:0;border-left:1px solid color-mix(in srgb,currentColor 48%,transparent);padding-left:5px}
+.nv-key[data-kind=mail] svg{width:26px;height:26px;stroke-width:1.65}
+.nv-key[data-kind=compass]::before{content:"";position:absolute;inset:2px;border-radius:100%;background:conic-gradient(currentColor 0 28%,transparent 28% 38%,currentColor 38% 92%,transparent 92%);mask:radial-gradient(closest-side,transparent 89%,black 92%)}
+.nv-key[data-kind=compass] svg{stroke-width:1.6}
+.nv-key[data-kind=apricot]{border-radius:32%}
+.nv-key[data-kind=rim]{border:1px solid color-mix(in srgb,currentColor 65%,transparent);background:color-mix(in srgb,currentColor 13%,transparent);box-shadow:inset 1px 1px 3px color-mix(in srgb,currentColor 42%,transparent)}
+.nv-key[data-kind=diagonal]{border-radius:0 28px 28px 0;clip-path:polygon(18% 0,100% 0,100% 100%,0 100%);padding-left:6px}
+#rightSendForm .nv-key[data-kind=diagonal]{inset:-5px -6px -5px 0}
+.nv-key[data-kind=letter] svg{width:19px;stroke-width:1.65}
+.nv-key[data-kind=rush] svg{width:29px;height:29px;stroke-width:2.5}
+.nv-key[data-kind=soft]{
+    background:radial-gradient(ellipse at 15% 15%,#8fdfff29,transparent 55%),radial-gradient(ellipse at 88% 18%,#ffc1ed28,transparent 61%),linear-gradient(135deg,#ffffff12,#27243c0d 55%,#ffffff20),var(--face);
+    box-shadow:inset 1px 1px 1px #bbcaff70,inset -1px -1px 1.5px #fffc,inset 2px 2px 4px #fff3,3px 5px 8px #19193238,-2px -2px 5px #beedff44;
+}
+.nv-key[data-kind=soft] svg{width:49%;height:49%;stroke-width:2.7;opacity:.64;filter:drop-shadow(0 1px .4px #fff5)}
+#ilg-studio .nv-sample:has(.nv-key[data-kind=letter]){width:min(74px,98%)}
+#ilg-studio .nv-key[data-kind=letter]{font-size:12px;gap:2px}
+#ilg-studio .nv-sample:has(.nv-key[data-kind=rush]){width:min(62px,98%)}
+#ilg-studio .nv-sample:has(.nv-key[data-kind=diagonal]){width:48px}
+:is(#mes_stop,.nv-playing [aria-pressed=true]) .nv-key > *{display:none}
+:is(#mes_stop,.nv-playing [aria-pressed=true]) .nv-key::after{content:"";width:14px;height:14px;border-radius:3px;background:currentColor}
+@keyframes nv-turn-key{to{transform:rotate(360deg)}}
+@media(prefers-reduced-motion:no-preference){
+    body:not(.reduced-motion) :is(#mes_stop,.nv-playing [aria-pressed=true]) .nv-key[data-kind=compass]::before{animation:nv-turn-key 1.6s linear infinite}
+    html.ilg[data-ilg-composer-layout=island] body:not(.reduced-motion) #form_sheld #send_form #nonQRFormItems{transition:max-width .38s cubic-bezier(.2,.8,.25,1)}
+}
+html.ilg[data-ilg-composer-layout=island] body #form_sheld #send_form #nonQRFormItems{width:100%;max-width:100%;margin-inline:auto;justify-self:center}
+html.ilg[data-ilg-composer-layout=island]:not(.ilg-has-draft,.ilg-sheet-open) body:not([data-generating=true]) #form_sheld #send_form #nonQRFormItems:not(:focus-within):not(:has(#mes_stop:is([style*="display: flex"],[style*="display:flex"]))) {
+    max-width:min(100%,196px);grid-template-columns:0 minmax(0,1fr) 0;
+    & > :is(#leftSendForm,#rightSendForm){visibility:hidden;pointer-events:none;width:0;min-width:0;margin:0;padding:0}
+    & > #send_textarea{text-align:center;width:100%;padding-inline:14px;cursor:text}
+}
+html.ilg.ilg-merged-tools[data-nv-modern] body #form_sheld #nonQRFormItems #rightSendForm{padding:5px 6px 5px 0}
+html.ilg[data-ilg-composer-layout=island] #form_sheld #send_form #nonQRFormItems,
+html.ilg[data-ilg-composer-layout=island] #form_sheld #send_form #nonQRFormItems #send_textarea{box-sizing:border-box;min-width:0}
+#ilg-studio .nv-send-picker .nv-materials .nv-play{grid-column:1/-1;flex-direction:row;min-height:38px;margin-top:5px}
+@media(prefers-reduced-motion:no-preference){
+    body:not(.reduced-motion) .nv-key{transition:inset .26s ease,transform .2s ease}
+    body:not(.reduced-motion) :is(#mes_stop,.nv-playing [aria-pressed=true]) .nv-key[data-kind=rush]{inset-inline:calc(50% - 21px)}
+    body:not(.reduced-motion) :is(#mes_stop,.nv-playing [aria-pressed=true]) .nv-key::after{animation:nv-stop-in .28s ease-out}
+    body:not(.reduced-motion) :is(#mes_stop,.nv-playing [aria-pressed=true]) .nv-key[data-kind=folded] svg{display:block;position:absolute;animation:nv-fold-flight .3s ease-in both}
+}
+@keyframes nv-fold-flight{to{transform:translate(22px,-26px) scale(.6);opacity:0}}
+@keyframes nv-stop-in{from{opacity:0;transform:scale(.55)}}

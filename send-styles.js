@@ -1,11 +1,7 @@
-const styles = {
-    moon:'月白珠光', pearl:'珠光玻璃', eclipse:'月蚀',
-    drop:'水滴凝聚', ice:'冰晶棱镜', silver:'液态水银',
-    orbit:'星环', glow:'浮光', split:'液态分离',
-    classic:'经典黑白', legacy:'旧版月白',
-};
+import { newStyles, makeKey, paintKey, createColors } from './send-colors.js';
+const styles = { ...newStyles, eclipse:'月蚀' };
 const tones = { auto:'自动', light:'白色', dark:'黑色' };
-export const sendOptions = { sendStyle:Object.keys(styles), sendTone:Object.keys(tones) };
+export const sendOptions = { sendStyle:[...Object.keys(styles),'moon','pearl','drop','ice','silver','orbit','glow','split','classic','legacy'], sendTone:Object.keys(tones) };
 
 // The settings swatches and the two native actions share the same optical layers.
 function sendOrb(style) {
@@ -17,17 +13,26 @@ function sendOrb(style) {
     return orb;
 }
 
-export function syncSendStyle(root, settings) {
-    if (!sendOptions.sendStyle.includes(settings.sendStyle)) settings.sendStyle = 'legacy';
+export function syncSendStyle(root, settings, scene='custom') {
+    const modern=settings.enabled && Object.hasOwn(newStyles,settings.sendStyle);
+    if (settings.enabled) root.dataset.nvScene=scene; else delete root.dataset.nvScene;
+    root.toggleAttribute('data-nv-modern',modern);
+    if (!Object.hasOwn(styles,settings.sendStyle)) settings.sendStyle = 'eclipse';
     if (!sendOptions.sendTone.includes(settings.sendTone)) settings.sendTone = 'auto';
-    const finish = settings.enabled && !['legacy','classic'].includes(settings.sendStyle) ? settings.sendStyle : null;
+    const finish = !modern && settings.enabled ? settings.sendStyle : null;
     for (const action of root.querySelectorAll('#rightSendForm > :is(#send_but,#mes_stop)')) {
+        let key=action.querySelector(':scope > .nv-key');
+        if (key && (!modern || key.dataset.kind!==settings.sendStyle)) { key.remove(); key=null; }
+        if (modern) {
+            if (!key) { key=makeKey(settings.sendStyle); action.append(key); }
+            paintKey(key,settings,scene);
+        }
         const orb = action.querySelector(':scope > .nv-orb');
         if (!finish) orb?.remove();
         else if (!orb) action.append(sendOrb(finish));
         else if (orb.dataset.finish !== finish) orb.dataset.finish = finish;
     }
-    if (settings.enabled && settings.sendStyle !== 'legacy') {
+    if (settings.enabled) {
         root.dataset.nvSend = settings.sendStyle;
         root.dataset.nvTint = settings.sendTone;
     } else {
@@ -50,8 +55,10 @@ export function createSendPicker(settings, save, dialog) {
         '<div class="nv-send-note"></div>';
     for (const sample of element.querySelectorAll('.nv-sample')) {
         const style = sample.dataset.nvSend;
-        if (style !== 'classic') sample.append(sendOrb(style === 'legacy' ? 'moon' : style));
+        if (Object.hasOwn(newStyles,style)) sample.append(makeKey(style));
+        else sample.append(sendOrb(style));
     }
+    const colors=createColors(element,settings,save);
     const play = element.querySelector('.nv-play');
     const note = element.querySelector('.nv-send-note');
     function preview(active) {
@@ -60,17 +67,14 @@ export function createSendPicker(settings, save, dialog) {
         element.classList.toggle('nv-playing', active);
     }
     function sync() {
-        const legacy = settings.sendStyle === 'legacy';
         const action = document.querySelector('#rightSendForm > :is(#send_but,#mes_stop)[data-ilg-input-tone]');
         element.dataset.auto = action?.dataset.ilgInputTone || (document.documentElement.classList.contains('ilg-light') ? 'dark' : 'light');
         element.dataset.nvTint = settings.sendTone;
         for (const btn of element.querySelectorAll('[data-key]')) {
-            const tone = btn.dataset.key === 'sendTone';
-            btn.disabled = tone && legacy;
             btn.setAttribute('aria-pressed', String(!btn.disabled && settings[btn.dataset.key] === btn.value));
         }
-        note.textContent = legacy ? '旧版月白沿用原配色。选择其他款式可切换黑白。' :
-            settings.sendTone === 'auto' ? '自动随输入框背景明暗切换。预览不会发送消息。' : '仅改变发送键配色。预览不会发送消息。';
+        note.textContent = colors() || (
+            settings.sendTone === 'auto' ? '自动随输入框背景明暗切换。预览不会发送消息。' : '仅改变发送键配色。预览不会发送消息。');
     }
     element.addEventListener('click', event => {
         const btn = event.target.closest('button');

@@ -1,3 +1,4 @@
+import { attachPalette } from './palette.js';
 import { createTypographyFonts, validFontFile, FILE_LIMIT } from './typography-fonts.js';
 
 const ROLES = {
@@ -242,13 +243,22 @@ function markPicker(role) {
         ${styles.map(([key,[label]])=>`<label class="ilg-type-mark-tile"><input type="radio" name="ilg-type-${role}-mark" data-type-mark="${role}" value="${key}"><span class="ilg-type-mark-label"><span class="ilg-type-mark-sample" aria-hidden="true" style="${Object.entries(markPaint(role,key)).map(([part,value])=>`--sample-${part}:${value}`).join(';')}">${role==='body'?'这一行':'“留下来”'}</span><span>${label}</span></span></label>`).join('')}
         </fieldset></details>`;
 }
+const inkPairs = [
+    ['墨蓝','#213c54','#cce5ff'], ['松石','#135851','#a5e3d4'],
+    ['檀棕','#68402e','#f4d5ae'], ['莓紫','#714062','#f3bfdd'],
+];
 function rolePanel(role) {
     const grid = keys => `<div class="ilg-type-grid">${fieldGroup(keys.map(k=>k==='tracking' ? trackingKey(role) : role+'-'+k))}</div>`;
     return `<section data-type-role-panel="${role}" ${role==='body'?'':'hidden'}>
+        <div class="nv-ink-pairs" role="group" aria-label="日夜配色"><span>日夜搭配</span>
+            ${inkPairs.map(([name,day,night],i)=>`<button type="button" data-ink-pair="${i}" style="--day:${day};--night:${night}">${name}</button>`).join('')}
+        </div>
+        ${grid(['day','night'])}
         ${grid(['weight','tracking'])}
         ${grid(['outline','edge','shadow','shade'])}
-        <details><summary>字姿与日夜字色</summary>
-            ${grid(Object.hasOwn(MARKS,role) ? ['style','scale','day','night'] : ['style','day','night'])}
+
+        <details><summary>字姿与缩放</summary>
+            ${grid(Object.hasOwn(MARKS,role) ? ['style','scale'] : ['style'])}
         </details>
         ${Object.hasOwn(MARKS,role)?markPicker(role):''}
     </section>`;
@@ -317,6 +327,7 @@ export function createTypographyStudio({root, chat, settings, save, setBase, pai
     </section>
     <p class="ilg-type-missing" data-type-missing hidden></p><p class="ilg-type-feedback" role="status" aria-live="polite"></p><button type="button" class="ilg-type-back" data-type-action="proof">回到试排页</button></div></div>`;
     const find = selector=>ui.querySelector(selector);
+    attachPalette(ui);
     const page = find('.ilg-type-page'), notice = find('.ilg-type-feedback');
     const profileList = find('#ilg-type-profiles'), nameBox = find('#ilg-type-profile-name');
     const target = find('#ilg-type-role');
@@ -499,7 +510,7 @@ export function createTypographyStudio({root, chat, settings, save, setBase, pai
             if (el.validity.badInput) { note(''); el.setAttribute('aria-invalid','true'); return; }
             changeValue(key,fields[key].type==='number' && value!=='' ? Number(value) : value,el);
             const color = find(`[data-type-swatch="${key}"]`);
-            if (color && /^#[\da-f]{6}$/i.test(value)) color.value = value;
+            if (color && (!value || /^#[\da-f]{6}$/i.test(value))) color.value = value || '#777777';
             const slider = find(`[data-type-range="${key}"]`);
             if (slider) { slider.value = value === '' ? QUICK_RANGES[key] : value; paintRange(slider); }
         }
@@ -557,6 +568,17 @@ export function createTypographyStudio({root, chat, settings, save, setBase, pai
                 syncControl(find(`#ilg-type-${key}`));
             }
             note(''); render();
+            return;
+        }
+        const pair=event.target.closest('[data-ink-pair]');
+        if (pair) {
+            const [,day,night]=inkPairs[Number(pair.dataset.inkPair)];
+            for (const [slot,value] of Object.entries({day,night})) {
+                const key=target.value+'-'+slot;
+                draft[key]=value;
+                syncControl(find('#ilg-type-'+key));
+            }
+            render(); note('只改了当前对象的日夜字色，点「应用到聊天」后生效。');
             return;
         }
         const mode=event.target.closest('[data-type-mode]');

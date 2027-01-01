@@ -355,7 +355,7 @@ body.reduced-motion #ilg-studio *,body.reduced-motion #ilg-studio *::before,body
 @media(max-width:560px) {#ilg-studio #ilg-interaction-diagnostics {padding:14px 15px;}}
 
 /* Illustrated composer layout choices. Native radios retain keyboard selection. */
-#ilg-studio .ilg-composer-choice { display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:0;padding:0;border:0;min-width:0; }
+#ilg-studio .ilg-composer-choice { display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:0;padding:0;border:0;min-width:0; }
 #ilg-studio .ilg-composer-choice label { display:block;position:relative;min-width:0;cursor:pointer; }
 #ilg-studio .ilg-composer-choice input { position:absolute;width:1px;height:1px;opacity:0; }
 #ilg-studio .ilg-composer-choice label > span { display:flex;flex-direction:column;height:100%;min-height:132px;padding:10px 12px 12px;border:1px solid var(--s-line);border-radius:16px;background:var(--s-fill);color:var(--s-fg);transition:background .15s,border-color .15s; }

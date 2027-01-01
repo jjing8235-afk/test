@@ -2,6 +2,7 @@
 @import url('./typography.css');
 @import url('./composer-icons.css');
 @import url('./send-styles.css');
+@import url('./palette.css');
 /* iOS 液态玻璃 · 所有规则都挂在 html.ilg 下，关掉扩展开关即全部失效 */
 html.ilg {
     --ilg-radius: 22px;

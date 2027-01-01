@@ -1,3 +1,4 @@
+import { cleanColors } from './send-colors.js';
 import { sendOptions } from './send-styles.js';
 // A single local appearance bookmark. Only known visual settings are copied;
 // credentials, host wallpaper, backups, master power and migration state stay outside it.
@@ -9,7 +10,7 @@ const ENUMS = {
     bubbleStyle:['classic','double'], chatBackground:['glass','transparent'], compatibilityMode:['auto','blur'],
     tone:['time','system','auto','light','dark'], avatar:['line','side'], floorMode:['top','avatar'],
     ballSide:['left','right'], webPreset:['clear','thin','soft','crystal'],
-    composerLayout:['classic','unified','split'], glassStyle:['original','liquid-web'], engine:['physical','legacy'],
+    composerLayout:['island','classic','unified','split'], glassStyle:['original','liquid-web'], engine:['physical','legacy'],
     customTextTone:['auto','dark','light'], readingStyle:['warm','classic','moon','sunny'],
     profile:['lens','squircle','circle','soft'],
 };
@@ -19,6 +20,7 @@ export function createAppearanceBookmark(defaults, sliders = []) {
     const keys = Object.keys(defaults).filter(key => !OMIT.has(key));
     const bounds = new Map(sliders.map(([key,,min,max]) => [key,[min,max]]));
     function valueOf(key, value) {
+        if (key === 'sendColors') return cleanColors(value);
         if (key === 'panelOpacity') return value === null || (Number.isInteger(value) && value >= 0 && value <= 100) ? value : undefined;
         if (key === 'typography') return value === null ? null : normalizeTypography(value) ?? undefined;
         if (typeof value !== typeof defaults[key]) return undefined;
@@ -64,6 +66,6 @@ export function createAppearanceBookmark(defaults, sliders = []) {
         }
         return result;
     }
-    function same(settings, patch) { return Object.keys(patch).every(key => key === 'typography' ? JSON.stringify(settings[key]) === JSON.stringify(patch[key]) : settings[key] === patch[key]); }
+    function same(settings, patch) { return Object.keys(patch).every(key => key === 'sendColors' || key === 'typography' ? JSON.stringify(settings[key]) === JSON.stringify(patch[key]) : settings[key] === patch[key]); }
     return {capture, read, same};
 }
