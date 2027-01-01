@@ -7104,6 +7104,7 @@ html.ilg.ilg-sheet-open body #ilg-sheet {
     position:absolute;
     z-index: 0;
     pointer-events: none;
+    transform-origin:50% 100%;
     top: var(--ilg-sheet-local-y);
     left: var(--ilg-sheet-local-x);
     width: var(--ilg-sheet-w);
@@ -7171,6 +7172,23 @@ html.ilg.ilg-sheet-open body #ilg-sheet > span {
         linear-gradient(180deg,#ffffff15,transparent 12px);
     -webkit-mask:linear-gradient(#000 42%,transparent);
     mask:linear-gradient(#000 42%,transparent);
+}
+html.ilg.ilg-sheet-open body #ilg-sheet .ilg-sheet-glint {
+    position:absolute;
+    inset:0 auto auto 9%;
+    width:42%;
+    height:9px;
+    opacity:0;
+    background:radial-gradient(ellipse at 50% 0,#fff 0%,#fff6 19%,transparent 70%);
+}
+@media (prefers-reduced-motion:no-preference) {
+    html.ilg.ilg-tool-panels body:not(.reduced-motion) #options .options-content > a[id^="option_"] {
+        transition:scale .24s cubic-bezier(.2,.86,.3,1.45);
+    }
+    html.ilg.ilg-tool-panels body:not(.reduced-motion) #options .options-content > a[id^="option_"]:active {
+        scale:.956;
+        transition-duration:85ms;
+    }
 }
 /* Inner reflection tapers away before the arc meets either straight edge. */
 html.ilg.ilg-sheet-open body #ilg-sheet > span::after {
